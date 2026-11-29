@@ -21,23 +21,35 @@ export type AuditLogInput = {
 // no UPDATE or DELETE path on AuditLog, so entries are immutable [FR-AL-003].
 // Denied and pending attempts are logged here too, not just successful writes
 // [FR-AL-004]. Undefined before/after become SQL NULL via Prisma.DbNull.
+//
+// M11: fail-soft. Tool handlers audit AFTER their mutation commits, so a
+// thrown audit insert would report a committed write (a created order) as
+// failed - the model would retry and duplicate it. The write is logged and
+// swallowed; permission checks and the mutation itself are unaffected.
 export async function logAction(input: AuditLogInput): Promise<void> {
-  await prisma.auditLog.create({
-    data: {
-      tenantId: input.tenantId,
-      agentId: input.agentId,
-      actorEmail: input.actorEmail,
-      action: input.action,
-      entityType: input.entityType,
-      entityId: input.entityId,
-      beforeValue:
-        input.beforeValue !== undefined ? input.beforeValue : Prisma.DbNull,
-      afterValue:
-        input.afterValue !== undefined ? input.afterValue : Prisma.DbNull,
-      approvalStatus: input.approvalStatus,
-      customerPhone: input.customerPhone,
-    },
-  });
+  try {
+    await prisma.auditLog.create({
+      data: {
+        tenantId: input.tenantId,
+        agentId: input.agentId,
+        actorEmail: input.actorEmail,
+        action: input.action,
+        entityType: input.entityType,
+        entityId: input.entityId,
+        beforeValue:
+          input.beforeValue !== undefined ? input.beforeValue : Prisma.DbNull,
+        afterValue:
+          input.afterValue !== undefined ? input.afterValue : Prisma.DbNull,
+        approvalStatus: input.approvalStatus,
+        customerPhone: input.customerPhone,
+      },
+    });
+  } catch (err) {
+    console.error(
+      `[audit] logAction failed for ${input.action} on ${input.entityType} ${input.entityId}:`,
+      err
+    );
+  }
 }
 
 // Recursively narrow an unknown value to a Prisma-Json-safe value, with no
