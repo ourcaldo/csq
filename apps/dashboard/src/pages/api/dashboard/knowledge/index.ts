@@ -94,7 +94,7 @@ export default async function handler(
             ? [{ _max: { type: "asc" } }, { _max: { updatedAt: "desc" } }]
             : [{ _max: { updatedAt: "desc" } }];
 
-      const [groupPage, allGroups, statGroups] = await Promise.all([
+      const [groupPage, statGroups] = await Promise.all([
         prisma.knowledge.groupBy({
           by: ["groupId"],
           where,
@@ -102,8 +102,9 @@ export default async function handler(
           skip,
           take,
         }),
-        prisma.knowledge.groupBy({ by: ["groupId"], where }),
-        prisma.knowledge.groupBy({ by: ["groupId", "type"], where: { tenantId } }),
+        // Audit 2026-11-29 L17: ONE grouped query feeds both the stat tiles
+        // and the filtered group total (was two full-table groupBy scans).
+        prisma.knowledge.groupBy({ by: ["groupId", "type"], where }),
       ]);
       const pageIds = groupPage.map((g) => g.groupId);
       const pageRows = await prisma.knowledge.findMany({
@@ -123,6 +124,7 @@ export default async function handler(
         POLICY: statGroups.filter((g) => g.type === "POLICY").length,
         BUSINESS_INFO: statGroups.filter((g) => g.type === "BUSINESS_INFO").length,
       };
+      const totalGroups = new Set(statGroups.map((g) => g.groupId)).size;
 
       const items = pageIds
         .map((id) => byGroup.get(id))
@@ -131,7 +133,7 @@ export default async function handler(
 
       return res
         .status(200)
-        .json(apiOk({ items, stats, total: allGroups.length, page, pageSize }));
+        .json(apiOk({ items, stats, total: totalGroups, page, pageSize }));
     }
 
     return respondError(res, "VALIDATION_ERROR", "Metode tidak didukung.");
