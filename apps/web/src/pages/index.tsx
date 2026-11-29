@@ -127,7 +127,10 @@ function Hero() {
     <section className="relative min-h-[820px] overflow-hidden flex flex-col">
       {/* Background video (per hero spec). Atmospheric, muted autoplay loop.
           Poster + preload=metadata keep the LCP paint off the video (audit
-          P1): the gradient poster shows instantly, the mp4 streams after. */}
+          P1): the gradient poster shows instantly, the mp4 streams after.
+          Audit 2026-11-29 L29: the asset is vendored at /hero.mp4 - the old
+          third-party CloudFront hotlink died with that object and leaked
+          visitor IPs. */}
       <video
         autoPlay
         loop
@@ -139,7 +142,7 @@ function Hero() {
         aria-hidden
       >
         <source
-          src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260319_015952_e1deeb12-8fb7-4071-a42a-60779fc64ab6.mp4"
+          src="/hero.mp4"
           type="video/mp4"
         />
       </video>
