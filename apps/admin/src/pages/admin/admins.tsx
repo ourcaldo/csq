@@ -22,6 +22,7 @@ export default function AdminsPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [pwError, setPwError] = useState<string | null>(null);
 
   const items = data?.items ?? [];
   const myId = session?.user?.id;
@@ -42,6 +43,25 @@ export default function AdminsPage() {
       refresh();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Failed to add the operator.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function changePassword(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = e.currentTarget;
+    setBusy("password");
+    setPwError(null);
+    try {
+      await adminFetch("/api/admin/change-password", "POST", {
+        currentPassword: (f.elements.namedItem("cp-current") as HTMLInputElement).value,
+        newPassword: (f.elements.namedItem("cp-new") as HTMLInputElement).value,
+      });
+      f.reset();
+      showToast("Password updated");
+    } catch (err) {
+      setPwError(err instanceof Error ? err.message : "Failed to change the password.");
     } finally {
       setBusy(null);
     }
@@ -211,6 +231,53 @@ export default function AdminsPage() {
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* Self-service credential rotation for the signed-in operator
+          (audit 2026-11-29 M25). */}
+      <div className="mt-6 rounded-md border border-slate-200 p-4">
+        <p className="text-xs font-semibold text-slate-900">Change your password</p>
+        <p className="mt-0.5 text-xs text-slate-500">
+          Update your own operator credential. You stay signed in on this device.
+        </p>
+        <form onSubmit={changePassword} className="mt-3 flex max-w-xl flex-wrap items-end gap-2.5">
+          <div className="min-w-[10rem] flex-1">
+            <label htmlFor="cp-current" className="block text-xs font-medium text-slate-700">
+              Current password
+            </label>
+            <input
+              id="cp-current"
+              name="cp-current"
+              type="password"
+              required
+              autoComplete="current-password"
+              className="mt-1 h-8 w-full rounded-md border border-slate-300 bg-card px-2.5 font-mono text-xs"
+            />
+          </div>
+          <div className="min-w-[10rem] flex-1">
+            <label htmlFor="cp-new" className="block text-xs font-medium text-slate-700">
+              New password
+            </label>
+            <input
+              id="cp-new"
+              name="cp-new"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              placeholder="Min. 8 chars"
+              className="mt-1 h-8 w-full rounded-md border border-slate-300 bg-card px-2.5 font-mono text-xs"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={busy === "password"}
+            className="h-8 rounded-md bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-40"
+          >
+            {busy === "password" ? "Updating..." : "Update password"}
+          </button>
+        </form>
+        {pwError && <p className="mt-2 text-xs text-red-600">{pwError}</p>}
       </div>
     </AdminShell>
   );

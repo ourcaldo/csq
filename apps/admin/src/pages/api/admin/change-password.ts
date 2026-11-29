@@ -1,0 +1,60 @@
+import type { NextApiRequest, NextApiResponse } from "next";
+import prisma from "@csq/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
+import { hashPassword, verifyPassword } from "@csq/core/lib/password";
+import { z } from "zod";
+import { withSystemContext } from "@csq/core/lib/tenant-context";
+
+// Operator self-service password change (audit 2026-11-29 M25). The
+// current password is always verified first. AdminUser has no
+// passwordChangedAt-style revocation stamp and the realm is a stateless
+// JWT session, so outstanding sessions stay valid until they expire -
+// noted limitation, deliberately no migration for this fix.
+
+const changeSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8).max(200),
+});
+
+export default async function handler(
+  req: NextApiRequest,
+  res: NextApiResponse<ApiResponse<unknown>>
+) {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  if (req.method !== "POST") {
+    return res.status(405).json(apiError("METHOD_NOT_ALLOWED", "Method not allowed"));
+  }
+  const parsed = changeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res
+      .status(400)
+      .json(apiError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid payload."));
+  }
+  return withSystemContext(async () => {
+    const row = await prisma.adminUser.findUnique({
+      where: { id: admin.adminId },
+      select: { id: true, passwordHash: true },
+    });
+    if (!row) {
+      return res.status(401).json(apiError("UNAUTHORIZED", "Admin login required."));
+    }
+    const ok = await verifyPassword(parsed.data.currentPassword, row.passwordHash);
+    if (!ok) {
+      return res.status(400).json(apiError("VALIDATION_ERROR", "Current password is incorrect."));
+    }
+    await prisma.adminUser.update({
+      where: { id: row.id },
+      data: { passwordHash: await hashPassword(parsed.data.newPassword) },
+    });
+    await auditAdminAction({
+      adminId: admin.adminId,
+      email: admin.email,
+      action: "admin.change_password",
+      targetType: "AdminUser",
+      targetId: row.id,
+    });
+    return res.status(200).json(apiOk({ changed: true }));
+  });
+}
