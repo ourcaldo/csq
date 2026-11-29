@@ -14,6 +14,7 @@ import {
   CLOUD_API_WINDOW_MS,
 } from "@csq/core/lib/inbox";
 import { enqueueOutbound, awaitOutbound } from "@csq/core/lib/outbox";
+import { checkMediaQuota } from "@csq/core/lib/media-quota";
 import { logAction } from "@csq/core/lib/audit";
 import { safeFetch } from "@csq/core/lib/ssrf-guard";
 import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
@@ -220,6 +221,17 @@ export default async function handler(
     if (media) {
       try {
         const fetched = await fetchMedia(media.url, media.kind);
+        // M8: the API send path must obey the same tenant media quota as the
+        // dashboard upload routes - never store bytes over the plan limit.
+        const quota = await checkMediaQuota(auth.tenantId, fetched.bytes.length);
+        if (!quota.allowed) {
+          return res.status(403).json(
+            apiError(
+              "PERMISSION_DENIED",
+              "Kuota media tenant sudah penuh. Hapus media lama atau tingkatkan paket."
+            )
+          );
+        }
         const asset = await prisma.mediaAsset.create({
           data: {
             tenantId: auth.tenantId,
