@@ -1,11 +1,12 @@
 import { createHash } from "crypto";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import prisma from "@csq/core/lib/db";
 import { hashPassword } from "@csq/core/lib/password";
 import { logHuman } from "@csq/core/lib/audit";
 import { withSystemContext, withSystemTransaction } from "@csq/core/lib/tenant-context";
-import { respondError, strQuery } from "@csq/core/lib/queries";
+import { HttpError, respondError, strQuery } from "@csq/core/lib/queries";
 import { getTenantEntitlements } from "@csq/core/lib/entitlements";
 import { apiOk, type ApiResponse } from "@csq/core/types/api";
 
@@ -82,30 +83,45 @@ export default async function handler(
       return respondError(res, "VALIDATION_ERROR", "Email sudah terdaftar - masuk saja.");
     }
 
-    // Seat-limit re-check at the moment the seat is consumed (audit run-1,
-    // invite-accept-staff-limit-bypass): the invite-time count excluded
-    // pending invites, and this public route ran with no entitlements check
-    // at all. The invite stays burnable if rejected, so a stale over-limit
-    // invite does not lock the owner out of anything but seat creation.
-    // Audit run-2 (invite-accept-stafflimit-toctou): the count-then-create
-    // was non-atomic - concurrent accepts all read the same stale count.
-    // Now one transaction with a tenant advisory lock serializes the seat
-    // check + create, so the limit holds under concurrency.
+    // Audit 2026-11-29 M19: atomic accept. The invite burn, the seat re-check
+    // (under the tenant advisory lock for limited plans, audit run-2), and
+    // the user create run in ONE transaction: burn-first via updateMany so
+    // two simultaneous accepts of one token cannot both pass, and a crash
+    // after the burn can never leave the token reusable. A seat-full or
+    // duplicate-email failure rolls the burn back, so the invite stays
+    // burnable (audit run-1 behavior kept).
     const entitlements = await getTenantEntitlements(invite.tenantId);
-    if (entitlements.staffLimit !== null) {
-      const staffLimit = entitlements.staffLimit;
-      const tenantLockKey = (BigInt(
-        // Stable 63-bit key from the tenant UUID (fnv-ish fold of both halves).
-        BigInt(`0x${invite.tenantId.replace(/-/g, "").slice(0, 16)}`)
-      ) &
-        BigInt("0x7fffffffffffffff")) as bigint;
-      const user = await withSystemTransaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${tenantLockKey})`;
-        const staff = await tx.user.count({
-          where: { tenantId: invite.tenantId, isOwner: false },
+    const staffLimit = entitlements.staffLimit;
+
+    let user: { id: string; roleId: string | null };
+    try {
+      user = await withSystemTransaction(async (tx) => {
+        const burned = await tx.teamInvite.updateMany({
+          where: { id: invite.id, acceptedAt: null },
+          data: { acceptedAt: new Date() },
         });
-        if (staff >= staffLimit) {
-          return null;
+        if (burned.count === 0) {
+          throw new HttpError(
+            "VALIDATION_ERROR",
+            "Undangan ini sudah pernah dipakai. Masuk dengan email dan password Anda, atau minta owner undangan baru."
+          );
+        }
+        if (staffLimit !== null) {
+          const tenantLockKey = (BigInt(
+            // Stable 63-bit key from the tenant UUID (fnv-ish fold of both halves).
+            BigInt(`0x${invite.tenantId.replace(/-/g, "").slice(0, 16)}`)
+          ) &
+            BigInt("0x7fffffffffffffff")) as bigint;
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(${tenantLockKey})`;
+          const staff = await tx.user.count({
+            where: { tenantId: invite.tenantId, isOwner: false },
+          });
+          if (staff >= staffLimit) {
+            throw new HttpError(
+              "PERMISSION_DENIED",
+              `Kuota staf paket sudah penuh (${staffLimit}). Hubungi owner.`
+            );
+          }
         }
         return tx.user.create({
           data: {
@@ -120,42 +136,16 @@ export default async function handler(
           },
         });
       });
-      if (!user) {
-        return respondError(
-          res,
-          "PERMISSION_DENIED",
-          `Kuota staf paket sudah penuh (${entitlements.staffLimit}). Hubungi owner.`
-        );
+    } catch (err) {
+      if (err instanceof HttpError) {
+        return respondError(res, err.code, err.message);
       }
-      await prisma.teamInvite.update({
-        where: { id: invite.id },
-        data: { acceptedAt: new Date() },
-      });
-      await logHuman({
-        tenantId: invite.tenantId,
-        action: "user.invite_accepted",
-        entityType: "User",
-        entityId: user.id,
-        beforeValue: { inviteId: invite.id, email: invite.email, acceptedAt: null },
-        afterValue: { inviteId: invite.id, userId: user.id, roleId: user.roleId },
-      });
-      return res.status(201).json(apiOk({ userId: user.id }));
+      // Concurrent accept of the same invite's email: friendly, not a 500.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+        return respondError(res, "VALIDATION_ERROR", "Email sudah terdaftar - masuk saja.");
+      }
+      return respondError(res, "INTERNAL_ERROR", "Gagal menerima undangan.");
     }
-
-    const user = await prisma.user.create({
-      data: {
-        email: invite.email,
-        name: parsed.data.name ?? null,
-        passwordHash: await hashPassword(parsed.data.password),
-        roleId: invite.roleId,
-        tenantId: invite.tenantId,
-        passwordChangedAt: new Date(),
-      },
-    });
-    await prisma.teamInvite.update({
-      where: { id: invite.id },
-      data: { acceptedAt: new Date() },
-    });
     await logHuman({
       tenantId: invite.tenantId,
       action: "user.invite_accepted",
@@ -164,7 +154,6 @@ export default async function handler(
       beforeValue: { inviteId: invite.id, email: invite.email, acceptedAt: null },
       afterValue: { inviteId: invite.id, userId: user.id, roleId: user.roleId },
     });
-
     return res.status(201).json(apiOk({ userId: user.id }));
   });
 }
