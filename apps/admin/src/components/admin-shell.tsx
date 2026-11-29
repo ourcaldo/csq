@@ -117,7 +117,7 @@ export function AdminShell({ title, children }: { title: string; children: React
   const isSettings = SETTINGS_ROUTES.some((r) => isActive(router.pathname, r));
 
   // Fleet counts + health for the sidebar badges and header pill.
-  const { data: tenantsData } = useAdminApi<{ items: { status: string }[] }>("/api/admin/tenants");
+  const { data: tenantsData } = useAdminApi<{ items: { status: string }[]; total: number }>("/api/admin/tenants");
   const { data: channelsData } = useAdminApi<{ items: { status: string }[] }>("/api/admin/channels");
   const { data: apiKeysData } = useAdminApi<{ items: { revokedAt: string | null }[] }>("/api/admin/api-keys");
   const { data: opsData } = useAdminApi<{
@@ -126,7 +126,7 @@ export function AdminShell({ title, children }: { title: string; children: React
   }>("/api/admin/operations");
 
   const counts = useMemo(() => ({
-    tenants: tenantsData?.items.length ?? 0,
+    tenants: tenantsData?.total ?? tenantsData?.items.length ?? 0,
     channels: channelsData?.items.length ?? 0,
     apiKeys: (apiKeysData?.items ?? []).filter((k) => !k.revokedAt).length,
   }), [tenantsData, channelsData, apiKeysData]);

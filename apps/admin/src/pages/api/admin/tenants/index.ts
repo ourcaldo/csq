@@ -83,21 +83,34 @@ export default async function handler(
         where.status = status;
       }
       const cutoff30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-      const tenants = await prisma.tenant.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true, name: true, slug: true, status: true, createdAt: true,
-          _count: { select: { users: true, channels: true, conversations: true } },
-          mediaAssets: { select: { byteSize: true } },
-        },
-      });
-      const messageCounts = await prisma.message.groupBy({
-        by: ["tenantId"],
-        where: { createdAt: { gte: cutoff30d } },
-        _count: { id: true },
-      });
+      // Audit 2026-11-29 M22: cap the list so the route can never load the
+      // whole tenant table; `total` tells the UI when the cap truncates.
+      const TENANT_LIST_CAP = 500;
+      const [tenants, total, messageCounts, mediaBytesByTenant] = await Promise.all([
+        prisma.tenant.findMany({
+          where,
+          orderBy: { createdAt: "desc" },
+          take: TENANT_LIST_CAP,
+          select: {
+            id: true, name: true, slug: true, status: true, createdAt: true,
+            _count: { select: { users: true, channels: true, conversations: true } },
+          },
+        }),
+        prisma.tenant.count({ where }),
+        prisma.message.groupBy({
+          by: ["tenantId"],
+          where: { createdAt: { gte: cutoff30d } },
+          _count: { id: true },
+        }),
+        // Media totals per tenant, not the rows themselves: the include-all
+        // variant pulled every MediaAsset blob-size row into memory.
+        prisma.mediaAsset.groupBy({
+          by: ["tenantId"],
+          _sum: { byteSize: true },
+        }),
+      ]);
       const msgMap = new Map(messageCounts.map((m) => [m.tenantId, m._count.id]));
+      const mediaMap = new Map(mediaBytesByTenant.map((m) => [m.tenantId, m._sum.byteSize ?? 0]));
 
       const items: TenantSummary[] = tenants.map((t) => ({
         id: t.id, name: t.name, slug: t.slug, status: t.status,
@@ -106,9 +119,9 @@ export default async function handler(
         channelCount: t._count.channels,
         conversationCount: t._count.conversations,
         messageCount30d: msgMap.get(t.id) ?? 0,
-        mediaBytes: t.mediaAssets.reduce((s, a) => s + a.byteSize, 0),
+        mediaBytes: mediaMap.get(t.id) ?? 0,
       }));
-      return res.status(200).json(apiOk({ items }));
+      return res.status(200).json(apiOk({ items, total }));
     }
 
     if (req.method === "POST") {

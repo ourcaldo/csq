@@ -19,7 +19,7 @@ type Tenant = {
   channelCount: number;
   messageCount30d: number;
 };
-type TenantList = { items: Tenant[] };
+type TenantList = { items: Tenant[]; total: number };
 
 export const getServerSideProps = withAdminAuth(async () => ({ props: {} }));
 
@@ -100,7 +100,9 @@ export default function TenantsPage() {
             onChange={setStatus}
           />
         </div>
-        <span className="font-mono text-[11px] text-slate-400">{filtered.length} workspaces</span>
+        <span className="font-mono text-[11px] text-slate-400">
+          {(q.trim() || status ? filtered.length : (data?.total ?? filtered.length))} workspaces
+        </span>
       </div>
 
       <div className="mt-4 overflow-x-auto">
