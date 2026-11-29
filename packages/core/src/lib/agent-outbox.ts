@@ -103,7 +103,7 @@ async function sendAgentMessageInner(
   let templateToSend: string | undefined;
   if (channel.provider === "CLOUD_API") {
     const lastInbound = await prisma.message.findFirst({
-      where: { conversationId, direction: "INBOUND" },
+      where: { conversationId, tenantId, direction: "INBOUND" },
       orderBy: { createdAt: "desc" },
     });
     const withinWindow =

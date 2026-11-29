@@ -344,7 +344,7 @@ async function deliverOne(
     if (campaign.sendKind === "BODY" && channel.provider === "CLOUD_API") {
       // Free-form on the official channel: only inside the 24h window.
       const lastInbound = await prisma.message.findFirst({
-        where: { conversationId: conversation.id, direction: "INBOUND" },
+        where: { conversationId: conversation.id, tenantId: row.tenantId, direction: "INBOUND" },
         orderBy: { createdAt: "desc" },
         select: { createdAt: true },
       });
