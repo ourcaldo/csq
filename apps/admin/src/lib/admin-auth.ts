@@ -9,6 +9,7 @@ import prisma from "@csq/core/lib/db";
 import { withSystemContext } from "@csq/core/lib/tenant-context";
 import { hashPassword, verifyPassword } from "@csq/core/lib/password";
 import { checkRateLimit } from "@csq/core/lib/rate-limit";
+import { isLocked, recordFailure, reset } from "@csq/core/lib/login-throttle";
 import { clientIp } from "@csq/core/lib/client-ip";
 import { apiError, type ApiResponse } from "@csq/core/types/api";
 
@@ -47,11 +48,9 @@ export const adminAuthOptions: NextAuthOptions = {
       },
       async authorize(credentials, req) {
         // SEC-5 (PRD 16): per-IP rate limit on the operator login.
-        // Audit run-2 finding #2 (admin.auth.xff-ratelimit-bypass): the
-        // FIRST XFF element is client-controlled on append-style proxies
-        // (Render) - keying on it lets one header rotation mint a fresh
-        // bucket. Use clientIp (X-Real-IP -> LAST XFF -> unknown), the
-        // run-1 fix already shipped for the api realm.
+        // clientIp = LAST X-Forwarded-For element (the hop our edge
+        // appended) -> socket address -> "unknown"; X-Real-IP is never
+        // trusted (audit run-1, apiv1.auth.xff-ratelimit-bypass).
         const ip = clientIp(req);
         if (!checkRateLimit(`admin-auth:${ip}`, 10, 60_000)) return null;
 
@@ -66,12 +65,22 @@ export const adminAuthOptions: NextAuthOptions = {
         // context exists: bypass context (PRD 16 SEC-1). Unknown emails
         // still burn a bcrypt round (SEC-5 timing equalization).
         return withSystemContext(async () => {
+          // Audit 2026-11-29 M2: second, IP-independent throttle keyed by
+          // the account - the per-IP bucket above cannot stop a
+          // distributed stuffing campaign aimed at one email.
+          const accountKey = `admin-auth-email:${email}`;
+          if (isLocked(accountKey)) return null;
+
           const admin = await prisma.adminUser.findUnique({ where: { email } });
           const ok = await verifyPassword(
             password,
             admin?.passwordHash ?? (await hashPassword(password))
           );
-          if (!admin || !ok) return null;
+          if (!admin || !ok) {
+            recordFailure(accountKey);
+            return null;
+          }
+          reset(accountKey);
           return { id: admin.id, email: admin.email, name: admin.name };
         });
       },
