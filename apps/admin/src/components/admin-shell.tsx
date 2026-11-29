@@ -30,7 +30,7 @@ import { cn } from "@csq/ui/lib/utils";
 import { ConfirmDialogHost } from "@/components/confirm-dialog";
 import { ToastHost } from "@/components/toast";
 import { Skeleton } from "@/components/console";
-import { useAdminApi } from "@/lib/admin-api";
+import { useAdminApi, clearAdminApiCache } from "@/lib/admin-api";
 
 
 // Admin shell - "Enterprise Control Plane" direction (owner-approved
@@ -330,7 +330,10 @@ export function AdminShell({ title, children }: { title: string; children: React
               </div>
             </div>
             <button
-              onClick={() => void signOut({ callbackUrl: "/login" })}
+              onClick={() => {
+                clearAdminApiCache();
+                void signOut({ callbackUrl: "/login" });
+              }}
               aria-label="Sign out"
               className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
             >

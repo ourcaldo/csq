@@ -59,7 +59,11 @@ export function useAdminApi<T>(url: string): {
   useEffect(() => {
     let active = true;
     fetch(url, { credentials: "same-origin" })
-      .then((res) => readEnvelope(res))
+      .then((res) => {
+        // 401 = the session died or was revoked: drop everything cached.
+        if (res.status === 401) clearAdminApiCache();
+        return readEnvelope(res);
+      })
       .then((result) => {
         if (!active) return;
         if (result.ok) {
@@ -87,7 +91,9 @@ export function useAdminApi<T>(url: string): {
 // Mutations invalidate every cached GET: the console's write endpoints all
 // mutate list/state data the pages re-render from, so a stale cache after a
 // successful write would show pre-action state until the next navigation.
-function bustCache(): void {
+// Audit 2026-11-29 L25: also called on sign-out and on any 401, so the
+// module cache never hands the next operator the previous one's data.
+export function clearAdminApiCache(): void {
   responseCache.clear();
 }
 
@@ -107,7 +113,7 @@ export async function adminFetch<T>(
   if (!result.ok) {
     throw new Error(result.message);
   }
-  bustCache();
+  clearAdminApiCache();
   return result.data as T;
 }
 
