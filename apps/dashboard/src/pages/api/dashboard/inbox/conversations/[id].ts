@@ -217,7 +217,9 @@ export default async function handler(
         where: { id, tenantId, ...scope },
         include: {
           ...DETAIL_INCLUDE,
-          messages: { orderBy: { createdAt: "asc" } },
+          // Audit 2026-11-29 M21: a PATCH on an old thread must not return
+          // the entire history - latest 20 only (the GET branch paginates).
+          messages: { orderBy: { createdAt: "desc" }, take: 20 },
         },
       });
       if (!conv) return respondError(res, "NOT_FOUND", "Percakapan tidak ditemukan.");
