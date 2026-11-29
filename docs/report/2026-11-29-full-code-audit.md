@@ -85,6 +85,35 @@ tsc for dashboard/admin/api/web/worker + encoding + raw-sql), plus the
 per-round lint and targeted self-checks (baileys backoff, login throttle,
 SSRF guard + redirects).
 
+## Live verification (2026-11-29, after deploy f1ef792)
+
+Exercised end to end on the clone with a temp tenant/admin (deleted
+after, cascade verified):
+
+- **H3**: 1.2 MB webhook POST -> 413.
+- **M14**: two concurrent orders for the last unit -> exactly one 201,
+  one 400, stock ends at 0 (not negative), one order row.
+- **M17**: push subscribe with `https://evil.example/x` -> 400; FCM
+  endpoint -> 200.
+- **M21**: conversation PATCH returns 20 messages of a 30-message thread.
+- **M22**: tenants API returns `total` + bounded items.
+- **M23**: typing in admin quick-jump does not navigate; Enter does.
+- **M25**: wrong current password -> 400; correct -> 200; login with the
+  rotated password works.
+- **M26**: `admin.login` audit rows written on sign-in.
+- **M28**: delete with a live channel ran the happy path (worker
+  confirmed DISCONNECT, then deleted); the 409 refusal branch needs a
+  down worker - code-verified only.
+- **M5**: partial unique index `(tenantId, idempotencyKey)` confirmed on
+  the live DB; route-level dedupe needs a connected channel + real send
+  to exercise - not run.
+- **M27**: security headers live on dashboard and admin.
+
+Blocked or not runtime-testable: **M15** needs the `GOOGLE_*` env the
+dashboard does not have (owner action); **H1/H2/M4/M9/M11/M12/M13** need
+provider/LLM failures or socket events to trigger; the rest are covered
+by gates, self-checks, and code reading.
+
 Top three to fix first: H1 (duplicate orders on send retry), H2 (campaign
 double blast), H3 (webhook OOM). Then M4/M5 (outbox send races), M11
 (audit failure -> duplicate orders), M1/M2 (rate-limit bypass family).
