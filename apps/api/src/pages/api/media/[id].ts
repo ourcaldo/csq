@@ -1,6 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import prisma from "@csq/core/lib/db";
 import { withSystemContext } from "@csq/core/lib/tenant-context";
+import { checkRateLimit } from "@csq/core/lib/rate-limit";
+import { clientIp } from "@csq/core/lib/client-ip";
 
 // Public media serving (plan 3.2.1). UNAUTHENTICATED by design: Meta's Cloud
 // API fetcher must reach the image over HTTPS, so this route carries the same
@@ -18,6 +20,13 @@ export default async function handler(
     return;
   }
 
+  // L14: per-IP rate limit - each request is a DB fetch; without a cap the
+  // public route doubles as a query-amplification tool.
+  if (!checkRateLimit(`media:${clientIp(req)}`, 120, 60_000)) {
+    res.status(429).send("Too Many Requests");
+    return;
+  }
+
   // UUID-addressed fetch crosses tenants by design: bypass context
   // (PRD 16 SEC-1).
   const asset = await withSystemContext(async () =>
@@ -28,9 +37,20 @@ export default async function handler(
     return;
   }
 
-  res.setHeader("Content-Type", asset.mimeType);
-  res.setHeader("Content-Length", String(asset.byteSize));
+  // L14: ETag from the immutable id + size, so repeat fetches (Meta refetching
+  // the same media) revalidate with a cheap 304 instead of a full body.
+  const etag = `"${asset.id}-${asset.byteSize}"`;
+  res.setHeader("ETag", etag);
   res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  if (req.headers["if-none-match"] === etag) {
+    res.status(304).end();
+    return;
+  }
+
+  res.setHeader("Content-Type", asset.mimeType);
+  // L14: the real byte length, not the DB byteSize - a mismatch truncated the
+  // response.
+  res.setHeader("Content-Length", String(asset.data.length));
   // Content-injection hardening (audit run-1): never let a stored asset
   // execute in the browser. nosniff everywhere, and non-image bytes download
   // instead of render even if a script-executable mime slipped into storage.
