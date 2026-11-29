@@ -1,6 +1,8 @@
 # Full Code Audit (owner request 2026-11-29)
 
-Status: report only. No code changed. Branch `monorepo` at commit `a27c9c7`.
+Status: report + fixes. All H/M/L items below are **fixed** as of 2026-11-29
+(commits listed in the fix-status table); the E items are deferred. No
+fixes are deployed yet at the time of this update.
 
 Method: four parallel read-only audits (packages/core; apps/dashboard;
 apps/api + apps/worker; apps/admin + apps/web + root), then consolidated
@@ -10,6 +12,78 @@ production risk or money/data loss, M = real defect needing a fix, L =
 low-impact defect or hardening, E = enhancement.
 
 Counts: **3 H, 29 M, 30 L, 8 E** (70 consolidated findings).
+
+## Fix status (2026-11-29)
+
+| ID | Fix commit(s) | Status |
+|---|---|---|
+| H1 | `3a1520f` | FIXED |
+| H2 | `fe4eb06` | FIXED |
+| H3 | `b7a6215` | FIXED |
+| M1 | `a10827b` | FIXED |
+| M2 | `be1af9e` (api) + `6e48902` (dashboard) + `685bd0c` (admin) | FIXED |
+| M3 | `f5ba21f` | FIXED |
+| M4 | `598b128` | FIXED |
+| M5 | `60cba47` (+ `598b128`) | FIXED |
+| M6 | `2232db9` | FIXED |
+| M7 | `a0cfedf` (api/core) + `325065c` (dashboard) | FIXED |
+| M8 | `5130f70` | FIXED |
+| M9 | `b10e5e9` | FIXED |
+| M10 | `031e90d` | FIXED (residual: full connect-time pinning needs an undici dispatcher; the realistic provider-host surface is closed) |
+| M11 | `39f02b5` | FIXED |
+| M12 | `1ebf76e` | FIXED |
+| M13 | `f9533d0` | FIXED |
+| M14 | `21f1cec` (dashboard); core tool verified already race-free | FIXED |
+| M15 | `03ba182` | FIXED |
+| M16 | `2cb5f8b` | FIXED |
+| M17 | `aadd830` | FIXED |
+| M18 | `c15fe75` (dashboard) + `80eec77` (admin) | FIXED |
+| M19 | `fec7649` | FIXED |
+| M20 | `ea95c2c` | FIXED |
+| M21 | `ce0071b` | FIXED |
+| M22 | `0fd67b3` (cap 500 + total, not cursor pagination) | FIXED |
+| M23 | `6bd5233` | FIXED |
+| M24 | `481f54a` | FIXED |
+| M25 | `280a814` (limitation: AdminUser has no password stamp, so outstanding admin JWTs survive a change) | FIXED |
+| M26 | `c669d37` | FIXED |
+| M27 | `1403f51` (dashboard) + `c62136b` (admin/web) | FIXED |
+| M28 | `f96e8a1` | FIXED |
+| M29 | `406b642` | FIXED |
+| L1 | - | SKIPPED: concurrency overshoot is accepted by PRD 14; the ledger records it |
+| L2 | `1c408a4` | FIXED |
+| L3 | `34edefd` | FIXED |
+| L4 | `e947bcf` | FIXED |
+| L5 | `a4bcb4c` | FIXED |
+| L6 | `d1bfe01` | FIXED |
+| L7 | `4fb83b8` | FIXED |
+| L8 | `618d31b` | FIXED |
+| L9 | `1e871ab` | FIXED |
+| L10 | `e36e788` | FIXED |
+| L11 | `ad7b09e` | FIXED |
+| L12 | `d91257d` | FIXED |
+| L13 | `6f63b67` | FIXED |
+| L14 | `09e312a` | FIXED |
+| L15 | `c8076ba` | FIXED |
+| L16 | `fdadb65` (caps: campaigns 200, export 10k, approvals 200) | FIXED |
+| L17 | `8d8e467` | FIXED |
+| L18 | `dcaf554` | FIXED |
+| L19 | `9253468` | FIXED |
+| L20 | `1b48735` | FIXED |
+| L21 | `46fdfae` | FIXED |
+| L22 | `5c8d68d` | FIXED |
+| L23 | `24e3097` | FIXED |
+| L24 | `05f55cb` | FIXED |
+| L25 | `a1c1f9e` | FIXED |
+| L26 | `f9adef6` | FIXED |
+| L27 | `3249dad` | FIXED |
+| L28 | `c976ce6` (production must set `NEXT_PUBLIC_SITE_URL`; fallback is a placeholder) | FIXED |
+| L29 | `109aa08` | FIXED |
+| L30 | - | CLOSED by the M2/M3 fixes |
+
+Gate used for the whole batch: root `npm run check:all` (prisma generate +
+tsc for dashboard/admin/api/web/worker + encoding + raw-sql), plus the
+per-round lint and targeted self-checks (baileys backoff, login throttle,
+SSRF guard + redirects).
 
 Top three to fix first: H1 (duplicate orders on send retry), H2 (campaign
 double blast), H3 (webhook OOM). Then M4/M5 (outbox send races), M11
