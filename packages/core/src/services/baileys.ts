@@ -1017,6 +1017,13 @@ export async function shutdownBaileysChannels(): Promise<void> {
       // socket may already be closed
     }
     sockets.delete(channelId);
+    // L12: release the session lease on shutdown so the replacement worker
+    // takes over immediately instead of waiting out the 45s lease TTL (which
+    // stalled every channel on each deploy).
+    await releaseSystemLease(leaseKey(channelId), instanceToken).catch(
+      (err: unknown) =>
+        console.error(`[baileys:${channelId}] lease release failed:`, err)
+    );
   }
 }
 
