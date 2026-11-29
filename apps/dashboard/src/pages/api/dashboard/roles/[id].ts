@@ -95,6 +95,10 @@ export default async function handler(
         beforeValue: { name: role.name, permissions: role.permissions },
         afterValue: { name: updated.name, permissions: updated.permissions },
       });
+      // Audit 2026-11-29 L19: real member count, not a hardcoded 0.
+      const userCount = await prisma.user.count({
+        where: { tenantId, roleId: updated.id },
+      });
       return res.status(200).json(
         apiOk({
           id: updated.id,
@@ -102,7 +106,7 @@ export default async function handler(
           description: updated.description,
           isSystem: updated.isSystem,
           permissions: updated.permissions,
-          userCount: 0,
+          userCount,
           createdAt: updated.createdAt.toISOString(),
           updatedAt: updated.updatedAt.toISOString(),
         })
@@ -142,7 +146,8 @@ export default async function handler(
           description: role.description,
           isSystem: role.isSystem,
           permissions: role.permissions,
-          userCount: 0,
+          // Audit 2026-11-29 L19: the guard above already proved this is 0.
+          userCount: users,
           createdAt: role.createdAt.toISOString(),
           updatedAt: role.updatedAt.toISOString(),
         })
