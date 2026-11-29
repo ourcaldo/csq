@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
+import { withTenantTransaction } from "@csq/core/lib/tenant-context";
 import type { ToolDefinition, ToolResult } from "@csq/core/types/tools";
 import { resolveInventory } from "@csq/core/lib/source-priority";
 
@@ -123,21 +124,25 @@ const inventoryUpdate: ToolDefinition<InventoryUpdateParams> = {
 
     // G8: record the manual write as a MANUAL snapshot so the resolution
     // layer sees it alongside imports, then update the canonical row.
-    await ctx.prisma.inventorySnapshot.upsert({
-      where: { tenantId_productId_source: { tenantId: ctx.tenantId, productId: p.productId, source: "MANUAL" } },
-      create: {
-        tenantId: ctx.tenantId,
-        productId: p.productId,
-        source: "MANUAL",
-        quantity: p.quantity,
-        syncedAt: new Date(),
-      },
-      update: { quantity: p.quantity, syncedAt: new Date() },
-    });
+    // L4: both writes are one transaction - a failure between them must not
+    // leave the snapshot and the canonical row disagreeing.
+    const after = await withTenantTransaction(ctx.tenantId, async (tx) => {
+      await tx.inventorySnapshot.upsert({
+        where: { tenantId_productId_source: { tenantId: ctx.tenantId, productId: p.productId, source: "MANUAL" } },
+        create: {
+          tenantId: ctx.tenantId,
+          productId: p.productId,
+          source: "MANUAL",
+          quantity: p.quantity,
+          syncedAt: new Date(),
+        },
+        update: { quantity: p.quantity, syncedAt: new Date() },
+      });
 
-    const after = await ctx.prisma.inventory.update({
-      where: { tenantId_productId: { tenantId: ctx.tenantId, productId: p.productId } },
-      data: { quantity: p.quantity, source: "MANUAL", sourceRef: null },
+      return tx.inventory.update({
+        where: { tenantId_productId: { tenantId: ctx.tenantId, productId: p.productId } },
+        data: { quantity: p.quantity, source: "MANUAL", sourceRef: null },
+      });
     });
     await ctx.audit({
       action: "inventory.update",
