@@ -276,6 +276,13 @@ export default async function handler(
         !!lastInbound &&
         Date.now() - lastInbound.createdAt.getTime() <= CLOUD_API_WINDOW_MS;
       if (!withinWindow) {
+        // M7: the window check throws after the asset was stored - delete it
+        // so a rejected send never leaks a media orphan against the quota.
+        if (mediaId) {
+          await prisma.mediaAsset
+            .delete({ where: { id: mediaId } })
+            .catch(() => undefined);
+        }
         return res
           .status(422)
           .json(

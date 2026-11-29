@@ -411,11 +411,11 @@ export async function recordInboundMessage(input: {
   customerName?: string;
   media?: { bytes: Buffer; mimeType: string };
 }): Promise<{ message: Message; duplicate: boolean }> {
+  let mediaId: string | null = null;
   try {
     // Inbound image bytes become a MediaAsset; the Message links it via
     // mediaId so the inbox renders the photo. A failed download keeps the
     // "[image]" placeholder body.
-    let mediaId: string | null = null;
     if (input.media) {
       const asset = await prisma.mediaAsset.create({
         data: {
@@ -462,6 +462,14 @@ export async function recordInboundMessage(input: {
       err instanceof Prisma.PrismaClientKnownRequestError &&
       err.code === "P2002"
     ) {
+      // M7: Meta redelivers webhooks routinely - the asset created above has
+      // no message to attach to, so delete it instead of leaking a <=10 MB
+      // orphan on every redelivery.
+      if (mediaId) {
+        await prisma.mediaAsset
+          .delete({ where: { id: mediaId } })
+          .catch(() => undefined);
+      }
       const existing = await prisma.message.findFirst({
         where: { tenantId: input.tenantId, waMessageId: input.waMessageId },
         orderBy: { createdAt: "asc" },
