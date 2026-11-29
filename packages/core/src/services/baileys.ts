@@ -108,6 +108,25 @@ const sockets = new Map<string, SocketEntry>();
 // resumes on reconnect; only a session that keeps failing is declared dead.
 const badSessionStrikes = new Map<string, number>();
 
+// M9: consecutive close-without-OPEN count per channel, driving the reconnect
+// backoff (5s doubling, 5 min cap, with jitter). Reset on OPEN, exactly like
+// the 500-strike counter above.
+const reconnectAttempts = new Map<string, number>();
+
+const RECONNECT_DELAY_BASE_MS = 5_000;
+const RECONNECT_DELAY_CAP_MS = 5 * 60 * 1000;
+
+// Pure delay computation, exported for the close-handling self-check.
+// Jitter is 50-100% of the base so a fleet of channels never reconnects in
+// lockstep.
+export function reconnectDelayMs(attempt: number): number {
+  const base = Math.min(
+    RECONNECT_DELAY_BASE_MS * 2 ** Math.max(0, attempt - 1),
+    RECONNECT_DELAY_CAP_MS
+  );
+  return Math.round(base * (0.5 + Math.random() / 2));
+}
+
 // PRD 27: fetch and store a contact's WhatsApp profile photo (Baileys
 // only - Cloud API has no per-recipient photo fetch). Called from the
 // worker's inbound path; never blocks ingest - all errors swallowed.
@@ -547,6 +566,7 @@ async function connectBaileysChannelInner(
         entry.open = true;
         entry.qr = null;
         badSessionStrikes.delete(channel.id);
+        reconnectAttempts.delete(channel.id);
         console.log(`[baileys:${channel.id}] OPEN - marking channel CONNECTED`);
         // PRD 15: capture the paired number on open. sock.user.id is the
         // logged-in JID ("62812...@s.whatsapp.net"); the bare digits are the
@@ -645,16 +665,39 @@ async function connectBaileysChannelInner(
             `[baileys:${channel.id}] badSession strike ${strikes}/${BAD_SESSION_MAX_RETRIES} - reconnecting with saved creds`
           );
         }
-        // Reconnect on transient close (and on a badSession retry); reload the
-        // channel row for fresh state.
-        prisma.channel
-          .findUnique({ where: { id: channel.id } })
-          .then((fresh) => {
-            if (fresh) void connectBaileysChannel(fresh);
-          })
-          .catch((err: unknown) =>
-            console.error(`[baileys:${channel.id}] reconnect failed:`, err)
-          );
+        // Reconnect on transient close (and on a badSession retry), but with
+        // M9 backoff + jitter: an immediate reconnect on every close spun
+        // 408/428/515 connect/close loops hot and burned CPU + DB writes.
+        const attempt = (reconnectAttempts.get(channel.id) ?? 0) + 1;
+        reconnectAttempts.set(channel.id, attempt);
+        const delayMs = reconnectDelayMs(attempt);
+        console.log(
+          `[baileys:${channel.id}] reconnect attempt ${attempt} in ${delayMs}ms`
+        );
+        setTimeout(() => {
+          prisma.channel
+            .findUnique({ where: { id: channel.id } })
+            .then((fresh) => {
+              // M9: re-read before reconnecting - a channel disconnected or
+              // archived out-of-band must not be resurrected by the close
+              // handler.
+              if (!fresh) {
+                reconnectAttempts.delete(channel.id);
+                return;
+              }
+              if (fresh.status !== "CONNECTED" || fresh.archivedAt !== null) {
+                console.log(
+                  `[baileys:${channel.id}] reconnect skipped - channel no longer CONNECTED`
+                );
+                reconnectAttempts.delete(channel.id);
+                return;
+              }
+              void connectBaileysChannel(fresh);
+            })
+            .catch((err: unknown) =>
+              console.error(`[baileys:${channel.id}] reconnect failed:`, err)
+            );
+        }, delayMs);
       }
     });
 

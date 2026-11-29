@@ -18,6 +18,7 @@ import {
   badSessionIsFatal,
   disconnectCode,
   isFatalDisconnect,
+  reconnectDelayMs,
 } from "../packages/core/src/services/baileys";
 
 // @hapi/boom-shaped error, parsed with Zod at the boundary (no `as` casts).
@@ -60,6 +61,13 @@ const checks: Array<[string, boolean]> = [
   ["428 connectionClosed is transient", !isFatalDisconnect(disconnectCode(boom(428)))],
   ["4101 connectionLost is transient", !isFatalDisconnect(disconnectCode(boom(4101)))],
   ["unparseable close is transient (retry, never strand the channel)", !isFatalDisconnect(disconnectCode(new Error("x")))],
+  // M9 reconnect backoff: 5s base doubling to a 5 min cap, jittered to
+  // 50-100% of the base so a fleet never reconnects in lockstep.
+  ["reconnectDelayMs(1) is 2.5-5s", reconnectDelayMs(1) >= 2_500 && reconnectDelayMs(1) <= 5_000],
+  ["reconnectDelayMs(2) is 5-10s", reconnectDelayMs(2) >= 5_000 && reconnectDelayMs(2) <= 10_000],
+  ["reconnectDelayMs(3) is 10-20s", reconnectDelayMs(3) >= 10_000 && reconnectDelayMs(3) <= 20_000],
+  ["reconnectDelayMs(20) is capped at 2.5-5min", reconnectDelayMs(20) >= 150_000 && reconnectDelayMs(20) <= 300_000],
+  ["reconnectDelayMs(0) clamps to the first attempt", reconnectDelayMs(0) <= 5_000],
 ];
 
 let failed = 0;
