@@ -332,7 +332,9 @@ const orderCreate: ToolDefinition<OrderCreateParams> = {
 
       // Single pass: validate each item, build order items, compute total, and
       // stage the stock adjustments. The throw narrows `pr` for TS.
-      let total = 0;
+      // L2: accumulate with Decimal, not floats - `+= subtotal.toNumber()`
+      // drifted a cent at .xx5 boundaries.
+      let total = new Prisma.Decimal(0);
       const orderItems: Prisma.OrderItemCreateManyOrderInput[] = [];
       const stockAdjust: { productId: string; newQuantity: number }[] = [];
 
@@ -359,7 +361,7 @@ const orderCreate: ToolDefinition<OrderCreateParams> = {
         }
         const unitPrice = pr.price;
         const subtotal = unitPrice.mul(item.quantity);
-        total += subtotal.toNumber();
+        total = total.add(subtotal);
         orderItems.push({
           tenantId: ctx.tenantId,
           productId: item.productId,
