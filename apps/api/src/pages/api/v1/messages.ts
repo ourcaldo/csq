@@ -1,4 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import prisma from "@csq/core/lib/db";
 import { requireApiAuth } from "@csq/core/lib/api-auth";
 import { hasPermission } from "@csq/core/lib/permissions-catalog";
@@ -31,6 +33,11 @@ import {
 
 const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
 const MEDIA_TIMEOUT_MS = 15_000;
+
+// M5: optional Idempotency-Key header on /api/v1/messages. A caller retrying
+// after a 502 timeout gets the first attempt's outcome instead of a second
+// customer message.
+const idempotencyKeySchema = z.string().min(1).max(100);
 
 // Same document allow-list as the dashboard inbox upload route (security
 // audit run-1, finding media-serving.stored-content-injection): the API send
@@ -117,6 +124,19 @@ export default async function handler(
   // Conversation identity is bare digits (matches the inbox's canonical form).
   const to = parsed.data.to.replace(/[^0-9]/g, "");
 
+  const idemRaw = req.headers["idempotency-key"];
+  const idemHeader = Array.isArray(idemRaw) ? idemRaw[0] : idemRaw;
+  let idempotencyKey: string | undefined;
+  if (idemHeader !== undefined) {
+    const parsedKey = idempotencyKeySchema.safeParse(idemHeader);
+    if (!parsedKey.success) {
+      return res
+        .status(400)
+        .json(apiError("VALIDATION_ERROR", "Idempotency-Key must be 1-100 characters."));
+    }
+    idempotencyKey = parsedKey.data;
+  }
+
   return withTenantContext(auth.tenantId, async () => {
     // The channel is REQUIRED (owner decision 2026-11-15): tenants will run
     // multiple channels, so the sender must name the one to send from. It
@@ -131,6 +151,45 @@ export default async function handler(
       return res
         .status(409)
         .json(apiError("NO_CONNECTED_CHANNEL", "The channel is not connected"));
+    }
+
+    // M5: on a duplicate key, return the first attempt's row state - never
+    // enqueue (or fetch media) a second time. Polls like the first caller so
+    // the retrying client gets the real outcome, not a timeout guess.
+    const respondWithOutboxState = async (outboxId: string) => {
+      const state = await awaitOutbound(outboxId);
+      if (state.status !== "SENT") {
+        return res
+          .status(502)
+          .json(apiError("SEND_FAILED", state.error ?? "Send failed"));
+      }
+      // The recorded Message is written by the first attempt after its own
+      // await resolves; a duplicate that wins the SENT race by milliseconds
+      // can still miss it - return empty ids rather than a wrong message.
+      const message = state.waMessageId
+        ? await prisma.message.findFirst({
+            where: { tenantId: auth.tenantId, waMessageId: state.waMessageId },
+            orderBy: { createdAt: "desc" },
+            select: { id: true, conversationId: true },
+          })
+        : null;
+      return res.status(200).json(
+        apiOk({
+          messageId: message?.id ?? "",
+          conversationId: message?.conversationId ?? "",
+          channelId: channel.id,
+          ...(state.waMessageId ? { waMessageId: state.waMessageId } : {}),
+          duplicate: true,
+        })
+      );
+    };
+    if (idempotencyKey) {
+      const existing = await prisma.outboundMessage.findFirst({
+        where: { tenantId: auth.tenantId, idempotencyKey },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      if (existing) return respondWithOutboxState(existing.id);
     }
 
     // Media is fetched and stored BEFORE any send - a bad URL never leaves a
@@ -227,17 +286,37 @@ export default async function handler(
 
     // Web processes hold no socket: the send goes through the worker outbox
     // (same queue as every dashboard reply) with a bounded await.
-    const outboxId = await enqueueOutbound({
-      tenantId: auth.tenantId,
-      channelId: channel.id,
-      to,
-      ...(text ? { body: text } : {}),
-      ...(mediaId ? { mediaId } : {}),
-      ...(mediaId && media?.kind === "document" && docFilename
-        ? { filename: docFilename }
-        : {}),
-      source: "REPLY",
-    });
+    let outboxId: string;
+    try {
+      outboxId = await enqueueOutbound({
+        tenantId: auth.tenantId,
+        channelId: channel.id,
+        to,
+        ...(text ? { body: text } : {}),
+        ...(mediaId ? { mediaId } : {}),
+        ...(mediaId && media?.kind === "document" && docFilename
+          ? { filename: docFilename }
+          : {}),
+        ...(idempotencyKey ? { idempotencyKey } : {}),
+        source: "REPLY",
+      });
+    } catch (err) {
+      // M5: P2002 = a concurrent request won the same key; re-read its row
+      // and return that attempt's state.
+      if (
+        idempotencyKey &&
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === "P2002"
+      ) {
+        const existing = await prisma.outboundMessage.findFirst({
+          where: { tenantId: auth.tenantId, idempotencyKey },
+          orderBy: { createdAt: "asc" },
+          select: { id: true },
+        });
+        if (existing) return respondWithOutboxState(existing.id);
+      }
+      throw err;
+    }
     const sendResult = await awaitOutbound(outboxId);
     if (sendResult.status !== "SENT") {
       return res

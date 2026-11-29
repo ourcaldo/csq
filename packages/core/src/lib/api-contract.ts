@@ -128,6 +128,9 @@ export const sendMessageResultSchema = z.object({
   conversationId: z.string(),
   channelId: z.string(),
   waMessageId: z.string().optional(),
+  // M5: true when the Idempotency-Key matched an earlier attempt and this
+  // response reports that attempt's outcome instead of a new send.
+  duplicate: z.boolean().optional(),
 });
 
 export type SendMessageRequest = z.infer<typeof sendMessageRequestSchema>;

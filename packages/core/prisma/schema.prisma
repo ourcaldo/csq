@@ -748,6 +748,13 @@ model OutboundMessage {
   // provider. `filename` is set for document sends only.
   mediaId      String?
   filename     String?
+  // M5 (PRD 33 amendment, audit 2026-11-29): caller-chosen idempotency key on
+  // /api/v1/messages sends. A retry after a 502 timeout reuses the first
+  // attempt's row instead of double-sending the customer. Partial unique index
+  // (tenantId, idempotencyKey) WHERE idempotencyKey IS NOT NULL - Prisma cannot
+  // express a partial unique index, so it lives only in migration
+  // 20261129120000_prd33_outbound_idempotency.
+  idempotencyKey String?
   source       OutboundSource
   status       OutboundStatus @default(QUEUED)
   waMessageId  String?

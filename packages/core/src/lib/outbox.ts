@@ -40,6 +40,10 @@ export async function enqueueOutbound(input: {
   language?: string;
   mediaId?: string;
   filename?: string;
+  // M5: optional caller idempotency key. The partial unique index
+  // (tenantId, idempotencyKey) makes a duplicate enqueue throw P2002 - the
+  // caller re-reads the first attempt's row and returns its state.
+  idempotencyKey?: string;
   source: OutboundSource;
 }): Promise<string> {
   const row = await prisma.outboundMessage.create({
@@ -52,6 +56,7 @@ export async function enqueueOutbound(input: {
       language: input.language ?? null,
       mediaId: input.mediaId ?? null,
       filename: input.filename ?? null,
+      idempotencyKey: input.idempotencyKey ?? null,
       source: input.source,
     },
     select: { id: true },
