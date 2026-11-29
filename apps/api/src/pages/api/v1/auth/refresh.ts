@@ -4,6 +4,7 @@ import { withSystemContext } from "@csq/core/lib/tenant-context";
 import { assignRequestId } from "@csq/core/lib/request-id";
 import { checkRateLimit } from "@csq/core/lib/rate-limit";
 import { clientIp } from "@csq/core/lib/client-ip";
+import { isLocked, recordFailure, reset } from "@csq/core/lib/login-throttle";
 import { signAccessToken, ACCESS_TOKEN_TTL_SECONDS } from "@csq/core/lib/api-jwt";
 import {
   generateRefreshToken,
@@ -41,7 +42,15 @@ export default async function handler(
     const row = await prisma.refreshToken.findUnique({
       where: { tokenHash: hashRefreshToken(parsed.data.refreshToken) },
     });
+    // M2: per-user lockout on top of the per-IP limit. Keyed by the token
+    // owner when the hash resolves; an unknown hash has no account to key.
+    if (row && isLocked(`api-refresh:${row.userId}`)) {
+      return res
+        .status(429)
+        .json(apiError("RATE_LIMITED", "Terlalu banyak percobaan. Coba lagi dalam 15 menit."));
+    }
     if (!row || row.revokedAt || row.expiresAt.getTime() <= Date.now()) {
+      if (row) recordFailure(`api-refresh:${row.userId}`);
       return res.status(401).json(apiError("UNAUTHORIZED", "Refresh token tidak valid."));
     }
     const user = await prisma.user.findUnique({ where: { id: row.userId } });
@@ -94,6 +103,7 @@ export default async function handler(
       tenantId: user.tenantId,
       role: user.isOwner ? "OWNER" : "STAFF",
     });
+    reset(`api-refresh:${user.id}`);
     return res.status(200).json(
       apiOk({
         accessToken,

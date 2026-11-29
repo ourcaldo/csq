@@ -5,6 +5,7 @@ import { hashPassword, verifyPassword } from "@csq/core/lib/password";
 import { assignRequestId } from "@csq/core/lib/request-id";
 import { checkRateLimit } from "@csq/core/lib/rate-limit";
 import { clientIp } from "@csq/core/lib/client-ip";
+import { isLocked, recordFailure, reset } from "@csq/core/lib/login-throttle";
 import { signAccessToken, ACCESS_TOKEN_TTL_SECONDS } from "@csq/core/lib/api-jwt";
 import {
   generateRefreshToken,
@@ -41,6 +42,14 @@ export default async function handler(
   // The email lookup happens before the tenant is known: bypass context
   // (PRD 16 SEC-1).
   return withSystemContext(async () => {
+    // M2: per-account lockout on top of the per-IP limit - a distributed
+    // stuffing run against one email cannot rotate IPs around this.
+    const accountKey = `api-token:${parsed.data.email}`;
+    if (isLocked(accountKey)) {
+      return res
+        .status(429)
+        .json(apiError("RATE_LIMITED", "Akun terkunci sementara. Coba lagi dalam 15 menit."));
+    }
     const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
     // Unknown email still burns a bcrypt round - the response time must not
     // reveal whether the account exists.
@@ -49,8 +58,10 @@ export default async function handler(
       user?.passwordHash ?? (await hashPassword(parsed.data.password))
     );
     if (!user || !passwordOk) {
+      recordFailure(accountKey);
       return res.status(401).json(apiError("UNAUTHORIZED", "Email atau password salah."));
     }
+    reset(accountKey);
     if (!user.tenantId) {
       return res.status(403).json(apiError("PERMISSION_DENIED", "Akun tidak terhubung ke tenant."));
     }
