@@ -4,6 +4,7 @@ import { visibleChannelIds } from "@csq/core/lib/channel-access";
 import prisma from "@csq/core/lib/db";
 import { requireTenant, respondError, strQuery } from "@csq/core/lib/queries";
 import { withTenantContext } from "@csq/core/lib/tenant-context";
+import { acquireStreamSlot } from "@/lib/sse-limit";
 
 // Server-Sent Events stream of new messages for a conversation (plan 7.7).
 // OWNER + STAFF, tenant-scoped. Polls Postgres every few seconds and pushes
@@ -61,6 +62,16 @@ export default async function handler(
       return respondError(res, "NOT_FOUND", "Percakapan tidak ditemukan.");
     }
 
+    // Audit 2026-11-29 L21: each tab opens its own poller; cap per user.
+    const releaseSlot = acquireStreamSlot(session.user.id);
+    if (!releaseSlot) {
+      return respondError(
+        res,
+        "RATE_LIMITED",
+        "Terlalu banyak tab percakapan terbuka (maksimal 3). Tutup tab lain lalu muat ulang."
+      );
+    }
+
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache, no-transform");
     res.setHeader("Connection", "keep-alive");
@@ -101,6 +112,7 @@ export default async function handler(
       closed = true;
       clearInterval(poll);
       clearInterval(heartbeat);
+      releaseSlot();
       res.end();
     });
   });

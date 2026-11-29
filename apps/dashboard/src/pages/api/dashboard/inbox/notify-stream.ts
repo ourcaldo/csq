@@ -5,6 +5,7 @@ import prisma from "@csq/core/lib/db";
 import { requireTenant, respondError } from "@csq/core/lib/queries";
 import { withTenantContext } from "@csq/core/lib/tenant-context";
 import { inboxNotifyScope } from "@csq/core/lib/push-notify";
+import { acquireStreamSlot } from "@/lib/sse-limit";
 
 // PRD 30: tenant-wide SSE stream of new INBOUND customer messages for the
 // browser-notification foreground path. Same Postgres-poll pattern as the
@@ -51,6 +52,16 @@ export default async function handler(
       scope === "assigned"
         ? { conversation: { assigneeUserId: session.user.id } }
         : {};
+
+    // Audit 2026-11-29 L21: each tab opens its own poller; cap per user.
+    const releaseSlot = acquireStreamSlot(session.user.id);
+    if (!releaseSlot) {
+      return respondError(
+        res,
+        "RATE_LIMITED",
+        "Terlalu banyak tab notifikasi terbuka (maksimal 3). Tutup tab lain lalu muat ulang."
+      );
+    }
 
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache, no-transform");
@@ -122,6 +133,7 @@ export default async function handler(
       closed = true;
       clearInterval(poll);
       clearInterval(heartbeat);
+      releaseSlot();
       res.end();
     });
   });
