@@ -5,6 +5,9 @@ import { createTenantWithOwner } from "@csq/core/lib/provision-tenant";
 import { withSystemContext } from "@csq/core/lib/tenant-context";
 import { registerSchema } from "@csq/core/types/auth";
 import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import { checkRateLimit } from "@csq/core/lib/rate-limit";
+import { isLocked, recordFailure, reset } from "@csq/core/lib/login-throttle";
+import { clientIp } from "@csq/core/lib/client-ip";
 
 function slugify(s: string): string {
   return s
@@ -28,6 +31,14 @@ export default async function handler(
       return res.status(405).json(apiError("INTERNAL_ERROR", "Method not allowed"));
     }
 
+    // Audit 2026-11-29 M3: public registration is rate-limited per IP so a
+    // script cannot mass-create tenants (DB bloat, slug squatting).
+    if (!checkRateLimit(`dash-register:${clientIp(req)}`, 5, 60 * 60_000)) {
+      return res
+        .status(429)
+        .json(apiError("RATE_LIMITED", "Terlalu banyak percobaan pendaftaran. Coba lagi nanti."));
+    }
+
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
       return res
@@ -38,8 +49,18 @@ export default async function handler(
     const { businessName, name, email, password } = parsed.data;
     const lowerEmail = email.toLowerCase();
 
+    // Audit 2026-11-29 M3: same shared helper, keyed by email, stops a
+    // signup flood aimed at one address.
+    const accountKey = `dash-register-email:${lowerEmail}`;
+    if (isLocked(accountKey)) {
+      return res
+        .status(429)
+        .json(apiError("RATE_LIMITED", "Terlalu banyak percobaan pendaftaran. Coba lagi nanti."));
+    }
+
     const existing = await prisma.user.findUnique({ where: { email: lowerEmail } });
     if (existing) {
+      recordFailure(accountKey);
       return res.status(409).json(apiError("VALIDATION_ERROR", "Email sudah terdaftar"));
     }
 
@@ -56,6 +77,7 @@ export default async function handler(
       requirePasswordChange: false,
     });
 
+    reset(accountKey);
     return res.status(201).json(apiOk({ tenantId }));
   });
 }
