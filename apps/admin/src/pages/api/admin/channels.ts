@@ -46,8 +46,9 @@ export default async function handler(
           leaseHeld: lease ? lease.lockedUntil > new Date() : false,
           leaseUntil: lease?.lockedUntil?.toISOString() ?? null,
           // ADM-5 (PRD 16): which worker holds the socket lease and for how
-          // long its last renewal was.
-          leaseToken: lease?.token ?? null,
+          // long its last renewal was. Audit 2026-11-29 L24: only the token
+          // PREFIX ships to the browser, never the full fencing token.
+          leaseTokenPrefix: lease?.token ? lease.token.slice(0, 8) : null,
           leaseUpdatedAt: lease?.updatedAt.toISOString() ?? null,
         };
       });

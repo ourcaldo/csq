@@ -22,7 +22,7 @@ type Channel = {
   status: string;
   leaseHeld: boolean;
   leaseUntil: string | null;
-  leaseToken: string | null;
+  leaseTokenPrefix: string | null;
   updatedAt: string;
 };
 
@@ -141,8 +141,8 @@ export default function ChannelsPage() {
                       ? `Held (until ${c.leaseUntil ? new Date(c.leaseUntil).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "-"})`
                       : "Free"}
                   </span>
-                  {c.leaseToken && (
-                    <p className="mt-0.5 font-mono text-[10px] text-slate-400">token #{c.leaseToken.slice(0, 8)}</p>
+                  {c.leaseTokenPrefix && (
+                    <p className="mt-0.5 font-mono text-[10px] text-slate-400">token #{c.leaseTokenPrefix}</p>
                   )}
                 </td>
                 <td className="hidden px-4 py-3.5 font-mono text-xs text-slate-500 md:table-cell">
