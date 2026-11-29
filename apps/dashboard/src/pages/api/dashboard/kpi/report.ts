@@ -34,47 +34,52 @@ export default async function handler(
       orderBy: [{ scope: "asc" }, { createdAt: "asc" }],
     });
 
-    const items: KpiReportRow[] = [];
-    for (const target of targets) {
-      const current = await computeCurrentPeriod(target);
-      const snapshots = await prisma.kpiSnapshot.findMany({
-        where: { kpiTargetId: target.id },
-        orderBy: { periodKey: "desc" },
-        take: 24,
-      });
-      const progress =
-        target.targetValue > 0
-          ? Math.min(100, (current.actual.value / target.targetValue) * 100)
-          : 0;
-      items.push({
-        id: target.id,
-        scope: target.scope,
-        userId: target.userId,
-        userName: target.user?.name ?? target.user?.email ?? null,
-        metric: target.metric,
-        period: target.period,
-        thresholdMinutes: target.thresholdMinutes,
-        targetValue: target.targetValue,
-        active: target.active,
-        current: {
-          key: current.key,
-          start: current.start.toISOString(),
-          end: current.end.toISOString(),
-          actual: current.actual.value,
-          meta: current.actual.meta,
-          progress,
-          achieved: current.actual.value >= target.targetValue,
-        },
-        history: snapshots.map((s) => ({
-          key: s.periodKey,
-          start: s.periodStart.toISOString(),
-          end: s.periodEnd.toISOString(),
-          actual: s.actualValue,
-          target: s.targetValue,
-          achieved: s.achieved,
-        })),
-      });
-    }
+    // Audit 2026-11-29 L18: run the per-target lookups concurrently instead
+    // of a serial N+1 loop.
+    const items: KpiReportRow[] = await Promise.all(
+      targets.map(async (target) => {
+        const [current, snapshots] = await Promise.all([
+          computeCurrentPeriod(target),
+          prisma.kpiSnapshot.findMany({
+            where: { kpiTargetId: target.id },
+            orderBy: { periodKey: "desc" },
+            take: 24,
+          }),
+        ]);
+        const progress =
+          target.targetValue > 0
+            ? Math.min(100, (current.actual.value / target.targetValue) * 100)
+            : 0;
+        return {
+          id: target.id,
+          scope: target.scope,
+          userId: target.userId,
+          userName: target.user?.name ?? target.user?.email ?? null,
+          metric: target.metric,
+          period: target.period,
+          thresholdMinutes: target.thresholdMinutes,
+          targetValue: target.targetValue,
+          active: target.active,
+          current: {
+            key: current.key,
+            start: current.start.toISOString(),
+            end: current.end.toISOString(),
+            actual: current.actual.value,
+            meta: current.actual.meta,
+            progress,
+            achieved: current.actual.value >= target.targetValue,
+          },
+          history: snapshots.map((s) => ({
+            key: s.periodKey,
+            start: s.periodStart.toISOString(),
+            end: s.periodEnd.toISOString(),
+            actual: s.actualValue,
+            target: s.targetValue,
+            achieved: s.achieved,
+          })),
+        };
+      })
+    );
 
     return res.status(200).json(apiOk({ items }));
   });
