@@ -7,7 +7,8 @@
 export type WebhookDiagKind =
   | "SIG_MISMATCH"
   | "NO_SECRET"
-  | "UNKNOWN_PHONE_ID";
+  | "UNKNOWN_PHONE_ID"
+  | "BAD_TIMESTAMP";
 
 export type WebhookDiag = {
   at: string; // ISO time
@@ -19,6 +20,8 @@ export type WebhookDiag = {
   // tenant views.
   tenantId?: string;
   phoneId?: string;
+  // The affected inbound message, when the entry is per message.
+  waMessageId?: string;
   // First 16 hex chars only - enough to compare against a locally recomputed
   // HMAC without dumping full signatures into the response.
   receivedSig?: string;

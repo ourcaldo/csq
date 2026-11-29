@@ -14,6 +14,7 @@ import {
   sendTextResponseSchema,
   webhookPayloadSchema,
 } from "@csq/core/types/whatsapp";
+import { recordWebhookDiag } from "@csq/core/lib/webhook-diagnostics";
 import { z } from "zod";
 import type { z as zType } from "zod";
 
@@ -82,13 +83,25 @@ export function parseCloudApiInbound(payload: unknown): ParsedInbound[] {
       for (const msg of value.messages) {
         const contact = contacts.find((c) => c.wa_id === msg.from);
         const { body, kind, media } = classifyMessage(msg);
+        // L11: an unparseable timestamp used to become NaN, throw on create,
+        // and silently drop the message - fall back to now() and leave a
+        // webhook-diag entry instead.
+        const tsMs = Number.parseInt(msg.timestamp, 10) * 1000;
+        if (!Number.isFinite(tsMs)) {
+          recordWebhookDiag({
+            at: new Date().toISOString(),
+            kind: "BAD_TIMESTAMP",
+            phoneId: value.metadata.phone_number_id,
+            waMessageId: msg.id,
+          });
+        }
         out.push({
           phoneNumberId: value.metadata.phone_number_id,
           from: msg.from,
           body,
           kind,
           waMessageId: msg.id,
-          timestamp: new Date(Number.parseInt(msg.timestamp, 10) * 1000),
+          timestamp: Number.isFinite(tsMs) ? new Date(tsMs) : new Date(),
           customerName: contact?.profile?.name,
           ...(media ? { media } : {}),
         });
