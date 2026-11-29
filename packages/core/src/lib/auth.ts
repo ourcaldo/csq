@@ -13,6 +13,7 @@ import { withSystemContext } from "@csq/core/lib/tenant-context";
 import { verifyPassword, hashPassword } from "@csq/core/lib/password";
 import { getTenantEntitlements } from "@csq/core/lib/entitlements";
 import { checkRateLimit } from "@csq/core/lib/rate-limit";
+import { isLocked, recordFailure, reset } from "@csq/core/lib/login-throttle";
 import { clientIp } from "@csq/core/lib/client-ip";
 import type { PlanFeature } from "@csq/core/types/entitlements";
 import {
@@ -42,8 +43,9 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials, req) {
         // Audit run-2 finding #1 (dashboard-auth.no-throttle): brute-force
         // throttle on the tenant login, mirroring the admin and api realms.
-        // clientIp (X-Real-IP -> LAST XFF -> unknown) - never the first XFF
-        // element, which the client controls on append-style proxies (Render).
+        // clientIp = LAST X-Forwarded-For element (the hop our edge appended)
+        // -> socket address -> "unknown"; X-Real-IP is never trusted - the
+        // first XFF element is client-controlled on append-style proxies.
         const ip = clientIp(req);
         if (!checkRateLimit(`dash-auth:${ip}`, 10, 60_000)) return null;
         // The email lookup happens before the tenant is known, so it runs in
@@ -57,6 +59,12 @@ export const authOptions: NextAuthOptions = {
           if (!parsed.success) return null;
           const { email, password } = parsed.data;
 
+          // Audit 2026-11-29 M2: second, IP-independent throttle keyed by
+          // the account - the per-IP bucket above cannot stop a distributed
+          // stuffing campaign aimed at one email.
+          const accountKey = `dash-auth-email:${email}`;
+          if (isLocked(accountKey)) return null;
+
           const user = await prisma.user.findUnique({
             where: { email },
             include: { role: { select: { permissions: true } } },
@@ -65,7 +73,11 @@ export const authOptions: NextAuthOptions = {
             password,
             user?.passwordHash ?? (await hashPassword(password))
           );
-          if (!user || !ok) return null;
+          if (!user || !ok) {
+            recordFailure(accountKey);
+            return null;
+          }
+          reset(accountKey);
 
           // Phase 2 (PRD 13) + SEC-4 (PRD 16): a suspended tenant's users CAN
           // authenticate (the credentials are valid), but every SSR page
