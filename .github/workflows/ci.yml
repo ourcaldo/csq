@@ -1,0 +1,22 @@
+name: CI
+
+# Audit 2026-11-29 M29: type-check every app plus the encoding/raw-SQL gates
+# on every push and PR to monorepo. Type-checks only (no next build) so the
+# run stays fast; Render still owns real builds and deploys.
+on:
+  push:
+    branches: [monorepo]
+  pull_request:
+    branches: [monorepo]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run check:all

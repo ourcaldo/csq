@@ -3,9 +3,11 @@
 // The dashboard (apps/dashboard) is a pure UI + BFF now - its deploys can
 // never restart these.
 //
-// No tsconfig of its own on purpose: tsx resolves @csq/core/* through the
+// No tsconfig of its own originally: tsx resolved @csq/core/* through the
 // ROOT tsconfig's paths, the same mechanism the scripts/self-check-* tools
-// use. DATABASE_URL points at the same Postgres as the dashboard.
+// use. Audit 2026-11-29 M29 added apps/worker/tsconfig.json with the same
+// paths so the root check:all gate can type-check this app too. DATABASE_URL
+// points at the same Postgres as the dashboard.
 import http from "http";
 import prisma from "@csq/core/lib/db";
 import { startScheduler } from "@csq/core/services/scheduler";

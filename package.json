@@ -21,6 +21,7 @@
     "build:api": "npm run build -w apps/api",
     "start:api": "npm run db:deploy -w packages/core && npm run start -w apps/api",
     "lint": "npm run lint -w apps/dashboard && npm run check:encoding && npm run check:raw-sql",
+    "check:all": "npm run db:generate -w packages/core && npx tsc --noEmit -p apps/dashboard && npx tsc --noEmit -p apps/admin && npx tsc --noEmit -p apps/api && npx tsc --noEmit -p apps/web && npx tsc --noEmit -p apps/worker && npm run check:encoding && npm run check:raw-sql",
     "check:encoding": "node scripts/check-encoding.mjs",
     "check:raw-sql": "node scripts/check-raw-sql.mjs",
     "check:openapi": "tsx scripts/self-check-openapi.ts",
