@@ -36,27 +36,20 @@ export default async function handler(
 
     try {
       const order = await withTenantTransaction(tenantId, async (tx) => {
-        // Resolve every line item: product + its inventory, tenant-scoped.
+        // Resolve every line item: product + price, tenant-scoped.
         const lines = await Promise.all(
           inputItems.map(async (item) => {
             const product = await tx.product.findUnique({
               where: { id: item.productId },
-              include: { inventory: true },
             });
             if (!product || product.tenantId !== tenantId) {
               throw new HttpError("NOT_FOUND", `Produk ${item.productId} tidak ditemukan.`);
-            }
-            const available = product.inventory?.quantity ?? 0;
-            if (available < item.quantity) {
-              throw new HttpError(
-                "VALIDATION_ERROR",
-                `Stok tidak cukup untuk ${product.name} (tersisa ${available}).`
-              );
             }
             const unitPrice = product.price; // Prisma.Decimal
             const subtotal = unitPrice.mul(item.quantity);
             return {
               productId: item.productId,
+              name: product.name,
               quantity: item.quantity,
               unitPrice,
               subtotal,
@@ -69,12 +62,20 @@ export default async function handler(
           new Decimal(0)
         );
 
-        // Decrement inventory for every line, atomically within the tx.
+        // Audit 2026-11-29 M14: one conditional decrement per line, not a
+        // check-then-decrement pair - two concurrent orders for the last
+        // unit must not both pass and drive stock negative.
         for (const line of lines) {
-          await tx.inventory.update({
-            where: { productId: line.productId },
+          const updated = await tx.inventory.updateMany({
+            where: { productId: line.productId, quantity: { gte: line.quantity } },
             data: { quantity: { decrement: line.quantity }, source: "MANUAL" },
           });
+          if (updated.count === 0) {
+            throw new HttpError(
+              "VALIDATION_ERROR",
+              `Stok tidak cukup untuk ${line.name}.`
+            );
+          }
         }
 
         return tx.order.create({
