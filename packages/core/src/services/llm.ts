@@ -64,6 +64,9 @@ export async function generateText(
   }
   const res = await fetch(`${LLM_BASE_URL.replace(/\/$/, "")}/v1/chat/completions`, {
     method: "POST",
+    // M13: a hung socket must not wedge a scenario run (and its concurrency
+    // slot) forever.
+    signal: AbortSignal.timeout(30_000),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${LLM_API_KEY}`,

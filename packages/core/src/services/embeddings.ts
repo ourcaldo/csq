@@ -66,6 +66,8 @@ export async function embed(
   }
   const res = await fetch(`${LLM_BASE_URL.replace(/\/$/, "")}/v1/embeddings`, {
     method: "POST",
+    // M13: bounded like every other LLM call.
+    signal: AbortSignal.timeout(30_000),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${LLM_API_KEY}`,
@@ -111,6 +113,8 @@ export async function embedBatch(
   if (texts.length === 0) return [];
   const res = await fetch(`${LLM_BASE_URL.replace(/\/$/, "")}/v1/embeddings`, {
     method: "POST",
+    // M13: bounded like every other LLM call.
+    signal: AbortSignal.timeout(30_000),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${LLM_API_KEY}`,
