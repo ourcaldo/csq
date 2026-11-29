@@ -262,9 +262,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   // Document title badge follows the internal unread total.
   useEffect(() => {
-    if (total === 0) return;
+    // Audit 2026-11-29 L15: clear the prefix when the count returns to 0
+    // instead of leaving the stale "(3)" in the tab title.
     const base = document.title.replace(/^\(\d+\+?\)\s*/, "");
-    document.title = `(${total > 99 ? "99+" : total}) ${base}`;
+    document.title =
+      total === 0 ? base : `(${total > 99 ? "99+" : total}) ${base}`;
   }, [total]);
 
   const value: NotificationsValue = {
