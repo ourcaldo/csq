@@ -662,6 +662,11 @@ async function closeIdleSessions(): Promise<void> {
         if (sends > 0) {
           await new Promise((r) => setTimeout(r, AUTO_CLOSE_SEND_GAP_MS));
         }
+        // L6: persist the close marker BEFORE the send. A crash between the
+        // two then costs one undelivered goodbye instead of a duplicate close
+        // message on the next tick (the marker is what suppresses a re-close;
+        // a send failure still leaves the conversation resolved for staff).
+        await markResolved();
         await sendAgentMessage({
           channel: conversation.channel,
           conversationId: conversation.id,
@@ -671,8 +676,6 @@ async function closeIdleSessions(): Promise<void> {
           action: "conversation.session_closed",
         });
         sends += 1;
-
-        await markResolved();
       });
     } catch (err) {
       console.error(
