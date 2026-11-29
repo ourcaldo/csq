@@ -514,6 +514,8 @@ async function escalateToHuman(args: {
   tenantId: string;
   conversationId: string;
   reason: string;
+  // H1: a send-path failure escalates after ONE attempt, not the retry count.
+  attempts?: number;
 }): Promise<void> {
   const owner = await prisma.user.findFirst({
     where: { tenantId: args.tenantId, isOwner: true },
@@ -541,7 +543,7 @@ async function escalateToHuman(args: {
       senderType: "HUMAN",
       senderUserId: owner.id,
       body: `Dialihkan otomatis ke staff: AI gagal membalas setelah ${
-        MAX_AGENT_RETRIES + 1
+        args.attempts ?? MAX_AGENT_RETRIES + 1
       }x percobaan (${args.reason}). Mohon balas pelanggan secara manual.`,
       isInternal: true,
     },
@@ -774,19 +776,46 @@ async function drainUnansweredInbound(
     // customer-service window (free-form within, template outside) and records
     // the OUTBOUND/AGENT Message + audit. The fallback template is used only
     // if the turn ran so long the window closed mid-flight.
-    await sendAgentMessage({
-      channel: freshChannel,
-      conversationId,
-      customerPhone: conversation.customerPhone,
-      body: replyBody,
-      agentId: agentId ?? null,
-      action: "conversation.agent_reply",
-      templateName: process.env.WHATSAPP_AGENT_FALLBACK_TEMPLATE || undefined,
-      auditAfter: {
-        toolCalls: turn.toolCalls.length,
-        truncated: turn.truncated ?? false,
-      },
-    });
+    //
+    // H1: the turn above may already have committed tool side effects (orders,
+    // stock). A send failure must NOT bubble to the retry loop - that would
+    // re-run the LLM turn and duplicate them. Log, hand the conversation to
+    // staff, and end the drain normally.
+    try {
+      await sendAgentMessage({
+        channel: freshChannel,
+        conversationId,
+        customerPhone: conversation.customerPhone,
+        body: replyBody,
+        agentId: agentId ?? null,
+        action: "conversation.agent_reply",
+        templateName: process.env.WHATSAPP_AGENT_FALLBACK_TEMPLATE || undefined,
+        auditAfter: {
+          toolCalls: turn.toolCalls.length,
+          truncated: turn.truncated ?? false,
+        },
+      });
+    } catch (sendErr) {
+      const message =
+        sendErr instanceof Error ? sendErr.message : "Gagal mengirim balasan.";
+      console.error(
+        `[agent-loop] reply send failed for conversation ${conversationId}: ${message}`
+      );
+      try {
+        await escalateToHuman({
+          tenantId,
+          conversationId,
+          reason: `balasan gagal terkirim: ${message}`,
+          attempts: 1,
+        });
+      } catch (escalationErr) {
+        console.error(
+          `[agent-loop] escalation to staff failed for ${conversationId}:`,
+          escalationErr
+        );
+      }
+      return;
+    }
     turns += 1;
   }
 }
