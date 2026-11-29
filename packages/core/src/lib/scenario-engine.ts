@@ -278,6 +278,17 @@ type ScenarioRunWithScenario = Prisma.ScenarioRunGetPayload<{
 async function advanceRunInner(run: ScenarioRunWithScenario): Promise<void> {
   if (run.status === "COMPLETED" || run.status === "FAILED") return;
 
+  // M12: atomic claim. A resumed WAITING row can be seen by two ticks at
+  // once; only one flips it to RUNNING, the loser skips. Fresh runs are
+  // created RUNNING and pass through unclaimed.
+  if (run.status === "WAITING") {
+    const claimed = await prisma.scenarioRun.updateMany({
+      where: { id: run.id, status: "WAITING" },
+      data: { status: "RUNNING", resumeAt: null },
+    });
+    if (claimed.count !== 1) return;
+  }
+
   // SEC-4 (PRD 16): a suspended tenant's runs stay WAITING and retry after
   // activation - the same pause machinery Wait nodes use.
   if (!(await tenantActive(run.tenantId))) {
@@ -337,11 +348,7 @@ async function advanceRunInner(run: ScenarioRunWithScenario): Promise<void> {
   }
 
   // Re-entering a resumed WAITING run: currentNodeId already points at the
-  // node AFTER the wait. Clear resumeAt and run.
-  await prisma.scenarioRun.update({
-    where: { id: run.id },
-    data: { status: "RUNNING", resumeAt: null },
-  });
+  // node AFTER the wait (the claim above cleared resumeAt).
 
   let iterations = 0;
   while (currentNodeId && iterations < MAX_NODES_PER_ADVANCE) {
@@ -367,11 +374,20 @@ async function advanceRunInner(run: ScenarioRunWithScenario): Promise<void> {
       // Charge the module before it executes: the work (including any LLM
       // call) is about to run. Trigger and end are not billable.
       if (node.type !== "trigger" && node.type !== "end") {
-        await chargeCredits({
-          tenantId: run.tenantId,
-          source: "SCENARIO_MODULE",
-          refId: step.id,
-        });
+        try {
+          await chargeCredits({
+            tenantId: run.tenantId,
+            source: "SCENARIO_MODULE",
+            refId: step.id,
+          });
+        } catch (err) {
+          // M12: fail-open, mirroring the credit check above - a transient
+          // ledger error must not fail the whole run.
+          console.error(
+            `[scenario] credit charge failed for run ${run.id} step ${step.id}:`,
+            err
+          );
+        }
       }
 
       const transition = await executeNode(node, {
