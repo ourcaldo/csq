@@ -159,7 +159,8 @@ export async function fetchContactAvatar(params: {
       avatarFailedPhones.add(`${params.tenantId}:${params.phone}`);
       return;
     }
-    const res = await fetch(url);
+    // L22: bounded - a hung CDN must not stall the avatar callback.
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) {
       avatarFailedPhones.add(`${params.tenantId}:${params.phone}`);
       return;
