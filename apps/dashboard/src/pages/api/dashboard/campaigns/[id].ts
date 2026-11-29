@@ -132,6 +132,11 @@ export default async function handler(
     }
 
     if (req.method === "DELETE") {
+      // Audit 2026-11-29 L20: refuse DELETE while ACTIVE (mirrors the PUT
+      // guard) - deleting mid-flight cascades runs and messages.
+      if (existing.status === "ACTIVE") {
+        return respondError(res, "VALIDATION_ERROR", "Kampanye aktif harus dijeda dulu sebelum dihapus.");
+      }
       await prisma.campaign.delete({ where: { id } });
       await logHuman({
         tenantId,
