@@ -77,15 +77,21 @@ export default async function handler(
         );
       }
 
+      const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
+      const prevSettings = (tenant?.settings as Record<string, unknown> | null) ?? {};
+      const prevLogoId =
+        typeof prevSettings.logoMediaId === "string" ? prevSettings.logoMediaId : null;
+
       const asset = await prisma.mediaAsset.create({
         data: { tenantId, mimeType, byteSize: bytes.length, data: bytes },
       });
 
-      const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
-      const settings = {
-        ...((tenant?.settings as Record<string, unknown> | null) ?? {}),
-        logoMediaId: asset.id,
-      };
+      // Audit 2026-11-29 M7: delete the replaced logo asset, otherwise every
+      // re-upload leaks storage quota permanently.
+      if (prevLogoId && prevLogoId !== asset.id) {
+        await prisma.mediaAsset.deleteMany({ where: { tenantId, id: prevLogoId } });
+      }
+      const settings = { ...prevSettings, logoMediaId: asset.id };
       await prisma.tenant.update({ where: { id: tenantId }, data: { settings } });
       await logHuman({
         actorEmail: session.user.email ?? undefined,
@@ -105,8 +111,14 @@ export default async function handler(
       const settings = {
         ...((tenant?.settings as Record<string, unknown> | null) ?? {}),
       };
+      const prevLogoId =
+        typeof settings.logoMediaId === "string" ? settings.logoMediaId : null;
       delete settings.logoMediaId;
       await prisma.tenant.update({ where: { id: tenantId }, data: { settings } });
+      // Audit 2026-11-29 M7: clearing the logo must free the stored asset.
+      if (prevLogoId) {
+        await prisma.mediaAsset.deleteMany({ where: { tenantId, id: prevLogoId } });
+      }
       await logHuman({
         actorEmail: session.user.email ?? undefined,
         tenantId,
