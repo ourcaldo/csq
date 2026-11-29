@@ -4,7 +4,11 @@
 // before any DNS call. The public-host path is exercised against a literal
 // public IP (also no DNS) and one clearly-resolvable name is allowed to fail
 // on DNS only in offline environments (skipped if lookup throws).
-import { assertPublicHttpHost, safeFetch } from "../packages/core/src/lib/ssrf-guard";
+import {
+  assertPublicHttpHost,
+  isProviderHost,
+  safeFetch,
+} from "../packages/core/src/lib/ssrf-guard";
 
 function rejects(label: string, url: string): boolean {
   return assertPublicHttpHost(url)
@@ -38,6 +42,35 @@ async function main(): Promise<void> {
   // only - a full hop test needs a loopback server, out of scope here.
   const guard = await rejects("guard re-check via safeFetch entry", "http://127.0.0.1:9/x");
   results.push(guard);
+
+  // M10: provider-host allowlist matches the host and its subdomains, and
+  // only on a label boundary (no "evilgraph.facebook.com" or lookalikes).
+  const allow: Array<[string, boolean]> = [
+    ["graph.facebook.com", true],
+    ["scontent.xx.fbcdn.net", true],
+    ["mmg.whatsapp.net", false],
+    ["cdn.whatsapp.net", true],
+    ["lookaside.fbsbx.com", true],
+    ["evilgraph.facebook.com", false],
+    ["graph.facebook.com.attacker.test", false],
+    ["xfbcdn.net", false],
+    ["127.0.0.1", false],
+  ];
+  for (const [host, expected] of allow) {
+    const ok = isProviderHost(host) === expected;
+    console.log(ok ? "PASS" : "FAIL", "-", `allowlist ${host} -> ${expected}`);
+    results.push(ok);
+  }
+
+  // Allowlisted hosts skip DNS entirely, so this passes offline; the scheme
+  // check must still apply to them.
+  const providerOk = await assertPublicHttpHost("https://graph.facebook.com/v18.0/x").then(
+    () => true,
+    () => false
+  );
+  console.log(providerOk ? "PASS" : "FAIL", "-", "allowlisted provider host skips DNS");
+  results.push(providerOk);
+  results.push(await rejects("allowlist does not bypass scheme", "ftp://graph.facebook.com/x"));
 
   const failed = results.filter((r) => !r).length;
   if (failed > 0) {
