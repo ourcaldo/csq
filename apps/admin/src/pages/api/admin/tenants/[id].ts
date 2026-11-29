@@ -24,7 +24,12 @@ const actionSchema = z.discriminatedUnion("action", [
     userId: z.string().uuid(),
     newPassword: z.string().min(8).max(200),
   }),
-  z.object({ action: z.literal("delete") }),
+  z.object({
+    action: z.literal("delete"),
+    // Audit 2026-11-29 M28: deletion is refused while channels may still be
+    // live unless the operator explicitly forces past the check.
+    force: z.literal(true).optional(),
+  }),
 ]);
 
 // Bounded wait for the worker to execute a channel DISCONNECT before the
@@ -158,6 +163,24 @@ export default async function handler(
           commands.map((cmdId) => awaitChannelCommand(cmdId, DISCONNECT_WAIT_MS))
         );
         const channelsDisconnected = results.filter((r) => r.done).length;
+        const channelsMissing = channels.length - channelsDisconnected;
+
+        // Audit 2026-11-29 M28: never delete while a channel may still be
+        // live - the worker never confirmed its DISCONNECT, so the cascade
+        // would leave a WhatsApp session connected with its rows gone.
+        if (channelsMissing > 0 && parsed.data.force !== true) {
+          return res.status(409).json(apiError(
+            "VALIDATION_ERROR",
+            `${channelsMissing} of ${channels.length} channel(s) did not confirm DISCONNECT within ${DISCONNECT_WAIT_MS / 1000}s (worker down or slow). Retry the delete, or send force: true to delete anyway.`
+          ));
+        }
+
+        // Expire (mark FAILED, not silently cascade-destroy) any command the
+        // worker never consumed, and record the count in the audit entry.
+        const expiredCommands = await prisma.channelCommand.updateMany({
+          where: { tenantId: id, status: "PENDING" },
+          data: { status: "FAILED", error: "expired: workspace deleted" },
+        });
 
         // Snapshot for the audit BEFORE the cascade removes everything - the
         // admin action log is platform-scoped and survives the delete.
@@ -173,13 +196,22 @@ export default async function handler(
           targetType: "Tenant",
           targetId: id,
           beforeValue: { name: tenant.name, slug: tenant.slug, ...counts },
-          afterValue: { deleted: true },
+          afterValue: {
+            deleted: true,
+            channelsDisconnected,
+            channelsTotal: channels.length,
+            expiredCommands: expiredCommands.count,
+            forced: parsed.data.force === true,
+          },
         });
 
         await prisma.tenant.delete({ where: { id } });
         return res
           .status(200)
-          .json(apiOk({ deleted: true, channelsDisconnected, channelsTotal: channels.length }));
+          .json(apiOk({
+            deleted: true, channelsDisconnected, channelsTotal: channels.length,
+            expiredCommands: expiredCommands.count,
+          }));
       }
 
       const newStatus = parsed.data.action === "suspend" ? "SUSPENDED" : "ACTIVE";
