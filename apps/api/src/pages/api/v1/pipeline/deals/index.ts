@@ -67,16 +67,24 @@ export default async function handler(
         }
         tagId = tagRow.id;
       }
-      const result = await listDealsForKanban({
-        tenantId: auth.tenantId,
-        stageId,
-        assigneeUserId: assignee,
-        tagId,
-        from,
-        to,
-        page: page ?? 1,
-        pageSize: pageSize ?? 50,
-      });
+      let result: Awaited<ReturnType<typeof listDealsForKanban>>;
+      try {
+        result = await listDealsForKanban({
+          tenantId: auth.tenantId,
+          stageId,
+          assigneeUserId: assignee,
+          tagId,
+          from,
+          to,
+          page: page ?? 1,
+          pageSize: pageSize ?? 50,
+        });
+      } catch (err) {
+        // L10: a DB error must surface as a handled API error, never an
+        // unhandled route 500.
+        console.error("[pipeline-deals] list failed:", err);
+        return res.status(500).json(apiError("INTERNAL_ERROR", "Failed to list deals"));
+      }
       const items = result.items.map((d) => ({
         id: d.id,
         conversationId: d.conversationId,

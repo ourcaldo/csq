@@ -151,8 +151,10 @@ export const pipelineDealsQuerySchema = z.object({
   stage: z.string().trim().min(1).max(60).optional(),
   assignee: z.string().uuid().optional(),
   tag: z.string().trim().min(1).max(60).optional(),
-  from: z.string().max(40).optional(),
-  to: z.string().max(40).optional(),
+  // L10: strict YYYY-MM-DD - a free-text date produced Invalid Date and an
+  // unhandled Prisma 500 in listDealsForKanban.
+  from: z.string().date().optional(),
+  to: z.string().date().optional(),
   page: z.coerce.number().int().min(1).max(1000).optional(),
   pageSize: z.coerce.number().int().min(1).max(100).optional(),
 });
