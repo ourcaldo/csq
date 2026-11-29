@@ -147,6 +147,15 @@ export function withAdminAuth<P extends Record<string, unknown> = Record<string,
 // Audit an operator mutation (PRD 13: every admin write lands here with
 // actor + before/after). Call AFTER the mutation succeeds so the log never
 // records an action that did not happen.
+// Audit 2026-11-29 L26: audit-write failures used to vanish into stdout
+// only. In-process counter (per instance, like rate-limit.ts) surfaced on
+// the Operations page so a silently broken trail is visible.
+let auditWriteFailures = 0;
+
+export function getAuditWriteFailures(): number {
+  return auditWriteFailures;
+}
+
 export async function auditAdminAction(input: {
   // Nullable: login-failure events have no AdminUser row (unknown email).
   adminId: string | null;
@@ -171,9 +180,10 @@ export async function auditAdminAction(input: {
         afterValue: input.afterValue === undefined ? undefined : (input.afterValue as object),
       },
     })
-    .catch((err: unknown) =>
-      console.error("[admin] audit log write failed:", err)
-    );
+    .catch((err: unknown) => {
+      auditWriteFailures++;
+      console.error("[admin] audit log write failed:", err);
+    });
 }
 
 // Shared BFF boilerplate: authenticate the operator or reject.

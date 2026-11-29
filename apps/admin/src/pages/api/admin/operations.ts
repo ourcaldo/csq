@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import prisma from "@csq/core/lib/db";
 import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
-import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
+import { requireAdmin, auditAdminAction, getAuditWriteFailures } from "@/lib/admin-auth";
 import { z } from "zod";
 import { withSystemContext, systemRaw } from "@csq/core/lib/tenant-context";
 
@@ -161,6 +161,8 @@ export default async function handler(
             services,
             db: { ok: dbOk, ms: Date.now() - dbStarted },
           },
+          // L26: non-zero means audit rows failed to persist on this instance.
+          auditWriteFailures: getAuditWriteFailures(),
           aiResponse: { hours24, days7 },
           locks: locks.map((l) => ({
             key: l.key,

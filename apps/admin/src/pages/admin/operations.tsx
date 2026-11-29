@@ -13,6 +13,7 @@ type ServicePing = { name: string; ok: boolean; ms: number; status: number | nul
 type ReplyStats = { count: number; avgSeconds: number | null; p95Seconds: number | null };
 type Ops = {
   health: { services: ServicePing[]; db: { ok: boolean; ms: number } };
+  auditWriteFailures: number;
   aiResponse: { hours24: ReplyStats; days7: ReplyStats };
   locks: { key: string; lockedUntil: string; isHeld: boolean; updatedAt: string }[];
   outbox: { status: string; count: number }[];
@@ -151,6 +152,13 @@ export default function OperationsPage() {
           </div>
 
           {/* Failed outbound messages */}
+          {data.auditWriteFailures > 0 && (
+            <div className="border-b border-slate-200 bg-red-50/60 px-4 py-2.5 text-xs text-red-700">
+              Audit log write failures on this instance since deploy:{" "}
+              <strong>{data.auditWriteFailures}</strong>. Operator actions may be missing from
+              the Audit page.
+            </div>
+          )}
           <div className="border-b border-slate-200 py-6">
             <div className="flex items-center justify-between pb-3">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
