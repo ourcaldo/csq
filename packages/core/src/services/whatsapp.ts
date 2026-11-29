@@ -104,6 +104,28 @@ export function parseCloudApiInbound(payload: unknown): ParsedInbound[] {
 // falls back to the "[image]" placeholder, never a lost message.
 const INBOUND_MEDIA_MAX_BYTES = 10 * 1024 * 1024;
 
+// M6: reject a declared content-length over the cap before reading, and
+// abort the stream once it crosses the cap - never buffer unbounded bytes.
+async function readCappedBody(res: Response, cap: number): Promise<Buffer> {
+  const declared = Number(res.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > cap) return Buffer.alloc(0);
+  const reader = res.body?.getReader();
+  if (!reader) return Buffer.alloc(0);
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > cap) {
+      await reader.cancel().catch(() => undefined);
+      return Buffer.alloc(0);
+    }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks);
+}
+
 export async function downloadCloudMedia(
   token: string,
   externalId: string,
@@ -125,8 +147,8 @@ export async function downloadCloudMedia(
       signal: AbortSignal.timeout(30_000),
     });
     if (!binRes.ok) return null;
-    const bytes = Buffer.from(await binRes.arrayBuffer());
-    if (bytes.length === 0 || bytes.length > INBOUND_MEDIA_MAX_BYTES) return null;
+    const bytes = await readCappedBody(binRes, INBOUND_MEDIA_MAX_BYTES);
+    if (bytes.length === 0) return null;
     const contentType = binRes.headers.get("content-type");
     const mimeType =
       contentType && contentType.startsWith("image/") ? contentType : fallbackMime;

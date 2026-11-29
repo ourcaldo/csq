@@ -53,6 +53,31 @@ const ALLOWED_DOC_MIME = new Set([
   "text/plain",
 ]);
 
+// M6: never buffer a media response before knowing its size. A declared
+// content-length over the cap is rejected up front; a streamed body that
+// lies is aborted the moment it crosses the cap.
+async function readCappedBody(res: Response, cap: number): Promise<Buffer> {
+  const declared = Number(res.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > cap) {
+    throw new Error("Media exceeds the 10 MB limit.");
+  }
+  const reader = res.body?.getReader();
+  if (!reader) throw new Error("Media is empty.");
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > cap) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error("Media exceeds the 10 MB limit.");
+    }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks);
+}
+
 async function fetchMedia(
   url: string,
   kind: "image" | "document"
@@ -69,11 +94,8 @@ async function fetchMedia(
   if (kind === "document" && !ALLOWED_DOC_MIME.has(mimeType)) {
     throw new Error("Media URL must point at a document (pdf, office, txt).");
   }
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await readCappedBody(res, MAX_MEDIA_BYTES);
   if (bytes.length === 0) throw new Error("Media is empty.");
-  if (bytes.length > MAX_MEDIA_BYTES) {
-    throw new Error("Media exceeds the 10 MB limit.");
-  }
   return { bytes, mimeType };
 }
 
