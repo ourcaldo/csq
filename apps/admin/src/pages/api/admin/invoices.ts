@@ -13,7 +13,9 @@ import { withSystemContext } from "@csq/core/lib/tenant-context";
 const createSchema = z.object({
   tenantId: z.string().uuid(),
   planId: z.string().uuid().nullable(),
-  period: z.string().regex(/^\d{4}-\d{2}$/, "Period must be YYYY-MM."),
+  // Audit 2026-11-29 L27: month 00/99 was accepted and rolled into a wrong
+  // period; mirror the llm-usage route's strict 01-12.
+  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Period must be YYYY-MM."),
   amountIdr: z.number().int().min(0),
   dueAt: z.coerce.date().optional(),
 });
