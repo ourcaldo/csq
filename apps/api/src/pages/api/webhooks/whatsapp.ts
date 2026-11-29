@@ -1,4 +1,5 @@
 ﻿import type { NextApiRequest, NextApiResponse } from "next";
+import type { Channel } from "@prisma/client";
 import crypto from "crypto";
 import prisma from "@csq/core/lib/db";
 import {
@@ -10,6 +11,7 @@ import { processInboundWithAgent } from "@csq/core/lib/agent-loop";
 import { replyToNonText } from "@csq/core/lib/agent-outbox";
 import { isVisionImage } from "@csq/core/lib/vision";
 import { cloudApiConfigSchema } from "@csq/core/types/whatsapp";
+import type { ParsedInbound } from "@csq/core/types/whatsapp";
 import { parseCloudApiInbound, downloadCloudMedia } from "@csq/core/services/whatsapp";
 import {
   recordWebhookDiag,
@@ -155,85 +157,97 @@ export default async function handler(
       return;
     }
 
-    // All messages in one POST should share the same phone_number_id (one
-    // channel per webhook delivery). If they differ, reject - each POST is
-    // for a single number and routing them under the first channel's tenant
-    // would be incorrect.
-    const phoneNumberId = inboundMessages[0].phoneNumberId;
-    if (!inboundMessages.every((m) => m.phoneNumberId === phoneNumberId)) {
-      res.status(400).send("Bad Request");
-      return;
-    }
-    // Cross-tenant lookup by phone id: bypass context (PRD 16 SEC-1).
-    // Deterministic resolution (audit run-1,
-    // channel-externalid-cross-tenant-race): query the identity COLUMN (the
-    // global unique index backs it) with a stable order, never an unordered
-    // findFirst on the config JSON path.
-    const channel = await withSystemContext(async () =>
-      prisma.channel.findFirst({
-        where: {
-          provider: "CLOUD_API",
-          externalId: phoneNumberId,
-          archivedAt: null,
-        },
-        orderBy: { createdAt: "asc" },
-      })
-    );
-    if (!channel) {
-      // Unknown number - ACK to stop retries, but do nothing.
-      recordWebhookDiag({
-        at: new Date().toISOString(),
-        kind: "UNKNOWN_PHONE_ID",
-        phoneId: phoneNumberId,
-      });
-      res.status(200).send("EVENT_RECEIVED");
-      return;
+    // L9: group the batch by phone_number_id instead of discarding a mixed
+    // batch with 400 (Meta retries non-2xx, so a persistently mixed batch was
+    // never ingested). Each group resolves its own channel, and therefore its
+    // own tenant app secret. The body carries ONE signature from the sending
+    // Meta app, so every group's secret is verified against the same raw body;
+    // a group whose channel/secret/signature does not check out is logged to
+    // the webhook diagnostics and skipped while the rest still ingest.
+    const groups = new Map<string, ParsedInbound[]>();
+    for (const m of inboundMessages) {
+      const list = groups.get(m.phoneNumberId);
+      if (list) list.push(m);
+      else groups.set(m.phoneNumberId, [m]);
     }
 
-    // Signature verification - fail-closed. PRD 15 amendment (owner
-    // 2026-11-24, tenant-own-WABA): the app secret is the TENANT's own Meta
-    // app secret, stored per channel in the DB - there is no env fallback,
-    // a platform secret could never match another app's signature. Missing
-    // secret rejects (401): never accept unsigned inbound POSTs, since a
-    // spoofed message would flow straight into the agent loop. The HMAC is
-    // verified against the raw body with a constant-time compare.
+    // Signature header is shared by every group in the delivery.
     const sigHeader = req.headers["x-hub-signature-256"];
     const signature = Array.isArray(sigHeader) ? sigHeader[0] : sigHeader;
-    const configResult = cloudApiConfigSchema.safeParse(channel.config);
-    const appSecret = configResult.success ? configResult.data.appSecret : undefined;
-    if (!appSecret) {
-      console.error(
-        `[whatsapp-webhook] Channel ${channel.id} has no appSecret; rejecting inbound (fail-closed).`
+
+    type ConfigParse = ReturnType<typeof cloudApiConfigSchema.safeParse>;
+    type ResolvedGroup = {
+      channel: Channel;
+      config: ConfigParse;
+      messages: ParsedInbound[];
+    };
+    const resolvedGroups: ResolvedGroup[] = [];
+    for (const [phoneNumberId, messages] of groups) {
+      // Cross-tenant lookup by phone id: bypass context (PRD 16 SEC-1).
+      // Deterministic resolution (audit run-1,
+      // channel-externalid-cross-tenant-race): query the identity COLUMN (the
+      // global unique index backs it) with a stable order, never an unordered
+      // findFirst on the config JSON path.
+      const channel = await withSystemContext(async () =>
+        prisma.channel.findFirst({
+          where: {
+            provider: "CLOUD_API",
+            externalId: phoneNumberId,
+            archivedAt: null,
+          },
+          orderBy: { createdAt: "asc" },
+        })
       );
-      recordWebhookDiag({
-        at: new Date().toISOString(),
-        kind: "NO_SECRET",
-        tenantId: channel.tenantId,
-        phoneId: phoneNumberId,
-      });
-      res.status(401).send("Unauthorized");
-      return;
-    }
-    if (!verifySignature(raw, signature, appSecret)) {
-      // Record truncated signatures so the owner can compare what Meta sent vs
-      // what we computed - the fastest way to distinguish "wrong app secret"
-      // from "Meta is signing with something else" without server log access.
-      const expected = signature?.slice("sha256=".length, "sha256=".length + 16);
-      const computed = crypto
-        .createHmac("sha256", appSecret)
-        .update(raw)
-        .digest("hex")
-        .slice(0, 16);
-      recordWebhookDiag({
-        at: new Date().toISOString(),
-        kind: "SIG_MISMATCH",
-        tenantId: channel.tenantId,
-        phoneId: phoneNumberId,
-        receivedSig: expected,
-        computedSig: computed,
-      });
-      res.status(401).send("Unauthorized");
-      return;
+      if (!channel) {
+        recordWebhookDiag({
+          at: new Date().toISOString(),
+          kind: "UNKNOWN_PHONE_ID",
+          phoneId: phoneNumberId,
+        });
+        continue;
+      }
+
+      // Signature verification - fail-closed per group. PRD 15 amendment
+      // (owner 2026-11-24, tenant-own-WABA): the app secret is the TENANT's own
+      // Meta app secret, stored per channel in the DB - there is no env
+      // fallback, a platform secret could never match another app's signature.
+      // The HMAC is verified against the raw body with a constant-time compare.
+      const config = cloudApiConfigSchema.safeParse(channel.config);
+      const appSecret = config.success ? config.data.appSecret : undefined;
+      if (!appSecret) {
+        console.error(
+          `[whatsapp-webhook] Channel ${channel.id} has no appSecret; skipping its inbound group (fail-closed).`
+        );
+        recordWebhookDiag({
+          at: new Date().toISOString(),
+          kind: "NO_SECRET",
+          tenantId: channel.tenantId,
+          phoneId: phoneNumberId,
+        });
+        continue;
+      }
+      if (!verifySignature(raw, signature, appSecret)) {
+        // Record truncated signatures so the owner can compare what Meta sent
+        // vs what we computed - the fastest way to distinguish "wrong app
+        // secret" from "Meta is signing with something else" without server
+        // log access.
+        const expected = signature?.slice("sha256=".length, "sha256=".length + 16);
+        const computed = crypto
+          .createHmac("sha256", appSecret)
+          .update(raw)
+          .digest("hex")
+          .slice(0, 16);
+        recordWebhookDiag({
+          at: new Date().toISOString(),
+          kind: "SIG_MISMATCH",
+          tenantId: channel.tenantId,
+          phoneId: phoneNumberId,
+          receivedSig: expected,
+          computedSig: computed,
+        });
+        continue;
+      }
+      resolvedGroups.push({ channel, config, messages });
     }
 
     // ACK FIRST, then ingest (D3). Meta requires the 200 within ~5s; ingest is
@@ -247,61 +261,65 @@ export default async function handler(
     // never from message content. Then fire-and-forget the agent auto-reply
     // loop. A human-owned conversation makes the loop stand down (FR-AS-003).
     // A redelivery is skipped: no second agent turn, no second reply.
-    for (const m of inboundMessages) {
-      void withTenantContext(channel.tenantId, async () => {
-        // Inbound image: download the bytes with the channel's token so the
-        // inbox renders the photo. Failure falls back to the placeholder.
-        let media: { bytes: Buffer; mimeType: string } | undefined;
-        if (m.media && configResult.success && configResult.data.token) {
-          media =
-            (await downloadCloudMedia(
-              configResult.data.token,
-              m.media.externalId,
-              m.media.mimeType
-            )) ?? undefined;
-        }
-        const recorded = await ingestInboundMessage({
-          channelId: channel.id,
-          tenantId: channel.tenantId,
-          from: m.from,
-          body: m.body,
-          kind: m.kind,
-          waMessageId: m.waMessageId,
-          receivedAt: m.timestamp,
-          customerName: m.customerName,
-          ...(media ? { media } : {}),
+    for (const group of resolvedGroups) {
+      const channel = group.channel;
+      const configResult = group.config;
+      for (const m of group.messages) {
+        void withTenantContext(channel.tenantId, async () => {
+          // Inbound image: download the bytes with the channel's token so the
+          // inbox renders the photo. Failure falls back to the placeholder.
+          let media: { bytes: Buffer; mimeType: string } | undefined;
+          if (m.media && configResult.success && configResult.data.token) {
+            media =
+              (await downloadCloudMedia(
+                configResult.data.token,
+                m.media.externalId,
+                m.media.mimeType
+              )) ?? undefined;
+          }
+          const recorded = await ingestInboundMessage({
+            channelId: channel.id,
+            tenantId: channel.tenantId,
+            from: m.from,
+            body: m.body,
+            kind: m.kind,
+            waMessageId: m.waMessageId,
+            receivedAt: m.timestamp,
+            customerName: m.customerName,
+            ...(media ? { media } : {}),
+          });
+          if (recorded.duplicate) return;
+          // D6 + vision (PRD 03 amendment 2026-11-12): real text and stored
+          // images drive the LLM (the model reads the photo); all other media
+          // gets one debounced courtesy reply. Reactions/system events are
+          // stored and ignored.
+          const visionImage =
+            m.kind === "media" && media
+              ? isVisionImage(media.mimeType, media.bytes.length)
+              : false;
+          if (m.kind === "text" || visionImage) {
+            void processInboundWithAgent({
+              channel,
+              conversationId: recorded.conversationId,
+            });
+          } else if (m.kind === "media") {
+            void replyToNonText({
+              channel,
+              conversationId: recorded.conversationId,
+            }).catch((err: unknown) => {
+              console.error(
+                `[whatsapp-webhook] non-text reply failed for ${m.waMessageId}:`,
+                err
+              );
+            });
+          }
+        }).catch((err: unknown) => {
+          console.error(
+            `[whatsapp-webhook] ingest failed for ${m.waMessageId}:`,
+            err
+          );
         });
-        if (recorded.duplicate) return;
-        // D6 + vision (PRD 03 amendment 2026-11-12): real text and stored
-        // images drive the LLM (the model reads the photo); all other media
-        // gets one debounced courtesy reply. Reactions/system events are
-        // stored and ignored.
-        const visionImage =
-          m.kind === "media" && media
-            ? isVisionImage(media.mimeType, media.bytes.length)
-            : false;
-        if (m.kind === "text" || visionImage) {
-          void processInboundWithAgent({
-            channel,
-            conversationId: recorded.conversationId,
-          });
-        } else if (m.kind === "media") {
-          void replyToNonText({
-            channel,
-            conversationId: recorded.conversationId,
-          }).catch((err: unknown) => {
-            console.error(
-              `[whatsapp-webhook] non-text reply failed for ${m.waMessageId}:`,
-              err
-            );
-          });
-        }
-      }).catch((err: unknown) => {
-        console.error(
-          `[whatsapp-webhook] ingest failed for ${m.waMessageId}:`,
-          err
-        );
-      });
+      }
     }
     return;
   }
