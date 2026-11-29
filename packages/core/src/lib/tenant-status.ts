@@ -10,5 +10,7 @@ export async function tenantActive(tenantId: string): Promise<boolean> {
     where: { id: tenantId },
     select: { status: true },
   });
-  return tenant?.status !== "SUSPENDED";
+  // L3: fail-closed - a missing tenant row (deleted tenant, bad id) must not
+  // count as active; only an existing ACTIVE tenant may send.
+  return tenant?.status === "ACTIVE";
 }
