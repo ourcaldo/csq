@@ -155,41 +155,46 @@ async function fireCampaign(campaign: Campaign): Promise<void> {
   const recipients = await resolveAudience(campaign);
   const truncated = recipients.length > MAX_RECIPIENTS_PER_FIRE;
 
-  const run = await prisma.campaignRun.create({
-    data: { tenantId: campaign.tenantId, campaignId: campaign.id },
-  });
+  const run = await prisma.$transaction(async (tx) => {
+    const created = await tx.campaignRun.create({
+      data: { tenantId: campaign.tenantId, campaignId: campaign.id },
+    });
 
-  if (recipients.length > 0) {
-    const rows = (truncated ? recipients.slice(0, MAX_RECIPIENTS_PER_FIRE) : recipients).map(
-      (contact, i) => ({
-        tenantId: campaign.tenantId,
-        runId: run.id,
-        contactId: contact.id,
-        phone: contact.phone,
-        scheduledFor: new Date(now.getTime() + i * campaign.delaySeconds * 1000),
-      })
-    );
-    await prisma.campaignMessage.createMany({ data: rows });
-  }
+    if (recipients.length > 0) {
+      const rows = (truncated ? recipients.slice(0, MAX_RECIPIENTS_PER_FIRE) : recipients).map(
+        (contact, i) => ({
+          tenantId: campaign.tenantId,
+          runId: created.id,
+          contactId: contact.id,
+          phone: contact.phone,
+          scheduledFor: new Date(now.getTime() + i * campaign.delaySeconds * 1000),
+        })
+      );
+      await tx.campaignMessage.createMany({ data: rows });
+    }
 
-  // Stamp the fire and compute the next slot. ONCE campaigns complete at
-  // fire time; their pending rows still drain (deliveries key off the rows,
-  // and COMPLETED ≠ PAUSED in the pause check).
-  let next: Date | null;
-  if (campaign.scheduleKind === "ONCE") {
-    next = null;
-  } else if (campaign.scheduleKind === "INTERVAL") {
-    next = nextIntervalOccurrence(now, config.everyDays ?? 1, tz);
-  } else {
-    next = nextCampaignOccurrence(campaign.scheduleKind, config, now, tz);
-  }
-  await prisma.campaign.update({
-    where: { id: campaign.id },
-    data: {
-      lastRunAt: now,
-      nextRunAt: next,
-      status: campaign.scheduleKind === "ONCE" ? "COMPLETED" : "ACTIVE",
-    },
+    // Stamp the fire and compute the next slot. ONCE campaigns complete at
+    // fire time; their pending rows still drain (deliveries key off the rows,
+    // and COMPLETED ≠ PAUSED in the pause check).
+    // H2: run + rows + stamp are ONE transaction - a crash can never leave
+    // nextRunAt in the past with rows already created (a re-fire of the blast).
+    let next: Date | null;
+    if (campaign.scheduleKind === "ONCE") {
+      next = null;
+    } else if (campaign.scheduleKind === "INTERVAL") {
+      next = nextIntervalOccurrence(now, config.everyDays ?? 1, tz);
+    } else {
+      next = nextCampaignOccurrence(campaign.scheduleKind, config, now, tz);
+    }
+    await tx.campaign.update({
+      where: { id: campaign.id },
+      data: {
+        lastRunAt: now,
+        nextRunAt: next,
+        status: campaign.scheduleKind === "ONCE" ? "COMPLETED" : "ACTIVE",
+      },
+    });
+    return created;
   });
 
   await logAction({
