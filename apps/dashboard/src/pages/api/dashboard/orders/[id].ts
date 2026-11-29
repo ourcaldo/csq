@@ -27,6 +27,10 @@ export default async function handler(
     }
 
     if (req.method === "GET") {
+      // Audit 2026-11-29 M16: same read key as the list route.
+      if (!requirePermission(session, "pesanan.lihat")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses.");
+      }
       const order = await prisma.order.findFirst({
         where: { id, tenantId },
         include: { items: true, refunds: true },

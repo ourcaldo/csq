@@ -23,6 +23,10 @@ export default async function handler(
     }
 
     if (req.method === "GET") {
+      // Audit 2026-11-29 M16: same read key as the list route.
+      if (!requirePermission(session, "produk.lihat")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses produk.");
+      }
       const product = await prisma.product.findFirst({ where: { id, tenantId } });
       if (!product) return respondError(res, "NOT_FOUND", "Produk tidak ditemukan.");
       return res.status(200).json(apiOk(product));

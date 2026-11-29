@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Campaign } from "@prisma/client";
-import { getAuthSession } from "@csq/core/lib/auth";
+import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
 import { requireFeatureApi } from "@csq/core/lib/feature-guard";
 import prisma from "@csq/core/lib/db";
 import { logHuman } from "@csq/core/lib/audit";
@@ -35,6 +35,11 @@ export default async function handler(
     if (!existing) return respondError(res, "NOT_FOUND", "Kampanye tidak ditemukan.");
 
     if (req.method === "GET") {
+      // Audit 2026-11-29 M16: detail GET enforces the same read key as the
+      // list route - a role without kampanye.lihat must not read one row.
+      if (!requirePermission(session, "kampanye.lihat")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses.");
+      }
       return res.status(200).json(apiOk(serialize(existing)));
     }
 
