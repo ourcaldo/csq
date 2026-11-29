@@ -19,6 +19,16 @@ function parseDay(value: unknown, endOfDay: boolean): Date | null {
   return endOfDay ? new Date(start.getTime() + DAY_MS - 1) : start;
 }
 
+// Audit 2026-11-29 M18: untrusted query strings must never reach Prisma as
+// NaN (skip=NaN throws a 500). Invalid -> defaults; size clamped to 1..100.
+function pageParams(page: unknown, pageSize: unknown): { p: number; size: number } {
+  const pRaw = typeof page === "string" ? Number(page) : NaN;
+  const sRaw = typeof pageSize === "string" ? Number(pageSize) : NaN;
+  const p = Number.isFinite(pRaw) && pRaw >= 1 ? Math.floor(pRaw) : 1;
+  const size = Number.isFinite(sRaw) ? Math.min(Math.max(Math.floor(sRaw), 1), 100) : 50;
+  return { p, size };
+}
+
 type GuardData = {
   items: Array<{
     id: string;
@@ -45,9 +55,8 @@ export default async function handler(
       return res.status(405).json(apiError("METHOD_NOT_ALLOWED", "Method not allowed."));
     }
 
-    const { type, tenantId, from, to, page, pageSize } = req.query;
-    const p = typeof page === "string" ? parseInt(page, 10) : 1;
-    const size = typeof pageSize === "string" ? Math.min(parseInt(pageSize, 10), 100) : 50;
+    const { type, tenantId, from, to } = req.query;
+    const { p, size } = pageParams(req.query.page, req.query.pageSize);
 
     const fromAt = parseDay(from, false);
     const toAt = parseDay(to, true);
