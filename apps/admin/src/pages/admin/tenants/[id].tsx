@@ -340,7 +340,25 @@ export default function TenantDetailPage({ id }: { id: string }) {
               <button
                 type="button"
                 disabled={statusBusy}
-                onClick={() => void toggleStatus()}
+                onClick={() => {
+                  const suspending = d.status === "ACTIVE";
+                  confirmAction({
+                    title: suspending ? "Suspend Workspace" : "Activate Workspace",
+                    desc: suspending ? (
+                      <>
+                        Suspend <strong>{d.name}</strong>? The agent loop, campaigns, and API
+                        tokens stop; inbound keeps ingesting so no data is lost.
+                      </>
+                    ) : (
+                      <>
+                        Re-enable login, the agent loop, campaigns, and API tokens for{" "}
+                        <strong>{d.name}</strong>?
+                      </>
+                    ),
+                    btnLabel: suspending ? "Suspend" : "Activate",
+                    onConfirm: () => void toggleStatus(),
+                  });
+                }}
                 className="rounded-md border border-amber-300 bg-card px-3.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-40"
               >
                 {statusBusy ? "Applying..." : d.status === "ACTIVE" ? "Suspend" : "Activate"}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AdminShell } from "@/components/admin-shell";
 import { StatusLabel, pad } from "@/components/console";
+import { confirmAction } from "@/components/confirm-dialog";
 import { showToast } from "@/components/toast";
 import { withAdminAuth } from "@/lib/admin-auth";
 import { useAdminApi, adminFetch } from "@/lib/admin-api";
@@ -159,7 +160,20 @@ export default function OperationsPage() {
                 <button
                   type="button"
                   disabled={busy === "all"}
-                  onClick={() => void retryAll()}
+                  onClick={() =>
+                    confirmAction({
+                      title: "Retry All Failed Messages",
+                      desc: (
+                        <>
+                          This requeues <strong>{failed.length}</strong> failed outbound message
+                          {failed.length === 1 ? "" : "s"}. Real customers will receive the
+                          message{failed.length === 1 ? "" : "s"} again.
+                        </>
+                      ),
+                      btnLabel: "Retry All",
+                      onConfirm: () => void retryAll(),
+                    })
+                  }
                   className="text-xs font-semibold text-emerald-700 hover:underline disabled:opacity-40"
                 >
                   Retry All ({failed.length})

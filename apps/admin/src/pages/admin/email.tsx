@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { AdminShell } from "@/components/admin-shell";
 import { StatusLabel, btnPrimary, btnOutline } from "@/components/console";
+import { confirmAction } from "@/components/confirm-dialog";
 import { showToast } from "@/components/toast";
 import { withAdminAuth } from "@/lib/admin-auth";
 import { useAdminApi, adminFetch } from "@/lib/admin-api";
@@ -130,7 +131,20 @@ export default function PlatformEmailPage() {
             <button
               type="button"
               disabled={busy}
-              onClick={() => void disconnect()}
+              onClick={() =>
+                confirmAction({
+                  title: "Disconnect Platform SMTP",
+                  desc: (
+                    <>
+                      Every tenant&apos;s outbound email loses its relay until a new SMTP is
+                      saved. Invitations, password resets, and scenario email actions will stop
+                      sending.
+                    </>
+                  ),
+                  btnLabel: "Disconnect",
+                  onConfirm: () => void disconnect(),
+                })
+              }
               className="text-xs font-medium text-red-600 hover:underline disabled:opacity-40"
             >
               Disconnect

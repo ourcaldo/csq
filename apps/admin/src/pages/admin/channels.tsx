@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AdminShell } from "@/components/admin-shell";
 import { StatusLabel, btnSmOutline } from "@/components/console";
+import { confirmAction } from "@/components/confirm-dialog";
 import { showToast } from "@/components/toast";
 import { withAdminAuth } from "@/lib/admin-auth";
 import { useAdminApi, adminFetch } from "@/lib/admin-api";
@@ -165,7 +166,20 @@ export default function ChannelsPage() {
                     <button
                       type="button"
                       disabled={busy === c.id}
-                      onClick={() => void act(c.id, "disconnect")}
+                      onClick={() =>
+                        confirmAction({
+                          title: "Disconnect Channel",
+                          desc: (
+                            <>
+                              Dispatch a DISCONNECT command for <strong>{c.label}</strong> (
+                              {c.tenantName})? The live WhatsApp session drops until someone
+                              reconnects it.
+                            </>
+                          ),
+                          btnLabel: "Disconnect",
+                          onConfirm: () => void act(c.id, "disconnect"),
+                        })
+                      }
                       className={btnSmOutline("text-red-600 hover:bg-red-50")}
                     >
                       Disconnect
