@@ -184,6 +184,13 @@ export async function executeApprovedAction(
     };
   }
 
+  // L5: resolve the tool BEFORE the PENDING -> APPROVED claim - a removed or
+  // renamed tool must not burn the approval permanently.
+  const tool = getTool(approval.action);
+  if (!tool) {
+    return { kind: "tool_not_found" };
+  }
+
   // Atomic claim BEFORE any side effect (audit run-1,
   // approval-resolution.race): flipping PENDING -> APPROVED with a
   // conditional update means exactly one concurrent request can win; the
@@ -207,11 +214,6 @@ export async function executeApprovedAction(
       kind: "validation_error",
       message: "Approval already resolved",
     };
-  }
-
-  const tool = getTool(approval.action);
-  if (!tool) {
-    return { kind: "tool_not_found" };
   }
 
   // Re-validate stored params (they were validated before storage, but this
