@@ -50,7 +50,9 @@ export default async function handler(
         status: resolved ? { in: ["APPROVED", "REJECTED"] } : "PENDING",
       },
       orderBy: { createdAt: resolved ? "desc" : "asc" },
-      take: resolved ? 100 : undefined,
+      // Audit 2026-11-29 L16: the PENDING queue was unbounded; always take a
+      // bounded page (oldest first, the queue the owner works top-down).
+      take: resolved ? 100 : 200,
     });
 
     const data: ApprovalSummary[] = approvals.map((a) => ({

@@ -52,6 +52,9 @@ export default async function handler(
         prisma.campaign.findMany({
           where: { tenantId },
           orderBy: { createdAt: "desc" },
+          // Audit 2026-11-29 L16: the list had no bound at all; the page has
+          // no pagination controls, so a sane cap with the real total.
+          take: 200,
         }),
         prisma.campaign.count({ where: { tenantId } }),
         prisma.campaign.count({ where: { tenantId, status: "ACTIVE" } }),

@@ -7,6 +7,7 @@ import { withTenantContext } from "@csq/core/lib/tenant-context";
 // Contact export (owner request 2026-11-18): CSV download of the tenant's
 // contacts, including category and tag names. Any signed-in team member can
 // pull it (read-only, same data the table shows).
+const MAX_EXPORT_ROWS = 10_000;
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {
     return respondError(res, "VALIDATION_ERROR", "Metode tidak didukung.");
@@ -22,6 +23,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
 
   return withTenantContext(tenantId, async () => {
+    // Audit 2026-11-29 L16: the export loaded the whole contact table into
+    // memory; refuse above a sane row count with a clear message instead of
+    // building an unbounded CSV.
+    const total = await prisma.contact.count({ where: { tenantId } });
+    if (total > MAX_EXPORT_ROWS) {
+      return respondError(
+        res,
+        "VALIDATION_ERROR",
+        `Ekspor dibatasi ${MAX_EXPORT_ROWS} kontak (saat ini ${total}). Hapus kontak yang tidak terpakai lalu coba lagi.`
+      );
+    }
     const rows = await prisma.contact.findMany({
       where: { tenantId },
       orderBy: { createdAt: "desc" },
