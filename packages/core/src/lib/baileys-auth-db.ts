@@ -28,6 +28,14 @@ import prisma from "@csq/core/lib/db";
 // inbound messages (see storeLidPnMapping) - on Baileys 6.7.x there is no
 // built-in LID store that persists (the lid-mapping-* signal keys are a
 // v7-only mechanism, never written by 6.7.x).
+// Audit 2026-11-29 M20: the dashboard list routes (inbox, contacts, pipeline
+// deals) resolve one LID per row on every poll. This short in-process TTL
+// cache turns that into ~one query per mapping per minute. storeLidPnMapping
+// refreshes the entry on write, so the only staleness window is the TTL
+// against a mapping written by another instance.
+const PN_CACHE_TTL_MS = 60_000;
+const pnCache = new Map<string, { pn: string | null; expiresAt: number }>();
+
 export async function getPnForLid(
   channelId: string,
   lidJid: string
@@ -35,10 +43,17 @@ export async function getPnForLid(
   const userPart = lidJid.split("@")[0];
   const [lidUser] = userPart.split(":");
   if (!lidUser) return null;
+  const cacheKey = `${channelId}:${lidUser}`;
+  const cached = pnCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.pn;
   const row = await prisma.lidMapping.findUnique({
     where: { channelId_lid: { channelId, lid: lidUser } },
   });
-  return row?.pn ?? null;
+  const pn = row?.pn ?? null;
+  // shortcut: unbounded key growth guard, same cap style as rate-limit.ts
+  if (pnCache.size > 5000) pnCache.clear();
+  pnCache.set(cacheKey, { pn, expiresAt: Date.now() + PN_CACHE_TTL_MS });
+  return pn;
 }
 
 // Reverse lookup (send side): the LID for a known phone number, so a reply
@@ -89,6 +104,8 @@ export async function storeLidPnMapping(
     update: { pn: pnUser },
   });
   knownLidMappings.set(key, pnUser);
+  // Keep the read cache (getPnForLid) fresh for this mapping.
+  pnCache.set(key, { pn: pnUser, expiresAt: Date.now() + PN_CACHE_TTL_MS });
   return { changed };
 }
 

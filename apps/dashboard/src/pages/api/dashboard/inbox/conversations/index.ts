@@ -141,20 +141,26 @@ export default async function handler(
         select: { conversationId: true, lastReadAt: true },
       });
       const readByConv = new Map(reads.map((r) => [r.conversationId, r.lastReadAt]));
-      const unreadCounts = new Map<string, number>();
-      await Promise.all(
-        items.map(async (item) => {
-          const watermark = readByConv.get(item.id);
-          const count = await prisma.message.count({
-            where: {
-              tenantId,
-              conversationId: item.id,
-              direction: "INBOUND",
-              ...(watermark ? { createdAt: { gt: watermark } } : {}),
-            },
-          });
-          unreadCounts.set(item.id, count);
-        })
+      // Unread badges: ONE grouped count over the page's conversations
+      // (audit 2026-11-29 M20 - the old per-conversation message.count was
+      // an N+1 on the hot poll path), each branch scoped by this user's
+      // last-read watermark - same shape the pipeline list uses.
+      const unreadConditions = items.map((item) => {
+        const watermark = readByConv.get(item.id);
+        return watermark
+          ? { conversationId: item.id, createdAt: { gt: watermark } }
+          : { conversationId: item.id };
+      });
+      const unreadRows =
+        unreadConditions.length > 0
+          ? await prisma.message.groupBy({
+              by: ["conversationId"],
+              where: { tenantId, direction: "INBOUND", OR: unreadConditions },
+              _count: { id: true },
+            })
+          : [];
+      const unreadCounts = new Map(
+        unreadRows.map((g) => [g.conversationId, g._count.id])
       );
 
       // Resolve LID → real phone number for display + attach the last message + stage.
