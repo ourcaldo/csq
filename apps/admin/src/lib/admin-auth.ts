@@ -78,9 +78,27 @@ export const adminAuthOptions: NextAuthOptions = {
           );
           if (!admin || !ok) {
             recordFailure(accountKey);
+            // Audit 2026-11-29 M26: failed operator logins leave a trace on
+            // the Audit page (target = the attempted email).
+            await auditAdminAction({
+              adminId: admin?.id ?? null,
+              email,
+              action: "admin.login_failed",
+              targetType: "Login",
+              targetId: email,
+              afterValue: { ip },
+            });
             return null;
           }
           reset(accountKey);
+          await auditAdminAction({
+            adminId: admin.id,
+            email: admin.email,
+            action: "admin.login",
+            targetType: "Login",
+            targetId: admin.email,
+            afterValue: { ip },
+          });
           return { id: admin.id, email: admin.email, name: admin.name };
         });
       },
@@ -130,7 +148,8 @@ export function withAdminAuth<P extends Record<string, unknown> = Record<string,
 // actor + before/after). Call AFTER the mutation succeeds so the log never
 // records an action that did not happen.
 export async function auditAdminAction(input: {
-  adminId: string;
+  // Nullable: login-failure events have no AdminUser row (unknown email).
+  adminId: string | null;
   email: string;
   action: string;
   targetType: string;
