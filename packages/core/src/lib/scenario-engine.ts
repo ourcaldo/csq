@@ -950,11 +950,19 @@ async function sendScenarioMessage(input: {
 // dropped (empty string) so a send never crashes on a missing field. Variable
 // names are identifier-restricted so no arbitrary content can ride inside a
 // token; values are String()'d - no HTML, no eval, no injection surface.
+// L8: values are customer-controlled (name, message text) - control characters
+// are stripped and the value capped at 500 chars before it reaches the prompt
+// or a message body.
+const INTERPOLATED_VALUE_MAX = 500;
+
 export function interpolate(body: string, context: RunContext): string {
   return body.replace(/\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}/g, (_match, name: string) => {
     const v = context[name];
     if (v === null || v === undefined) return "";
-    return String(v);
+    return String(v)
+      .replace(/[\u0000-\u001f\u007f]+/g, " ")
+      .trim()
+      .slice(0, INTERPOLATED_VALUE_MAX);
   });
 }
 
