@@ -47,7 +47,9 @@ async function ping(target: { name: string; url: string }): Promise<{
   const started = Date.now();
   try {
     const res = await fetch(target.url, { signal: AbortSignal.timeout(5000) });
-    return { name: target.name, ok: res.status < 500, ms: Date.now() - started, status: res.status };
+    // Audit 2026-11-29 L23: a probe is OK only on a 2xx answer - a 404/401
+    // is a broken service, not a healthy one.
+    return { name: target.name, ok: res.status >= 200 && res.status < 300, ms: Date.now() - started, status: res.status };
   } catch {
     return { name: target.name, ok: false, ms: Date.now() - started, status: null };
   }
