@@ -84,6 +84,9 @@ function isActive(pathname: string, href: string): boolean {
 }
 
 // Quick-jump: match a nav item or tenant by name/slug (template's handleQuickJump).
+// Audit 2026-11-29 M23: navigation fires only on Enter, never per keystroke -
+// typing yanked the operator off the page mid-task. There is no suggestion
+// dropdown, so typing stays inert until Enter.
 function useQuickJump() {
   const router = useRouter();
   const { data: tenantsData } = useAdminApi<{ items: { id: string; name: string; slug: string }[] }>(
@@ -359,11 +362,11 @@ export function AdminShell({ title, children }: { title: string; children: React
                 id="global-search"
                 type="text"
                 value={jump}
-                onChange={(e) => {
-                  setJump(e.target.value);
-                  quickJump(e.target.value);
+                onChange={(e) => setJump(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") quickJump(jump);
                 }}
-                placeholder="Jump to view or search tenant... (Ctrl+K)"
+                placeholder="Jump to view or tenant, press Enter... (Ctrl+K)"
                 className="h-8 w-56 rounded-md border border-slate-200 bg-muted pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 transition focus:w-80 focus:border-slate-300 focus:bg-card focus:outline-none"
               />
             </div>
