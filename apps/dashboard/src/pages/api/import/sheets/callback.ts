@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "crypto";
 import type { NextApiRequest, NextApiResponse } from "next";
 import prisma from "@csq/core/lib/db";
 import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
@@ -8,13 +9,16 @@ import { handleOAuthCallback } from "@csq/core/services/sheets";
 import { setGoogleCreds } from "@csq/core/lib/google-connect";
 
 // Step 2: Google redirects here with ?code=...&state=... Exchange the code
-// for tokens and store them ON THE TENANT. The state parameter (the tenantId
-// the flow started with, see auth.ts) MUST match the session's tenant
-// (audit run-1, sheets-oauth-callback-state-not-validated): without this
-// check, any platform owner could hand another tenant's owner a crafted
-// ?code= URL and silently bind THEIR Google account to the victim tenant.
-// We also find-or-create the placeholder GOOGLE_SHEETS DataSource (was a
-// create-per-hit) so refreshes cannot duplicate rows.
+// for tokens and store them ON THE TENANT. Audit 2026-11-29 M15: state must
+// equal the one-time nonce cookie the auth step set (constant-time compare,
+// cleared here) - the old state=tenantId scheme was guessable, letting an
+// attacker who learns a tenant id trick a logged-in owner into binding the
+// attacker's Google account to the victim tenant. The tenant itself stays
+// session-derived (authoritative). We also find-or-create the placeholder
+// GOOGLE_SHEETS DataSource (was a create-per-hit) so refreshes cannot
+// duplicate rows.
+const STATE_COOKIE = "sheets_oauth_state";
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {
     res.status(405).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Metode tidak didukung." } });
@@ -40,8 +44,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       res.redirect("/dashboard/sources?error=sheets_no_code");
       return;
     }
-    // OAuth state binding: the flow must have been started by THIS tenant.
-    if (!state || state !== tenantId) {
+    // One-time nonce check: the cookie the auth step set must match ?state.
+    const cookieNonce =
+      /(?:^|;\s*)sheets_oauth_state=([a-f0-9]{64})\b/.exec(req.headers.cookie ?? "")?.[1] ?? "";
+    const validState =
+      cookieNonce !== "" &&
+      state.length === cookieNonce.length &&
+      timingSafeEqual(Buffer.from(state), Buffer.from(cookieNonce));
+    // Clear the nonce regardless of the outcome (one-time use).
+    res.setHeader(
+      "Set-Cookie",
+      `${STATE_COOKIE}=; HttpOnly; Path=/api/import/sheets; Max-Age=0; SameSite=Lax`
+    );
+    if (!validState) {
       res.redirect("/dashboard/sources?error=sheets_state");
       return;
     }
