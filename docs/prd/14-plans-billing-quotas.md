@@ -343,6 +343,16 @@ these conflict with text above, THIS section wins.
    transitions are audited in the tenant AuditLog. No auto-suspend on
    top of this; suspension stays a manual operator action.
 
+Implementation status: **live on the clone 2026-11-28** (commits
+`691260e`-`712481b`, deployed manually). Verified live: Free tier
+entitlements for no-plan tenants, all three Free caps (channel/staff/
+agent 403s), owner-only billing reads, and the overdue
+downgrade-and-restore tick with a temp tenant. Verified by code and
+self-check but not yet by a live trigger: a scenario run hitting 0
+credits, a suspended tenant receiving a non-text message, and a
+campaign downgraded mid-run. Evidence:
+`docs/report/2026-11-28-billing-enforcement-deep-dive.md` section 9.
+
 
 
 ## Resolved decisions (2026-11-08)

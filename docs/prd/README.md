@@ -23,7 +23,7 @@ the file contents and names.
 | `11-campaigns-classification.md` | 30 | Contact classification + campaigns feature PRD | Live |
 | `12-shared-ui-package.md` | new | The `@csq/ui` shared design-system package - what is shared, what stays app-local | Live - extraction and adoption cleanup done 2026-11-09 |
 | `13-admin-console.md` | new | The SaaS-operator section: platform admin console - menus, suspension semantics, separate auth realm, deferred-beyond-v1 list | Live - console deployed; deferred list updated 2026-11-09 |
-| `14-plans-billing-quotas.md` | new | Packages, billing, quotas: entitlements, credit ledger, MAU, invoices, plan requests, tenant Paket & Kuota | Live - verification tracked in the plan |
+| `14-plans-billing-quotas.md` | new | Packages, billing, quotas: entitlements, credit ledger, MAU, invoices, plan requests, tenant Paket & Kuota | Live - amendment 2026-11-28 (Free tier, hard stops, overdue downgrade) implemented and verified on the clone |
 | `15-multi-channel.md` | new | Multiple WhatsApp channels per tenant: channel identity, connect flow, webhook routing, inbox, limits | Pending - not scheduled |
 | `16-completeness-remediation.md` | new | Remaining audit gaps outside PRD 15: security, correctness, missing features, admin, billing, operations, docs | Live - approved 2026-11-09; implementation tracked by item IDs |
 | `17-staff-kpi.md` | new | Staff and tenant KPIs: metrics, targets, periods, snapshot history, report | Live - approved and implemented 2026-11-10 |

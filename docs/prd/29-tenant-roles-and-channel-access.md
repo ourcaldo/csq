@@ -73,6 +73,13 @@ write controls (shared read-only mode in settings-access.tsx) unless
 the member holds the section's key. Owner-only keys therefore mean
 "owner-write, everyone-read" from this date on.
 
+Dated note 2026-11-28 (PRD 14 amendment): ONE exception to the note
+above - **Paket & Kuota** (`billing.lihat`) is owner-only for READ too.
+Invoice amounts and bank details are operator margin data, so
+`GET /api/dashboard/billing` returns `PERMISSION_DENIED` to staff, the
+settings nav entry is hidden for them, and a deep link redirects. Every
+other settings section keeps the 2026-11-26 "everyone-read" rule.
+
 Adding a permission to the catalog is a code change; the PRD constraint is
 that every catalog key MUST map to at least one enforced gate (no dead
 permissions).
