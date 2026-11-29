@@ -9,7 +9,7 @@ import { withTenantContext } from "@csq/core/lib/tenant-context";
 import { apiOk, type ApiResponse } from "@csq/core/types/api";
 import { canRunCampaigns } from "@csq/core/lib/campaign-access";
 import { listTemplates } from "@csq/core/lib/message-templates";
-import { campaignUpdateSchema, scheduleConfigSchema, type CampaignRow } from "@csq/core/types/campaign";
+import { campaignUpdateSchema, parseStoredScheduleConfig, type CampaignRow } from "@csq/core/types/campaign";
 
 // Campaign detail/update/delete. PUT/DELETE only while DRAFT or PAUSED - an
 // ACTIVE campaign is paused first, never edited live (plan 3.6). Access:
@@ -164,7 +164,7 @@ function serialize(c: Campaign): CampaignRow {
     metaName: c.metaName,
     metaLanguage: c.metaLanguage,
     scheduleKind: c.scheduleKind,
-    scheduleConfig: scheduleConfigSchema.parse(c.scheduleConfig),
+    scheduleConfig: parseStoredScheduleConfig(c.id, c.scheduleConfig),
     delaySeconds: c.delaySeconds,
     nextRunAt: c.nextRunAt?.toISOString() ?? null,
     lastRunAt: c.lastRunAt?.toISOString() ?? null,

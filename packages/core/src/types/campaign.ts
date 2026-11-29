@@ -136,3 +136,20 @@ export type CampaignRow = {
   lastRunAt: string | null;
   createdAt: string;
 };
+
+// Audit 2026-11-29 M18: one bad legacy scheduleConfig row must not 500 the
+// whole list. Safe-parses a stored value and falls back to the empty config
+// (every field optional) with a warning instead of throwing.
+export function parseStoredScheduleConfig(
+  id: string,
+  stored: unknown
+): z.infer<typeof scheduleConfigSchema> {
+  const parsed = scheduleConfigSchema.safeParse(stored);
+  if (!parsed.success) {
+    console.warn(
+      `[campaign] invalid stored scheduleConfig for ${id}: ${parsed.error.issues[0]?.message ?? "unknown"}`
+    );
+    return {};
+  }
+  return parsed.data;
+}

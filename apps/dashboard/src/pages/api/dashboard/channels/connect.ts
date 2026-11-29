@@ -181,7 +181,13 @@ export default async function handler(
     let externalId: string | null = null;
     let wabaId: string | null = null;
     if (provider === "CLOUD_API") {
-      const cfg = cloudApiConfigSchema.parse(parsed.data.config);
+      // Audit 2026-11-29 M18: safeParse + 400 - a malformed config must not
+      // escape as an unhandled 500.
+      const cfgParsed = cloudApiConfigSchema.safeParse(parsed.data.config);
+      if (!cfgParsed.success) {
+        return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");
+      }
+      const cfg = cfgParsed.data;
       // PRD 15 amendment (owner 2026-11-24, tenant-own-WABA model): the app
       // secret is the TENANT's Meta app secret - stored per channel in the
       // DB, never env (HMAC would never match another app's secret).
@@ -233,7 +239,12 @@ export default async function handler(
       config = cfg;
       status = "CONNECTED";
     } else {
-      const cfg = baileysConfigSchema.parse(parsed.data.config);
+      // Audit 2026-11-29 M18: safeParse + 400, same as the Cloud API branch.
+      const baileysParsed = baileysConfigSchema.safeParse(parsed.data.config);
+      if (!baileysParsed.success) {
+        return respondError(res, "VALIDATION_ERROR", "Konfigurasi Baileys tidak valid.");
+      }
+      const cfg = baileysParsed.data;
       if (!cfg.tosAcknowledged) {
         return respondError(
           res,

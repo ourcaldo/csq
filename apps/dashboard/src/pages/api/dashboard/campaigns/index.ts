@@ -11,7 +11,7 @@ import { canRunCampaigns } from "@csq/core/lib/campaign-access";
 import { listTemplates } from "@csq/core/lib/message-templates";
 import {
   campaignCreateSchema,
-  scheduleConfigSchema,
+  parseStoredScheduleConfig,
   type CampaignRow,
 } from "@csq/core/types/campaign";
 
@@ -210,7 +210,7 @@ function serialize(c: Campaign): CampaignRow {
     metaName: c.metaName,
     metaLanguage: c.metaLanguage,
     scheduleKind: c.scheduleKind,
-    scheduleConfig: scheduleConfigSchema.parse(c.scheduleConfig),
+    scheduleConfig: parseStoredScheduleConfig(c.id, c.scheduleConfig),
     delaySeconds: c.delaySeconds,
     nextRunAt: c.nextRunAt?.toISOString() ?? null,
     lastRunAt: c.lastRunAt?.toISOString() ?? null,

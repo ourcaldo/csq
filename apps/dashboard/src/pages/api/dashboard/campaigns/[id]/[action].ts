@@ -9,7 +9,7 @@ import { withTenantContext } from "@csq/core/lib/tenant-context";
 import { apiOk, type ApiResponse } from "@csq/core/types/api";
 import { canRunCampaigns } from "@csq/core/lib/campaign-access";
 import { nextCampaignOccurrence, scheduleTz, type ScheduleConfig } from "@csq/core/lib/campaign-schedule";
-import { scheduleConfigSchema, type CampaignRow } from "@csq/core/types/campaign";
+import { parseStoredScheduleConfig, type CampaignRow } from "@csq/core/types/campaign";
 
 // Activate (DRAFT/PAUSED → ACTIVE) and pause (ACTIVE → PAUSED).
 // Activation computes the first nextRunAt from the schedule; ONCE requires a
@@ -117,7 +117,7 @@ function serialize(c: Campaign): CampaignRow {
     metaName: c.metaName,
     metaLanguage: c.metaLanguage,
     scheduleKind: c.scheduleKind,
-    scheduleConfig: scheduleConfigSchema.parse(c.scheduleConfig),
+    scheduleConfig: parseStoredScheduleConfig(c.id, c.scheduleConfig),
     delaySeconds: c.delaySeconds,
     nextRunAt: c.nextRunAt?.toISOString() ?? null,
     lastRunAt: c.lastRunAt?.toISOString() ?? null,
