@@ -28,10 +28,24 @@ import { clientIp } from "@csq/core/lib/client-ip";
 // Next.js body parser and read the stream ourselves.
 export const config = { api: { bodyParser: false } };
 
+// H3: this is the one unauthenticated endpoint that reads raw bytes, so the
+// body is hard-capped. A declared content-length over the cap is rejected
+// before reading; a streamed body that lies is destroyed at the cap.
+const MAX_BODY_BYTES = 1024 * 1024;
+
 function readRawBody(req: NextApiRequest): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    let total = 0;
+    req.on("data", (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > MAX_BODY_BYTES) {
+        req.destroy();
+        reject(new Error("Body exceeds the 1 MB cap."));
+        return;
+      }
+      chunks.push(chunk);
+    });
     req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
@@ -105,6 +119,13 @@ export default async function handler(
     const ip = clientIp(req);
     if (!checkRateLimit(`wh:${ip}`, 120, 60_000)) {
       res.status(429).send("Too Many Requests");
+      return;
+    }
+
+    // H3: reject an oversized declared body before buffering anything.
+    const declaredLength = Number(req.headers["content-length"]);
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+      res.status(413).send("Payload Too Large");
       return;
     }
 
