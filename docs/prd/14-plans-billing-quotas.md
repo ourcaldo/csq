@@ -320,9 +320,12 @@ these conflict with text above, THIS section wins.
    `billing.lihat`. (Supersedes the "all settings readable by every
    member" rule of PRD 29 for THIS section only.)
 4. **Suspension outbound guards**: non-text courtesy replies, outbox
-   drain, stand-down fallback, and approval follow-ups all suppress for
-   SUSPENDED tenants (PRD 16 SEC-4 as originally intended). Pre-queued
-   outbox rows are held, not lost - they deliver after reactivation.
+   drain, and approval follow-ups all suppress for SUSPENDED tenants
+   (PRD 16 SEC-4 as originally intended). Pre-queued outbox rows are
+   held, not lost - they deliver after reactivation. Dated note
+   2026-11-30: the stand-down fallback listed here was removed entirely
+   (inactive agent = silence, owner direction), so there is nothing left
+   to suppress on that path.
 5. **Campaign downgrade rows**: when a campaign is PAUSED (plan feature
    or suspension), queued recipient rows are marked failed/skipped so the
    run closes. This supersedes the "queued messages still drain" sentence

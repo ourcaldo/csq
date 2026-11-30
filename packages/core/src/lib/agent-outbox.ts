@@ -264,6 +264,15 @@ async function replyToNonTextInner(args: {
   if (!conversation) return;
   // A human owns the conversation: they see the media in the inbox; no auto reply.
   if (conversation.assigneeUserId) return;
+  // Owner direction 2026-11-30: an inactive or unassigned agent means total
+  // silence - the non-text courtesy reply only speaks for an ACTIVE agent.
+  const agentId = conversation.assignedAgentId ?? channel.agentId;
+  if (!agentId) return;
+  const agent = await prisma.agent.findFirst({
+    where: { id: agentId, tenantId: channel.tenantId },
+    select: { status: true },
+  });
+  if (!agent || agent.status !== "ACTIVE") return;
 
   const settingsParsed = conversationSettingsRecord.safeParse(
     conversation.settings ?? {}
