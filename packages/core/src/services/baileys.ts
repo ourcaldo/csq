@@ -113,6 +113,19 @@ const badSessionStrikes = new Map<string, number>();
 // the 500-strike counter above.
 const reconnectAttempts = new Map<string, number>();
 
+// Owner report 2026-12-01: the 20s heartbeat reconnected immediately and
+// bypassed the M9 backoff, producing a permanent connect/close storm
+// (thousands of 405 handshakes, WhatsApp then refused fresh QR pairings).
+// A pending backoff timer is tracked here so the heartbeat leaves the channel
+// alone until it fires.
+const reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+// Consecutive closes without a successful OPEN. When it reaches the cap the
+// session is declared dead (channel marked DISCONNECTED, creds cleared, no
+// more retries) instead of hammering WhatsApp forever.
+const consecutiveCloses = new Map<string, number>();
+const MAX_CONSECUTIVE_CLOSES = 10;
+
 const RECONNECT_DELAY_BASE_MS = 5_000;
 const RECONNECT_DELAY_CAP_MS = 5 * 60 * 1000;
 
@@ -486,6 +499,14 @@ async function connectBaileysChannelInner(
   channel: Channel,
   opts?: { stealLease?: boolean }
 ): Promise<{ qr: string | null; open: boolean; closeCode: number | null }> {
+  // A pending backoff timer is superseded by this explicit connect (user or
+  // command): cancel it so the timer cannot fire a duplicate socket on top
+  // of this one.
+  const pending = reconnectTimers.get(channel.id);
+  if (pending) {
+    clearTimeout(pending);
+    reconnectTimers.delete(channel.id);
+  }
   // Only one instance may hold the WhatsApp session. A failed acquire means
   // another live instance owns it - connecting a duplicate would 440-conflict
   // and kill both sockets.
@@ -568,6 +589,12 @@ async function connectBaileysChannelInner(
         entry.qr = null;
         badSessionStrikes.delete(channel.id);
         reconnectAttempts.delete(channel.id);
+        consecutiveCloses.delete(channel.id);
+        const pending = reconnectTimers.get(channel.id);
+        if (pending) {
+          clearTimeout(pending);
+          reconnectTimers.delete(channel.id);
+        }
         console.log(`[baileys:${channel.id}] OPEN - marking channel CONNECTED`);
         // PRD 15: capture the paired number on open. sock.user.id is the
         // logged-in JID ("62812...@s.whatsapp.net"); the bare digits are the
@@ -619,6 +646,13 @@ async function connectBaileysChannelInner(
           console.log(
             `[baileys:${channel.id}] session dead (code=${code}) - marking DISCONNECTED, clearing creds`
           );
+          const pending = reconnectTimers.get(channel.id);
+          if (pending) {
+            clearTimeout(pending);
+            reconnectTimers.delete(channel.id);
+          }
+          consecutiveCloses.delete(channel.id);
+          reconnectAttempts.delete(channel.id);
           prisma.channel
             .update({
               where: { id: channel.id },
@@ -666,6 +700,17 @@ async function connectBaileysChannelInner(
             `[baileys:${channel.id}] badSession strike ${strikes}/${BAD_SESSION_MAX_RETRIES} - reconnecting with saved creds`
           );
         }
+        // Owner report 2026-12-01: a session that keeps closing without a
+        // single OPEN is dead in practice. Cap the retries so the worker
+        // stops hammering WhatsApp (the storm also blocks fresh QR pairing)
+        // and the dashboard stops claiming "Terhubung".
+        const closes = (consecutiveCloses.get(channel.id) ?? 0) + 1;
+        consecutiveCloses.set(channel.id, closes);
+        if (closes >= MAX_CONSECUTIVE_CLOSES) {
+          badSessionStrikes.delete(channel.id);
+          markSessionDead();
+          return;
+        }
         // Reconnect on transient close (and on a badSession retry), but with
         // M9 backoff + jitter: an immediate reconnect on every close spun
         // 408/428/515 connect/close loops hot and burned CPU + DB writes.
@@ -675,7 +720,8 @@ async function connectBaileysChannelInner(
         console.log(
           `[baileys:${channel.id}] reconnect attempt ${attempt} in ${delayMs}ms`
         );
-        setTimeout(() => {
+        const timer = setTimeout(() => {
+          reconnectTimers.delete(channel.id);
           prisma.channel
             .findUnique({ where: { id: channel.id } })
             .then((fresh) => {
@@ -699,6 +745,7 @@ async function connectBaileysChannelInner(
               console.error(`[baileys:${channel.id}] reconnect failed:`, err)
             );
         }, delayMs);
+        reconnectTimers.set(channel.id, timer);
       }
     });
 
@@ -968,6 +1015,10 @@ export function startBaileysHeartbeat(): void {
         continue;
       }
       const entry = sockets.get(c.id);
+      // A backoff timer is pending: the close handler already scheduled the
+      // next attempt. Forcing a connect here bypassed the backoff and created
+      // the 2026-12-01 reconnect storm.
+      if (reconnectTimers.has(c.id)) continue;
       if (!entry || (!entry.open && !entry.qr)) {
         console.log(`[baileys:${c.id}] heartbeat: socket dead, reconnecting`);
         void connectBaileysChannel(c).catch((err: unknown) =>
@@ -985,6 +1036,15 @@ export function startBaileysHeartbeat(): void {
 // requires a fresh QR. This is a FULL disconnect, not just pausing the
 // socket.
 export async function disconnectBaileysChannel(channelId: string): Promise<void> {
+  // Stop any scheduled reconnect and forget the failure counters - the owner
+  // ended this session; nothing may resurrect it.
+  const pending = reconnectTimers.get(channelId);
+  if (pending) {
+    clearTimeout(pending);
+    reconnectTimers.delete(channelId);
+  }
+  consecutiveCloses.delete(channelId);
+  reconnectAttempts.delete(channelId);
   const entry = sockets.get(channelId);
   if (entry) {
     // Flag THIS socket so its close event doesn't trigger auto-reconnect.
@@ -1010,6 +1070,8 @@ export async function disconnectBaileysChannel(channelId: string): Promise<void>
 // close handler from auto-reconnecting or rewriting channel status while the
 // process exits.
 export async function shutdownBaileysChannels(): Promise<void> {
+  for (const timer of reconnectTimers.values()) clearTimeout(timer);
+  reconnectTimers.clear();
   for (const [channelId, entry] of sockets) {
     entry.intentional = true;
     try {
