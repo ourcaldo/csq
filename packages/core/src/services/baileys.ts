@@ -56,24 +56,48 @@ import type {
 const logger = pino({ level: "silent" });
 
 // WhatsApp 405-rejects handshakes that declare a stale WA Web version
-// (client_too_old; WhiskeySockets/Baileys #2370, #2376 - our rc.9 deploy died
-// exactly this way). The version shipped in the package rots between releases,
-// so resolve the maintainers' current one once per process; when that fails
-// (GitHub unreachable, layout changed) fall back to the package default.
+// (client_too_old; WhiskeySockets/Baileys #2370, #2376, #2912). The
+// maintainers' upstream version JSON rots TOO: on 2026-12-01 it served
+// 2.3000.1043857760 while the live floor was 2.3000.1054953954 - every
+// handshake (fresh pairing AND session resume) closed with 405 until the
+// version was bumped. Resolution order:
+//   1. WA_WEB_VERSION env ("2.3000.1054953954") - operator override,
+//      no deploy needed (worker env var).
+//   2. the pinned known-good constant below, else
+//   3. the upstream fetch, but ONLY when it is newer than the pin.
+// When handshakes 405 again: probe a newer version (fresh in-memory
+// pairing prints QR vs CLOSE 405), then bump the pin or set the env.
+const PINNED_WA_VERSION: WAVersion = [2, 3000, 1054953954];
+
 let cachedWaVersion: WAVersion | null = null;
 async function resolveWaVersion(): Promise<WAVersion | undefined> {
   if (cachedWaVersion) return cachedWaVersion;
-  try {
-    const { version } = await fetchLatestBaileysVersion({
-      signal: AbortSignal.timeout(5_000),
-    });
-    cachedWaVersion = version;
-    console.log(`[baileys] WA version ${version.join(".")} (upstream)`);
-    return version;
-  } catch {
-    console.log("[baileys] WA version fetch failed - using package default");
-    return undefined;
+  const env = process.env.WA_WEB_VERSION;
+  let picked: WAVersion | undefined;
+  let source = "";
+  if (env && /^\d+\.\d+\.\d+$/.test(env)) {
+    picked = env.split(".").map(Number) as WAVersion;
+    source = "env WA_WEB_VERSION";
+  } else {
+    picked = PINNED_WA_VERSION;
+    source = "pinned known-good";
+    try {
+      const { version } = await fetchLatestBaileysVersion({
+        signal: AbortSignal.timeout(5_000),
+      });
+      // Trust upstream only when it moved past the pin; when it lags
+      // (the 2026-12-01 incident) the pin is the truth.
+      if (version[2] > PINNED_WA_VERSION[2]) {
+        picked = version;
+        source = "upstream (newer than pin)";
+      }
+    } catch {
+      // upstream unreachable - the pin stands
+    }
   }
+  cachedWaVersion = picked;
+  console.log(`[baileys] WA version ${picked.join(".")} (${source})`);
+  return picked;
 }
 
 // This process's identity as a WhatsApp-session lease owner. WhatsApp allows
