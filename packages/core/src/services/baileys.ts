@@ -531,6 +531,24 @@ async function connectBaileysChannelInner(
     clearTimeout(pending);
     reconnectTimers.delete(channel.id);
   }
+  // WhatsApp accepts only ONE pending pairing handshake from this worker at a
+  // time (2026-12-01: a second channel's QR attempt got 405 while another QR
+  // socket was still open; it succeeded the moment that socket closed).
+  // Starting a new pairing closes other QR-only sockets first - connected
+  // sockets are never touched.
+  for (const [otherId, other] of sockets) {
+    if (otherId === channel.id || other.open || !other.qr) continue;
+    console.log(
+      `[baileys:${otherId}] closing pending QR socket - a new pairing started for ${channel.id}`
+    );
+    other.intentional = true;
+    try {
+      other.sock.end(new Error("superseded by a new pairing"));
+    } catch {
+      // socket may already be closed
+    }
+    sockets.delete(otherId);
+  }
   // Only one instance may hold the WhatsApp session. A failed acquire means
   // another live instance owns it - connecting a duplicate would 440-conflict
   // and kill both sockets.
