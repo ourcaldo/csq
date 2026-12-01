@@ -290,6 +290,10 @@ export default async function handler(
 
     let qr: string | null = null;
     let open = false;
+    // Owner report 2026-12-01: a brand-new channel whose QR never appeared was
+    // left behind as a DISCONNECTED row, so every failed "generate QR" click
+    // created another duplicate. Track whether THIS request created the row.
+    const createdNow = !existing;
     // Baileys reconfigure of an already-connected channel: a label/agent
     // edit must NOT re-pair (spawns a needless QR flow and can 440-fight
     // the live session). The QR command runs only for new channels or
@@ -308,6 +312,17 @@ export default async function handler(
       qr = result.qr;
       open = result.open;
       if (!qr && !open) {
+        // A channel that never paired must not survive a failed QR attempt:
+        // retrying "generate QR" would otherwise create one duplicate row per
+        // click (owner report 2026-12-01).
+        if (createdNow) {
+          await prisma.channel.delete({ where: { id: channel.id } }).catch((err) => {
+            console.error(
+              `[channels/connect] cleanup of unpaired channel ${channel.id} failed:`,
+              err
+            );
+          });
+        }
         if (isFatalDisconnect(result.closeCode)) {
           return respondError(
             res,
