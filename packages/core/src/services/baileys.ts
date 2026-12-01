@@ -2,6 +2,7 @@
   DisconnectReason,
   downloadMediaMessage,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   getContentType,
   normalizeMessageContent,
   proto,
@@ -56,17 +57,20 @@ import type {
 const logger = pino({ level: "silent" });
 
 // WhatsApp 405-rejects handshakes that declare a stale WA Web version
-// (client_too_old; WhiskeySockets/Baileys #2370, #2376, #2912). The
-// maintainers' upstream version JSON rots TOO: on 2026-12-01 it served
-// 2.3000.1043857760 while the live floor was 2.3000.1054953954 - every
-// handshake (fresh pairing AND session resume) closed with 405 until the
-// version was bumped. Resolution order:
+// (client_too_old; WhiskeySockets/Baileys #2679: on 2026-11-30 22:46 UTC
+// WhatsApp raised the floor past the maintainers' 2.3000.1043857760 and every
+// handshake - fresh pairing AND session resume - closed with 405 until the
+// version was bumped). Resolution order:
 //   1. WA_WEB_VERSION env ("2.3000.1054953954") - operator override,
 //      no deploy needed (worker env var).
-//   2. the pinned known-good constant below, else
-//   3. the upstream fetch, but ONLY when it is newer than the pin.
-// When handshakes 405 again: probe a newer version (fresh in-memory
-// pairing prints QR vs CLOSE 405), then bump the pin or set the env.
+//   2. fetchLatestWaWebVersion: the live revision from WhatsApp's own sw.js,
+//      the source that tracks the actual floor (validated in #2679 by
+//      multiple deployments, 2026-12-01). Only when isLatest (a failed fetch
+//      silently returns the bundled stale constant).
+//   3. the pinned known-good constant below, else
+//   4. the maintainers' upstream fetch, but ONLY when it is newer than the
+//      pin.
+// When handshakes 405 again: bump the pin or set the env.
 const PINNED_WA_VERSION: WAVersion = [2, 3000, 1054953954];
 
 let cachedWaVersion: WAVersion | null = null;
@@ -82,17 +86,30 @@ async function resolveWaVersion(): Promise<WAVersion | undefined> {
     picked = PINNED_WA_VERSION;
     source = "pinned known-good";
     try {
-      const { version } = await fetchLatestBaileysVersion({
+      const live = await fetchLatestWaWebVersion({
         signal: AbortSignal.timeout(5_000),
       });
-      // Trust upstream only when it moved past the pin; when it lags
-      // (the 2026-12-01 incident) the pin is the truth.
-      if (version[2] > PINNED_WA_VERSION[2]) {
-        picked = version;
-        source = "upstream (newer than pin)";
+      if (live.isLatest) {
+        picked = live.version;
+        source = "live sw.js";
       }
     } catch {
-      // upstream unreachable - the pin stands
+      // live fetch unreachable - try the other sources below
+    }
+    if (source === "pinned known-good") {
+      try {
+        const { version } = await fetchLatestBaileysVersion({
+          signal: AbortSignal.timeout(5_000),
+        });
+        // Trust upstream only when it moved past the pin; when it lags
+        // (the 2026-12-01 incident) the pin is the truth.
+        if (version[2] > PINNED_WA_VERSION[2]) {
+          picked = version;
+          source = "upstream (newer than pin)";
+        }
+      } catch {
+        // upstream unreachable - the pin stands
+      }
     }
   }
   cachedWaVersion = picked;
