@@ -141,6 +141,9 @@ type SocketEntry = {
   // auto-reconnect. Per-socket flag, so a logout can never suppress the
   // reconnect of a later session (a channel-level Set went stale and did).
   intentional: boolean;
+  // A QR was offered on this socket, so a 515 close is the pairing handshake
+  // completing (see the restartRequired branch in the close handler).
+  qrSeen: boolean;
 };
 const sockets = new Map<string, SocketEntry>();
 
@@ -610,7 +613,14 @@ async function connectBaileysChannelInner(
       retryRequestDelayMs: 2_000,
     });
 
-    entry = { sock, qr: null, open: false, closeCode: null, intentional: false };
+    entry = {
+      sock,
+      qr: null,
+      open: false,
+      closeCode: null,
+      intentional: false,
+      qrSeen: false,
+    };
     sockets.set(channel.id, entry);
 
     sock.ev.on("connection.update", (update) => {
@@ -624,6 +634,7 @@ async function connectBaileysChannelInner(
       );
       if (update.qr) {
         entry.qr = update.qr;
+        entry.qrSeen = true;
       }
       if (update.connection === "open") {
         entry.open = true;
@@ -724,6 +735,40 @@ async function connectBaileysChannelInner(
         if (isFatalDisconnect(code)) {
           badSessionStrikes.delete(channel.id);
           markSessionDead();
+          return;
+        }
+        if (
+          code === DisconnectReason.restartRequired &&
+          (entry.qrSeen || entry.open)
+        ) {
+          // 515 after a QR scan IS the pairing succeeding: WhatsApp closes the
+          // registration socket and expects a reconnect with the new creds
+          // (Baileys #2512, #2737). The row is still DISCONNECTED here - OPEN
+          // is what marks it CONNECTED - so the M9 status guard below dropped
+          // this login and the phone reported "couldn't link device" (owner
+          // report 2026-12-01). Reconnect immediately, ignoring the status.
+          consecutiveCloses.delete(channel.id);
+          reconnectAttempts.delete(channel.id);
+          badSessionStrikes.delete(channel.id);
+          console.log(
+            `[baileys:${channel.id}] restart required (515) - reconnecting to finish the login`
+          );
+          const timer = setTimeout(() => {
+            reconnectTimers.delete(channel.id);
+            prisma.channel
+              .findUnique({ where: { id: channel.id } })
+              .then((fresh) => {
+                if (!fresh || fresh.archivedAt !== null) return;
+                void connectBaileysChannel(fresh);
+              })
+              .catch((err: unknown) =>
+                console.error(
+                  `[baileys:${channel.id}] 515 reconnect failed:`,
+                  err
+                )
+              );
+          }, 1_000);
+          reconnectTimers.set(channel.id, timer);
           return;
         }
         if (code === DisconnectReason.badSession) {
