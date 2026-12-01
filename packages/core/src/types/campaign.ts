@@ -43,7 +43,7 @@ export const campaignCreateSchema = z
     // is snapshotted at save time (BODY or META kind), or both (a META template
     // still needs a body - it is the Baileys text and the preview).
     templateKey: z.string().max(60).optional(),
-    body: z.string().max(1024).optional(),
+    body: z.string().max(65536).optional(),
     imageIds: z.array(z.string().uuid()).max(4).default([]),
     scheduleKind: z.enum(["ONCE", "DAILY", "WEEKLY", "MONTHLY", "INTERVAL"]),
     scheduleConfig: scheduleConfigSchema.default({}),

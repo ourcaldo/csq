@@ -29,7 +29,7 @@ export const messageTemplateSchema = z.object({
   label: z.string().min(1).max(80),
   kind: templateKindSchema,
   // CSQ: the literal message body sent to the customer.
-  body: z.string().min(1).max(1024),
+  body: z.string().min(1).max(65536),
   // META: the exact template name approved in Meta + language (default "id").
   metaName: z.string().min(1).max(120).optional(),
   metaLanguage: z.string().min(2).max(8).optional(),
