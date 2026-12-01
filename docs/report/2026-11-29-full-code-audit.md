@@ -280,6 +280,11 @@ handler; reconnect), plus `connectBaileysChannel` inner.
 **Fix.** Exponential backoff with jitter per close code (5s -> 5 min
 cap), reset on OPEN; in the reconnect path bail unless
 `fresh.status === "CONNECTED"` and not archived.
+**Follow-up 2026-12-01.** The 20s heartbeat bypassed this backoff and
+produced a ~2,478-attempt storm; fixed in `4ed8db0`, together with a
+dead-session cap (10 closes without an OPEN -> markSessionDead). The
+same incident exposed the stale WA-version root cause - see
+`docs/report/2026-12-01-baileys-405-qr-incident.md`.
 
 ### M10. SSRF guard has a DNS-rebinding TOCTOU
 **Issue.** The guard validates `dns.lookup` results, but `fetch`
