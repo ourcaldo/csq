@@ -103,6 +103,25 @@ export default async function handler(
       return res.status(200).json(apiOk(contact));
     }
 
+    // Hapus Kontak (owner request 2026-12-02). Conversations survive: their
+    // contactId is SetNull, so chat history is kept.
+    if (req.method === "DELETE") {
+      if (!requirePermission(session, "kontak.kelola")) {
+        return respondError(res, "PERMISSION_DENIED", "Hanya owner yang dapat menghapus kontak.");
+      }
+      const existing = await prisma.contact.findFirst({ where: { id, tenantId } });
+      if (!existing) return respondError(res, "NOT_FOUND", "Kontak tidak ditemukan.");
+      await prisma.contact.delete({ where: { id } });
+      await logHuman({
+        tenantId,
+        action: "contact.delete",
+        entityType: "Contact",
+        entityId: id,
+        beforeValue: existing,
+      });
+      return res.status(200).json(apiOk(existing));
+    }
+
     return respondError(res, "VALIDATION_ERROR", "Metode tidak didukung.");
   });
 }

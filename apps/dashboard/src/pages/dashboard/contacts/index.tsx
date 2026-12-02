@@ -14,6 +14,7 @@ import {
   MagnifyingGlass,
   PencilSimple,
   Plus,
+  Trash,
   UploadSimple,
   Warning,
   WhatsappLogo,
@@ -25,6 +26,7 @@ import { useApi } from "@/hooks/use-api";
 import type { Category, Contact, ListResult, Tag } from "@csq/core/types/dashboard";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
+import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
 import { cn } from "@csq/ui/lib/utils";
 import { readableTextColor } from "@/lib/tag-color";
 
@@ -134,6 +136,17 @@ export default function ContactsPage() {
   const [drawerError, setDrawerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<ContactRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkConfirm, setBulkConfirm] = useState(false);
+
+  function toggleSel(id: string) {
+    setSelected((l) => toggleIn(l, id));
+  }
+
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every((c) => selected.includes(c.id));
 
   function showToast(msg: string) {
     setToast(msg);
@@ -206,7 +219,7 @@ export default function ContactsPage() {
           categoryIds: selCats,
           tagIds: selTags,
         });
-        showToast("Kontak baru ditambahkan");
+        showToast("Kontak disimpan");
       }
       setDrawer(null);
       setPage(1);
@@ -228,15 +241,16 @@ export default function ContactsPage() {
     setDrawerError(null);
     try {
       const base64 = await fileToBase64(importFile);
-      const res = await apiSend<{ created: number; skipped: number; errors: string[] }>(
+      const res = await apiSend<{ created: number; updated: number; skipped: number; errors: string[] }>(
         "/api/dashboard/contacts/import",
         "POST",
         { filename: importFile.name, base64 }
       );
       setImportResult(
-        `${res.created} kontak ditambahkan` +
+        `${res.created} kontak ditambahkan, ${res.updated} diperbarui` +
           (res.skipped > 0 ? `, ${res.skipped} dilewati (duplikat atau tidak valid)` : "") +
-          "."
+          "." +
+          (res.errors.length > 0 ? ` Contoh masalah: ${res.errors.slice(0, 3).join(" ")}` : "")
       );
       setPage(1);
       refresh();
@@ -250,6 +264,43 @@ export default function ContactsPage() {
   function exportCsv() {
     window.location.href = "/api/dashboard/contacts/export";
     showToast("Berkas CSV kontak diunduh");
+  }
+
+  async function onDelete() {
+    if (!toDelete) return;
+    setDeleting(true);
+    try {
+      await apiSend(`/api/dashboard/contacts/${toDelete.id}`, "DELETE");
+      showToast(`Kontak +${toDelete.phone} dihapus`);
+      setToDelete(null);
+      refresh();
+    } catch (e) {
+      showToast(errMsg(e, "Gagal menghapus kontak."));
+      setToDelete(null);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function onBulkDelete() {
+    setDeleting(true);
+    try {
+      const res = await apiSend<{ deleted: number }>(
+        "/api/dashboard/contacts/bulk-delete",
+        "POST",
+        { ids: selected }
+      );
+      showToast(`${res.deleted} kontak dihapus`);
+      setSelected([]);
+      setBulkConfirm(false);
+      setPage(1);
+      refresh();
+    } catch (e) {
+      showToast(errMsg(e, "Gagal menghapus kontak."));
+      setBulkConfirm(false);
+    } finally {
+      setDeleting(false);
+    }
   }
 
   function openChat(c: ContactRow) {
@@ -389,10 +440,21 @@ export default function ContactsPage() {
               )}
             </form>
 
-            <div className="text-xs tabular-nums text-slate-500">
-              {hasFilter
-                ? `Ditemukan ${filtered.length} dari ${all.length} kontak`
-                : `Total ${all.length} kontak`}
+            <div className="flex items-center gap-2">
+              {canManage && selected.length > 0 && (
+                <button
+                  onClick={() => setBulkConfirm(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                >
+                  <Trash size={14} />
+                  <span>Hapus {selected.length} Terpilih</span>
+                </button>
+              )}
+              <div className="text-xs tabular-nums text-slate-500">
+                {hasFilter
+                  ? `Ditemukan ${filtered.length} dari ${all.length} kontak`
+                  : `Total ${all.length} kontak`}
+              </div>
             </div>
           </div>
 
@@ -401,6 +463,19 @@ export default function ContactsPage() {
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  {canManage && (
+                    <th className="w-10 px-4 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua kontak"
+                        checked={allFilteredSelected}
+                        onChange={() =>
+                          setSelected(allFilteredSelected ? [] : filtered.map((c) => c.id))
+                        }
+                        className="h-3.5 w-3.5 rounded border-slate-300 accent-green-600"
+                      />
+                    </th>
+                  )}
                   <th className="px-4 py-3">Pelanggan</th>
                   <th className="px-4 py-3">No. Telepon</th>
                   <th className="hidden px-4 py-3 md:table-cell">Kategori</th>
@@ -412,6 +487,17 @@ export default function ContactsPage() {
               <tbody className="divide-y divide-slate-100">
                 {view.map((c) => (
                   <tr key={c.id} className="group transition-colors hover:bg-slate-50/80">
+                    {canManage && (
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${c.name ?? c.phone}`}
+                          checked={selected.includes(c.id)}
+                          onChange={() => toggleSel(c.id)}
+                          className="h-3.5 w-3.5 rounded border-slate-300 accent-green-600"
+                        />
+                      </td>
+                    )}
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         {c.avatarUrl ? (
@@ -496,12 +582,21 @@ export default function ContactsPage() {
                           <WhatsappLogo size={16} />
                         </button>
                         {canManage && (
-                          <button
-                            onClick={() => openEdit(c)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-                          >
-                            <PencilSimple size={12} className="text-slate-500" /> Edit
-                          </button>
+                          <>
+                            <button
+                              onClick={() => openEdit(c)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                            >
+                              <PencilSimple size={12} className="text-slate-500" /> Edit
+                            </button>
+                            <button
+                              title="Hapus kontak"
+                              onClick={() => setToDelete(c)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                            >
+                              <Trash size={14} />
+                            </button>
+                          </>
                         )}
                       </div>
                     </td>
@@ -509,7 +604,7 @@ export default function ContactsPage() {
                 ))}
                 {!loading && view.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-14 text-center">
+                    <td colSpan={canManage ? 7 : 6} className="px-4 py-14 text-center">
                       <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                         <AddressBook size={20} />
                       </div>
@@ -657,10 +752,13 @@ export default function ContactsPage() {
                   <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">nomor / phone / no hp</code> (wajib),
                   <code className="mx-1 rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">nama / name</code>,
                   <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">email</code>,
-                  <code className="mx-1 rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">catatan / notes</code>.
+                  <code className="mx-1 rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">catatan / notes</code>,
+                  <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">kategori / category</code>,
+                  <code className="mx-1 rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">tag / tags</code>.
                 </p>
                 <p className="mt-2 text-[11px] text-slate-400">
-                  Nomor duplikat otomatis dilewati. Maksimal 10.000 baris per unggahan.
+                  Kategori dan tag dipisah koma atau titik koma; nama yang belum ada otomatis dibuat.
+                  Nomor yang sudah terdaftar akan diperbarui, bukan diduplikasi. Maksimal 10.000 baris per unggahan.
                 </p>
               </div>
             </div>
@@ -683,6 +781,28 @@ export default function ContactsPage() {
           {toast}
         </div>
       )}
+
+      <ConfirmDialog
+        open={toDelete !== null}
+        title="Hapus Kontak"
+        description={`Apakah Anda yakin ingin menghapus kontak "${toDelete?.name ?? toDelete?.phone ?? ""}"? Riwayat percakapan tetap tersimpan, hanya data kontaknya yang dihapus.`}
+        confirmLabel="Hapus Kontak"
+        destructive
+        loading={deleting}
+        onConfirm={() => void onDelete()}
+        onCancel={() => setToDelete(null)}
+      />
+
+      <ConfirmDialog
+        open={bulkConfirm}
+        title="Hapus Kontak Terpilih"
+        description={`Apakah Anda yakin ingin menghapus ${selected.length} kontak terpilih? Riwayat percakapan tetap tersimpan, hanya data kontaknya yang dihapus.`}
+        confirmLabel={`Hapus ${selected.length} Kontak`}
+        destructive
+        loading={deleting}
+        onConfirm={() => void onBulkDelete()}
+        onCancel={() => setBulkConfirm(false)}
+      />
     </DashboardShell>
   );
 }

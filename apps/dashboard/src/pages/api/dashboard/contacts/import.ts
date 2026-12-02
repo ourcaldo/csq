@@ -7,7 +7,7 @@ import { logHuman } from "@csq/core/lib/audit";
 import { apiOk, type ApiResponse } from "@csq/core/types/api";
 import { contactImportSchema } from "@csq/core/types/contact";
 
-type ImportResponse = { created: number; skipped: number; errors: string[] };
+type ImportResponse = { created: number; updated: number; skipped: number; errors: string[] };
 
 // Bulk contact import (owner request 2026-11-18): Excel/CSV via the same
 // base64 transport as the product import. OWNER-only (business-data writes,
@@ -36,13 +36,17 @@ export default async function handler(
   try {
     return await withTenantContext(tenantId, async () => {
       const result = await importContacts(tenantId, filename, base64);
-      if (result.created > 0) {
+      if (result.created > 0 || result.updated > 0) {
         await logHuman({
           tenantId,
           action: "contact.import",
           entityType: "Contact",
           entityId: filename,
-          afterValue: { created: result.created, skipped: result.skipped },
+          afterValue: {
+            created: result.created,
+            updated: result.updated,
+            skipped: result.skipped,
+          },
         });
       }
       return res.status(200).json(apiOk(result));

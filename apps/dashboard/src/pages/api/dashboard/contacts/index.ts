@@ -26,6 +26,7 @@ async function attachTaxonomies(
     }
     await prisma.contactCategory.createMany({
       data: data.categoryIds.map((cid) => ({ tenantId, contactId, categoryId: cid })),
+      skipDuplicates: true,
     });
   }
   if (data.tagIds && data.tagIds.length > 0) {
@@ -38,6 +39,7 @@ async function attachTaxonomies(
     }
     await prisma.contactTag.createMany({
       data: data.tagIds.map((tid) => ({ tenantId, contactId, tagId: tid })),
+      skipDuplicates: true,
     });
   }
 }
@@ -149,8 +151,28 @@ export default async function handler(
       const existing = await prisma.contact.findUnique({
         where: { tenantId_phone: { tenantId, phone } },
       });
+      // Owner request 2026-12-02: adding a number that already exists updates
+      // the contact (fields provided in the form; tags/categories merged)
+      // instead of failing with "Nomor sudah terdaftar".
       if (existing) {
-        return respondError(res, "VALIDATION_ERROR", "Nomor sudah terdaftar sebagai kontak.");
+        const contact = await prisma.contact.update({
+          where: { id: existing.id },
+          data: {
+            ...(parsed.data.name ? { name: parsed.data.name } : {}),
+            ...(parsed.data.email ? { email: parsed.data.email } : {}),
+            ...(parsed.data.notes ? { notes: parsed.data.notes } : {}),
+          },
+        });
+        await attachTaxonomies(tenantId, contact.id, parsed.data);
+        await logHuman({
+          tenantId,
+          action: "contact.update",
+          entityType: "Contact",
+          entityId: contact.id,
+          beforeValue: existing,
+          afterValue: contact,
+        });
+        return res.status(200).json(apiOk(contact));
       }
       const contact = await prisma.contact.create({
         data: {
