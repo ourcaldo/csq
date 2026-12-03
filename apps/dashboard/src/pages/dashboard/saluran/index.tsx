@@ -447,7 +447,7 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
   const addTitles: Record<1 | 2 | 3, [string, string]> = {
     1: ["Tambah Saluran Baru", "Pilih metode koneksi nomor WhatsApp Anda"],
     2: ["Konfigurasi WhatsApp Business API", "Kredensial divalidasi langsung ke server Meta Graph API"],
-    3: ["Tautkan Nomor via Kode QR", "Gunakan nomor WhatsApp reguler dengan perangkat tertaut"],
+    3: ["Tautkan Nomor WhatsApp", "Pindai kode QR atau gunakan kode pairing 8 karakter"],
   };
 
   return (
@@ -689,9 +689,9 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
                 iconCls="border-zinc-200 bg-zinc-50 text-zinc-700"
                 tag="Instan"
                 tagCls="bg-zinc-100 text-zinc-600"
-                title="Tautkan Nomor (QR)"
-                desc="Gunakan nomor WhatsApp reguler atau Business yang sudah ada dengan memindai kode QR."
-                cta="Pindai QR"
+                title="Tautkan Nomor (QR / Kode)"
+                desc="Gunakan nomor WhatsApp reguler atau Business yang sudah ada - pindai kode QR, atau pakai kode pairing 8 karakter yang diketik di ponsel."
+                cta="Lanjut"
                 disabled={!canAct}
                 onClick={() => pickProvider("BAILEYS")}
               />
