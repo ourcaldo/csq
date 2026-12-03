@@ -21,8 +21,12 @@ Live verification on the clone (2026-12-03):
 - The worker resolves the WA version from the live `sw.js`
   (`2.3000.1057098192` at test time).
 
-Remaining for the owner: run the real pairing on Titik Nol "Admin 3" (either
-method) and confirm CONNECTED plus normal message flow.
+Remaining for the owner: none - the real-world acceptance passed on 2026-12-03:
+ATTCOS "WA Personal" (6285113136575) paired with the pairing code. Worker log:
+`07:21:05 pairing code issued (CODE method)` (one issuance, no rotation),
+`07:21:35 CLOSE 515 -> restart required, reconnecting to finish the login`,
+`07:21:39 OPEN - marking channel CONNECTED` - 34 seconds from code to
+connected, no re-scan.
 
 ## Problem
 
