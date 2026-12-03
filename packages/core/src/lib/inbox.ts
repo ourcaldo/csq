@@ -501,22 +501,54 @@ export async function recordOutboundMessage(input: {
   // Baileys echo path); dashboard/API sends keep now().
   createdAt?: Date;
 }): Promise<Message> {
-  return prisma.message.create({
-    data: {
-      tenantId: input.tenantId,
-      conversationId: input.conversationId,
-      direction: "OUTBOUND",
-      senderType: input.senderType ?? "HUMAN",
-      senderUserId: input.senderUserId ?? null,
-      body: input.body,
-      waMessageId: input.waMessageId,
-      isInternal: input.isInternal ?? false,
-      ...(input.createdAt ? { createdAt: input.createdAt } : {}),
-      ...(input.kind ? { kind: input.kind } : {}),
-      ...(input.mediaId ? { mediaId: input.mediaId } : {}),
-      ...(input.filename ? { filename: input.filename } : {}),
-    },
-  });
+  // Owner report 2026-12-03: on Baileys the WhatsApp echo of our own send
+  // usually lands BEFORE the caller records the row (proven on live data:
+  // 27 of 36 recent human replies were echo-recorded), and the partial
+  // unique index on (tenantId, waMessageId) then rejected the caller's
+  // insert with P2002 - the dashboard replied 500 "Gagal mengirim balasan"
+  // while the message WAS sent. Recording is idempotent instead: on the
+  // duplicate, return the row that already exists.
+  return prisma.message
+    .create({
+      data: {
+        tenantId: input.tenantId,
+        conversationId: input.conversationId,
+        direction: "OUTBOUND",
+        senderType: input.senderType ?? "HUMAN",
+        senderUserId: input.senderUserId ?? null,
+        body: input.body,
+        waMessageId: input.waMessageId,
+        isInternal: input.isInternal ?? false,
+        ...(input.createdAt ? { createdAt: input.createdAt } : {}),
+        ...(input.kind ? { kind: input.kind } : {}),
+        ...(input.mediaId ? { mediaId: input.mediaId } : {}),
+        ...(input.filename ? { filename: input.filename } : {}),
+      },
+    })
+    .catch(async (err: unknown) => {
+      if (
+        input.waMessageId &&
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === "P2002"
+      ) {
+        const existing = await prisma.message.findFirst({
+          where: { tenantId: input.tenantId, waMessageId: input.waMessageId },
+          orderBy: { createdAt: "desc" },
+        });
+        if (existing) {
+          // The echo row has no author; this caller knows who sent it. Stamp
+          // the user so the thread shows the staff name, not a bare bubble.
+          if (input.senderUserId && !existing.senderUserId) {
+            return prisma.message.update({
+              where: { id: existing.id },
+              data: { senderUserId: input.senderUserId },
+            });
+          }
+          return existing;
+        }
+      }
+      throw err;
+    });
 }
 
 // Assign a conversation to an agent OR a human user, enforcing the
