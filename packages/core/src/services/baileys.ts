@@ -594,8 +594,12 @@ async function connectBaileysChannelInner(
   let entry: SocketEntry;
   const pairingNumber = opts?.pairingNumber ?? null;
   const pairingMode = opts?.method === "CODE" && pairingNumber ? "CODE" : null;
-  const requestCode = async (sock: WASocket): Promise<void> => {
+  const requestCode = async (sock: WASocket, force = false): Promise<void> => {
     if (!pairingMode || !pairingNumber || sock.authState.creds.registered) return;
+    // Once per socket: Baileys keeps firing qr events while pairing, and
+    // re-requesting on each refresh rotated the code out from under the user
+    // (caught live 2026-12-03). Only the explicit regenerate path forces.
+    if (!force && entry.pairingCode) return;
     try {
       entry.pairingCode = await sock.requestPairingCode(pairingNumber);
       console.log(`[baileys:${channel.id}] pairing code issued (CODE method)`);
@@ -612,7 +616,7 @@ async function connectBaileysChannelInner(
     // connection.update and we wait for it below. A CODE command here is the
     // regenerate path: same socket, fresh code.
     entry = existing;
-    if (pairingMode) await requestCode(entry.sock);
+    if (pairingMode) await requestCode(entry.sock, true);
   } else {
     const { state, saveCreds } = await loadDbAuthState(channel.id);
     // Re-check after the await: a concurrent connect (heartbeat racing the
