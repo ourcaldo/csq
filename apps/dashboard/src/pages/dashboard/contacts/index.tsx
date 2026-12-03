@@ -758,8 +758,8 @@ export default function ContactsPage() {
                   </a>
                 </div>
                 <p className="mt-1.5 leading-relaxed text-slate-500">
-                  <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">nomor / phone / no hp</code> (wajib),
-                  <code className="mx-1 rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">nama / name</code>,
+                  <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">nama / name</code>,
+                  <code className="mx-1 rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">nomor / phone / no hp</code> (wajib),
                   <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">email</code>,
                   <code className="mx-1 rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">catatan / notes</code>,
                   <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">kategori / category</code>,

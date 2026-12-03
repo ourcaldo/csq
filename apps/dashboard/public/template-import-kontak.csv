@@ -1,3 +1,3 @@
-nomor,nama,email,catatan,kategori,tag
-08123456789,Siti Rahmawati,siti@contoh.com,Pelanggan langganan kopi,Retail; VIP,langganan
-6281234567890,Budi Santoso,,,Reseller,
+nama,nomor,email,catatan,kategori,tag
+Siti Rahmawati,08123456789,siti@contoh.com,Pelanggan langganan kopi,Retail; VIP,langganan
+Budi Santoso,6281234567890,,,Reseller,
