@@ -747,7 +747,16 @@ export default function ContactsPage() {
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-white file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-slate-700 file:shadow-xs hover:file:bg-slate-100"
               />
               <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
-                <p className="font-medium text-slate-700">Format header yang dikenali:</p>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium text-slate-700">Format header yang dikenali:</p>
+                  <a
+                    href="/template-import-kontak.csv"
+                    download
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+                  >
+                    <DownloadSimple size={12} /> Unduh Template
+                  </a>
+                </div>
                 <p className="mt-1.5 leading-relaxed text-slate-500">
                   <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">nomor / phone / no hp</code> (wajib),
                   <code className="mx-1 rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">nama / name</code>,
