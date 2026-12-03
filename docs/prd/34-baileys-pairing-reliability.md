@@ -1,8 +1,28 @@
 # 34. Baileys Pairing Reliability (owner request 2026-12-03)
 
-Status: **proposed** - researched, awaiting owner approval. Nothing implemented
-yet. This PRD covers both fixes discussed: extending the QR pairing window and
-adding the phone-number pairing code as a second linking method.
+Status: **implemented** (2026-12-03), owner-approved. Part A and Part B are
+live on the worker and dashboard; the real-world acceptance test (Titik Nol
+"Admin 3" pairing) is the owner's to run.
+
+Implementation commits: `ea539ed` (both parts), `46c6ebb` (code issued once
+per socket - a bug the live test caught: the code was being re-requested on
+every QR refresh, silently invalidating the code being typed).
+
+Live verification on the clone (2026-12-03):
+
+- CODE pairing on the Toko Kopi test channel returned an 8-character code
+  through the connect response and the polling route; the worker logged
+  `pairing code issued (CODE method)` and the code value appears in no log
+  line.
+- Regenerate on a live pairing socket issues a fresh code
+  (`existing=true` in the log).
+- The Saluran dialog shows the method switch, the number field, the code with
+  "Berlaku sekitar 3 menit lagi", Salin, and Buat Kode Baru.
+- The worker resolves the WA version from the live `sw.js`
+  (`2.3000.1057098192` at test time).
+
+Remaining for the owner: run the real pairing on Titik Nol "Admin 3" (either
+method) and confirm CONNECTED plus normal message flow.
 
 ## Problem
 

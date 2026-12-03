@@ -68,6 +68,15 @@ is wrong: a controlled test opened two concurrent fresh pairings from the same
 IP with the same version and both received a QR. The Admin 2 405s during the
 ATTCOS pairing window are attributed to residual throttling from the storm.
 
+## Follow-up 2026-12-03 (PRD 34)
+
+The QR window root cause of the Titik Nol pairing failures (408 before
+pair-success on accounts that link slowly) was fixed together with the
+phone-number pairing code method: `qrTimeout: 120_000` and the CODE flow.
+The pairing-code request no longer requires a live scan, and the code is
+issued once per socket with an explicit regenerate. See
+`docs/prd/34-baileys-pairing-reliability.md`.
+
 ## Manual data correction
 
 Titik Nol "Admin 3" was manually set to DISCONNECTED with its Baileys creds
