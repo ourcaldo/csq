@@ -10,6 +10,7 @@
 // must join rowsEqual, or it renders stale until a compared field changes.
 import { memo } from "react";
 import type { ChangeEvent, FormEvent } from "react";
+import { WhatsAppText } from "@/components/dashboard/inbox/rich-text";
 import { MagnifyingGlass, Faders, Plus, WhatsappLogo, CheckCircle } from "@phosphor-icons/react";
 import { cn } from "@csq/ui/lib/utils";
 import type { ConversationListItem } from "@csq/core/types/inbox";
@@ -144,8 +145,13 @@ const ConversationRow = memo(function ConversationRow({
                     : c.lastMessage.senderType === "CAMPAIGN"
                       ? "Kampanye: "
                       : ""}
-            {c.lastMessage.body ||
-              (c.lastMessage.kind === "MEDIA" ? "[Gambar]" : "")}
+            {c.lastMessage.body ? (
+              <WhatsAppText text={c.lastMessage.body} />
+            ) : c.lastMessage.kind === "MEDIA" ? (
+              "[Gambar]"
+            ) : (
+              ""
+            )}
           </p>
         )}
         {c.assignee && (

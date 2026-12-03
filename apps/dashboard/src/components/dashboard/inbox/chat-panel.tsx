@@ -21,6 +21,7 @@ import {
   CaretDown,
   CheckCircle,
   WhatsappLogo,
+  X,
 } from "@phosphor-icons/react";
 import { cn } from "@csq/ui/lib/utils";
 import { apiFetch, apiSend } from "@/lib/api-client";
@@ -29,6 +30,7 @@ import type { MessageTemplate } from "@csq/core/lib/message-templates";
 import { useSession } from "next-auth/react";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
 import { EmptyState } from "@/components/dashboard/empty-state";
+import { WhatsAppText } from "@/components/dashboard/inbox/rich-text";
 
 type ChatPanelProps = {
   conversationId: string;
@@ -72,6 +74,7 @@ function MessageBubble({
   customerInitial,
   avatarUrl,
   myUserId,
+  onZoom,
 }: {
   m: Message;
   readByAgent: boolean;
@@ -81,6 +84,8 @@ function MessageBubble({
   // Current session user - a staff reply shows its author's name only to
   // OTHER staff (owner request 2026-11-15).
   myUserId: string | null;
+  /** Image click -> zoom overlay (owner request 2026-12-03). */
+  onZoom: (url: string) => void;
 }) {
   // Whitespace-pre-line: agent replies carry markdown/newlines (lists, line
   // breaks) that must render as-written like WhatsApp does, not collapse.
@@ -95,7 +100,9 @@ function MessageBubble({
             Catatan tim{m.senderUserName ? ` - ${m.senderUserName}` : ""}
           </span>{" "}
           <span className="text-slate-400">{timeLabel(m.createdAt)}</span>
-          <div>{m.body}</div>
+          <div>
+            <WhatsAppText text={m.body} />
+          </div>
         </div>
       </div>
     );
@@ -128,10 +135,11 @@ function MessageBubble({
               <img
                 src={`${mediaBase}/api/media/${m.mediaId}`}
                 alt="Gambar pelanggan"
-                className="mb-1 max-h-64 w-full rounded-md object-cover"
+                onClick={() => onZoom(`${mediaBase}/api/media/${m.mediaId}`)}
+                className="mb-1 max-h-64 w-full cursor-zoom-in rounded-md object-cover"
               />
             )}
-            {m.body}
+            <WhatsAppText text={m.body} />
           </div>
           <span className="mt-1 ml-1 block text-[10px] text-slate-400">{timeLabel(m.createdAt)}</span>
         </div>
@@ -202,10 +210,11 @@ function MessageBubble({
             <img
               src={`${mediaBase}/api/media/${m.mediaId}`}
               alt="Gambar"
-              className="mb-1 max-h-64 w-full rounded-md object-cover"
+              onClick={() => onZoom(`${mediaBase}/api/media/${m.mediaId}`)}
+              className="mb-1 max-h-64 w-full cursor-zoom-in rounded-md object-cover"
             />
           )}
-          {m.body}
+          <WhatsAppText text={m.body} />
         </div>
         <span className="mt-1 mr-1 flex items-center justify-end gap-1 text-[10px] text-slate-400">
           {readByAgent && (
@@ -257,6 +266,15 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [fileSending, setFileSending] = useState(false);
+  // Staged attachment (owner request 2026-12-03): picking a file no longer
+  // sends it instantly - it becomes an attachment chip in the composer, and
+  // the send button posts it (with the draft text as the caption, like
+  // WhatsApp Web).
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [attachmentPreview, setAttachmentPreview] = useState<string | null>(null);
+  // Image zoom overlay (owner request 2026-12-03): clicking any image opens
+  // it full-screen; click anywhere to close.
+  const [zoomUrl, setZoomUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -337,12 +355,34 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
   useEffect(() => {
     setMessages(null);
     setDraft("");
+    setAttachment(null);
     setSendError(null);
     hadMessagesRef.current = false;
     lastIdRef.current = null;
     void loadMessages(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
+
+  // Object URL lifecycle for the staged image preview.
+  useEffect(() => {
+    if (!attachment || !attachment.type.startsWith("image/")) {
+      setAttachmentPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(attachment);
+    setAttachmentPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [attachment]);
+
+  // Escape closes the image zoom overlay.
+  useEffect(() => {
+    if (!zoomUrl) return;
+    const close = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setZoomUrl(null);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [zoomUrl]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -384,6 +424,12 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
   }, [conversationId]);
 
   async function send() {
+    // A staged attachment sends through the media pipeline; the draft (if
+    // any) rides along as the caption.
+    if (attachment) {
+      await sendFile(attachment);
+      return;
+    }
     const body = draft.trim();
     if (!body || sending) return;
     setSending(true);
@@ -505,6 +551,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
       const message: Message = created.data;
       setMessages((prev) => [...(prev ?? []), message]);
       if (caption) setDraft("");
+      setAttachment(null);
     } catch (err) {
       setSendError(err instanceof Error ? err.message : "Gagal mengirim berkas.");
     } finally {
@@ -661,6 +708,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
               customerInitial={customerInitial}
               avatarUrl={avatarUrl}
               myUserId={session?.user?.id ?? null}
+              onZoom={setZoomUrl}
               readByAgent={
                 m.direction === "INBOUND" &&
                 !!messages.some(
@@ -768,6 +816,43 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
           </span>
         </div>
 
+        {/* Staged attachment (owner request 2026-12-03): a picked file waits
+            here - image shows a thumbnail, documents show a name chip. The
+            draft becomes the caption when sent, like WhatsApp Web. */}
+        {attachment && (
+          <div className="mb-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2">
+            {attachmentPreview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={attachmentPreview}
+                alt={attachment.name}
+                className="h-16 w-16 shrink-0 rounded-lg object-cover"
+              />
+            ) : (
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-white">
+                <FilePdf size={24} className="text-slate-400" />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-medium text-slate-700">{attachment.name}</p>
+              <p className="text-[11px] text-slate-400">
+                {(attachment.size / 1024).toFixed(0)} KB - teks di kolom
+                balasan akan menjadi keterangan gambar
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                setAttachment(null);
+                if (fileInputRef.current) fileInputRef.current.value = "";
+              }}
+              className="shrink-0 rounded-full p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+              aria-label="Buang lampiran"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
         {/* Input */}
         <div
           className={cn(
@@ -865,7 +950,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
               accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) void sendFile(file);
+                if (file) setAttachment(file);
               }}
             />
             <button
@@ -873,13 +958,13 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
               disabled={fileSending || mode === "note"}
               className="p-2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
               aria-label="Lampiran"
-              title="Kirim gambar atau dokumen"
+              title="Lampirkan gambar atau dokumen"
             >
               <Paperclip size={20} className={fileSending ? "animate-pulse" : ""} />
             </button>
             <button
               onClick={send}
-              disabled={sending || !draft.trim()}
+              disabled={sending || fileSending || (!draft.trim() && !attachment)}
               className={cn(
                 "flex items-center justify-center rounded-lg p-2 text-white transition-colors disabled:opacity-50",
                 mode === "note" ? "bg-amber-500 hover:bg-amber-600" : "bg-green-500 hover:bg-green-600"
@@ -891,6 +976,30 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
           </div>
         </div>
       </div>
+
+      {/* Image zoom overlay: click the backdrop or X to close. */}
+      {zoomUrl && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-6"
+          onClick={() => setZoomUrl(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={zoomUrl}
+            alt="Gambar diperbesar"
+            className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
+          />
+          <button
+            onClick={() => setZoomUrl(null)}
+            className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+            aria-label="Tutup"
+          >
+            <X size={20} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
