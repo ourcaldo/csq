@@ -13,7 +13,7 @@ import { channelCommandResultSchema } from "@csq/core/types/channel-queue";
 // than the QR returned by the initial connect call. Returns qr:null when no
 // socket is running - the caller should re-connect (Tampilkan QR again).
 
-export type QrStateResult = { qr: string | null; open: boolean };
+export type QrStateResult = { qr: string | null; code: string | null; open: boolean };
 
 export default async function handler(
   req: NextApiRequest,
@@ -42,9 +42,10 @@ export default async function handler(
     }
 
     // Phase 6: the socket lives in the worker. While a CONNECT command is in
-    // flight, the worker streams the rotating QR into that command's result -
-    // read the latest one. No recent command: nothing is pairing, so qr:null
-    // (the Saluran page tells the owner to click Tampilkan QR again).
+    // flight, the worker streams the rotating QR (and, PRD 34, the pairing
+    // code) into that command's result - read the latest one. No recent
+    // command: nothing is pairing, so qr/code null (the Saluran page tells
+    // the owner to click Tampilkan QR again).
     const cmd = await prisma.channelCommand.findFirst({
       where: {
         channelId: channel.id,
@@ -54,14 +55,16 @@ export default async function handler(
       orderBy: { createdAt: "desc" },
     });
     let qr: string | null = null;
+    let code: string | null = null;
     if (cmd) {
       const parsed = channelCommandResultSchema.safeParse(cmd.result ?? {});
       if (parsed.success) {
         qr = parsed.data.qr ?? null;
+        code = parsed.data.code ?? null;
       }
     }
     return res
       .status(200)
-      .json(apiOk({ qr, open: channel.status === "CONNECTED" }));
+      .json(apiOk({ qr, code, open: channel.status === "CONNECTED" }));
   });
 }

@@ -127,6 +127,14 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
   const [qrChannelId, setQrChannelId] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const deadPolls = useRef(0);
+  // PRD 34: phone-number pairing code mode. pairMode rides on both the add
+  // wizard (step 3) and the Tautkan Ulang modal; pairNumber is the number
+  // being linked (prefilled from the channel when reconnecting).
+  const [pairMode, setPairMode] = useState<"QR" | "CODE">("QR");
+  const [pairNumber, setPairNumber] = useState("");
+  const [pairCode, setPairCode] = useState<string | null>(null);
+  const [codeAt, setCodeAt] = useState<number | null>(null);
+  const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [testTo, setTestTo] = useState<Record<string, string>>({});
   const [testing, setTesting] = useState<string | null>(null);
@@ -159,13 +167,15 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  // ── QR poll: runs while ANY Baileys QR is pending (add flow or reconnect).
+  // ── Pairing poll: runs while ANY Baileys pairing is pending (add flow or
+  // reconnect), for both methods - the worker streams the current QR or
+  // pairing code into the command result.
   useEffect(() => {
-    if (!qrChannelId || !qr) return;
+    if (!qrChannelId || (!qr && !pairCode)) return;
     let active = true;
     const tick = async () => {
       try {
-        const state = await apiFetch<{ qr: string | null; open: boolean }>(
+        const state = await apiFetch<{ qr: string | null; code: string | null; open: boolean }>(
           `/api/dashboard/channels/${qrChannelId}/qr`
         );
         if (!active) return;
@@ -173,18 +183,28 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
           deadPolls.current = 0;
           setQr(null);
           setQrAt(null);
+          setPairCode(null);
+          setCodeAt(null);
           setModal(null);
           refresh();
           showToast("Saluran terhubung.");
-        } else if (state.qr) {
+        } else if (state.qr || state.code) {
           deadPolls.current = 0;
-          setQr(state.qr);
-          setQrAt((prev) => prev ?? Date.now());
+          if (state.qr) {
+            setQr(state.qr);
+            setQrAt((prev) => prev ?? Date.now());
+          }
+          if (state.code) {
+            setPairCode(state.code);
+            setCodeAt((prev) => prev ?? Date.now());
+          }
         } else if (++deadPolls.current >= 2) {
           deadPolls.current = 0;
           setQr(null);
           setQrAt(null);
-          setModalError("Sesi QR berakhir. Klik Generate Kode QR untuk memulai ulang.");
+          setPairCode(null);
+          setCodeAt(null);
+          setModalError("Sesi pairing berakhir. Klik tombol pairing untuk memulai ulang.");
         }
       } catch {
         /* ignore transient poll errors */
@@ -196,9 +216,19 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
       active = false;
       clearInterval(t);
     };
-  }, [qrChannelId, qr, refresh]);
+  }, [qrChannelId, qr, pairCode, refresh]);
+
+  // 1s tick while a pairing code is on screen, for the validity countdown
+  // (WhatsApp expires the code server-side; ~3 minutes is the observed value,
+  // not a protocol guarantee).
+  useEffect(() => {
+    if (!pairCode) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [pairCode]);
 
   const qrStale = qrAt !== null && Date.now() - qrAt > 60_000;
+  const codeLeftSec = codeAt ? Math.max(0, 180 - Math.floor((now - codeAt) / 1000)) : 0;
 
   // ── Flow openers ──
   function openAdd() {
@@ -209,6 +239,10 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
     setCloudForm(EMPTY_CLOUD);
     setQr(null);
     setQrAt(null);
+    setPairMode("QR");
+    setPairNumber("");
+    setPairCode(null);
+    setCodeAt(null);
     setModalError(null);
   }
 
@@ -236,6 +270,10 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
     setModalError(null);
     setQr(null);
     setQrAt(null);
+    setPairMode("QR");
+    setPairNumber(channel.phoneNumber ?? "");
+    setPairCode(null);
+    setCodeAt(null);
   }
 
   function openConfirm(kind: "disconnect" | "archive" | "delete", channel: ChannelView) {
@@ -284,7 +322,13 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
   async function connectByo() {
     setConnecting(true);
     setModalError(null);
-    setQr(null);
+    if (pairMode === "QR") {
+      setQr(null);
+      setQrAt(null);
+    } else {
+      setPairCode(null);
+      setCodeAt(null);
+    }
     try {
       const res = await apiSend<ConnectResult>(
         "/api/dashboard/channels/connect",
@@ -295,11 +339,16 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
           label: (modal === "qr" ? (target?.label ?? "") : byoLabel).trim(),
           agentId: agentId || undefined,
           config: { tosAcknowledged: true },
+          ...(pairMode === "CODE" ? { method: "CODE", pairingNumber: pairNumber.trim() } : {}),
         }
       );
       if (res.qr) {
         setQr(res.qr);
         setQrAt(Date.now());
+      }
+      if (res.code) {
+        setPairCode(res.code);
+        setCodeAt(Date.now());
       }
       setQrChannelId(res.channelId);
       refresh();
@@ -740,26 +789,58 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
                   mencegah pembatasan akun oleh WhatsApp.
                 </p>
               </div>
-              <div className="flex flex-col items-center gap-4 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4 sm:flex-row">
-                <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-300 shadow-xs">
-                  {qr ? (
-                    <QRCodeSVG value={qr} size={110} level="M" />
-                  ) : (
-                    <QrCode size={56} />
-                  )}
+              <PairingMethodSwitch
+                mode={pairMode}
+                onChange={(m) => {
+                  setPairMode(m);
+                  setModalError(null);
+                }}
+                disabled={!canAct}
+              />
+              {pairMode === "QR" ? (
+                <div className="flex flex-col items-center gap-4 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4 sm:flex-row">
+                  <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-300 shadow-xs">
+                    {qr ? (
+                      <QRCodeSVG value={qr} size={110} level="M" />
+                    ) : (
+                      <QrCode size={56} />
+                    )}
+                  </div>
+                  <div className="space-y-1.5 text-xs text-zinc-600">
+                    <p className="font-semibold text-zinc-900">Langkah Pemindaian:</p>
+                    <ol className="list-decimal space-y-1 pl-4 text-zinc-500">
+                      <li>Klik tombol <strong>Generate Kode QR</strong> di bawah.</li>
+                      <li>Buka WhatsApp di ponsel &rarr; <strong>Perangkat Tertaut</strong>.</li>
+                      <li>Arahkan kamera ke layar; status akan aktif otomatis.</li>
+                    </ol>
+                    {qrStale && (
+                      <p className="text-amber-600">Scan belum terdeteksi setelah 1 menit. Coba lagi.</p>
+                    )}
+                  </div>
                 </div>
-                <div className="space-y-1.5 text-xs text-zinc-600">
-                  <p className="font-semibold text-zinc-900">Langkah Pemindaian:</p>
-                  <ol className="list-decimal space-y-1 pl-4 text-zinc-500">
-                    <li>Klik tombol <strong>Generate Kode QR</strong> di bawah.</li>
-                    <li>Buka WhatsApp di ponsel &rarr; <strong>Perangkat Tertaut</strong>.</li>
-                    <li>Arahkan kamera ke layar; status akan aktif otomatis.</li>
-                  </ol>
-                  {qrStale && (
-                    <p className="text-amber-600">Scan belum terdeteksi setelah 1 menit. Coba lagi.</p>
-                  )}
+              ) : (
+                <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4">
+                  <Field
+                    label="Nomor WhatsApp yang akan ditautkan"
+                    value={pairNumber}
+                    onChange={setPairNumber}
+                    hint="mis. 6285231695940 (tanpa + atau spasi)"
+                    disabled={!canAct}
+                  />
+                  <PairingCodePanel code={pairCode} leftSec={codeLeftSec} onCopy={() => {
+                    if (pairCode) {
+                      void navigator.clipboard.writeText(pairCode);
+                      showToast("Kode pairing disalin");
+                    }
+                  }} />
+                  <p className="text-xs leading-relaxed text-zinc-500">
+                    Di ponsel: buka <strong>WhatsApp</strong> &rarr;{" "}
+                    <strong>Perangkat Tertaut</strong> &rarr;{" "}
+                    <strong>Tautkan perangkat</strong> &rarr;{" "}
+                    <strong>Tautkan dengan nomor telepon</strong>, lalu masukkan kode di atas.
+                  </p>
                 </div>
-              </div>
+              )}
               <label className="flex items-start gap-2 text-xs text-zinc-600">
                 <input
                   type="checkbox"
@@ -782,10 +863,14 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
                 </button>
                 <button
                   onClick={() => void connectByo()}
-                  disabled={connecting || !canAct || !tos}
+                  disabled={connecting || !canAct || !tos || (pairMode === "CODE" && !pairNumber.trim())}
                   className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {connecting ? "Membuat sesi..." : "Generate Kode QR"}
+                  {connecting
+                    ? "Membuat sesi..."
+                    : pairMode === "CODE"
+                      ? "Buat Kode Pairing"
+                      : "Generate Kode QR"}
                 </button>
               </div>
             </div>
@@ -884,23 +969,63 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
               {modalError}
             </p>
           )}
-          <div className="flex h-48 w-48 items-center justify-center rounded-2xl border border-zinc-200 bg-zinc-50 text-zinc-300">
-            {qr ? (
-              <QRCodeSVG value={qr} size={170} level="M" />
-            ) : (
-              <QrCode size={64} />
-            )}
-          </div>
-          <p className="mt-4 text-xs leading-relaxed text-zinc-500">
-            Buka aplikasi WhatsApp di ponsel Anda, masuk ke{" "}
-            <strong>Perangkat Tertaut</strong>, lalu pindai kode QR di atas.
-          </p>
+          <PairingMethodSwitch
+            mode={pairMode}
+            onChange={(m) => {
+              setPairMode(m);
+              setModalError(null);
+            }}
+            disabled={!canAct}
+          />
+          {pairMode === "QR" ? (
+            <>
+              <div className="mt-4 flex h-48 w-48 items-center justify-center rounded-2xl border border-zinc-200 bg-zinc-50 text-zinc-300">
+                {qr ? (
+                  <QRCodeSVG value={qr} size={170} level="M" />
+                ) : (
+                  <QrCode size={64} />
+                )}
+              </div>
+              <p className="mt-4 text-xs leading-relaxed text-zinc-500">
+                Buka aplikasi WhatsApp di ponsel Anda, masuk ke{" "}
+                <strong>Perangkat Tertaut</strong>, lalu pindai kode QR di atas.
+              </p>
+            </>
+          ) : (
+            <div className="mt-4 w-full space-y-3 text-left">
+              <Field
+                label="Nomor WhatsApp yang akan ditautkan"
+                value={pairNumber}
+                onChange={setPairNumber}
+                hint="mis. 6285231695940 (tanpa + atau spasi)"
+                disabled={!canAct}
+              />
+              <PairingCodePanel code={pairCode} leftSec={codeLeftSec} onCopy={() => {
+                if (pairCode) {
+                  void navigator.clipboard.writeText(pairCode);
+                  showToast("Kode pairing disalin");
+                }
+              }} />
+              <p className="text-xs leading-relaxed text-zinc-500">
+                Di ponsel: <strong>WhatsApp</strong> &rarr;{" "}
+                <strong>Perangkat Tertaut</strong> &rarr;{" "}
+                <strong>Tautkan perangkat</strong> &rarr;{" "}
+                <strong>Tautkan dengan nomor telepon</strong>, lalu masukkan kode di atas.
+              </p>
+            </div>
+          )}
           <button
             onClick={() => void connectByo()}
-            disabled={connecting || !canAct}
+            disabled={connecting || !canAct || (pairMode === "CODE" && !pairNumber.trim())}
             className="mt-5 w-full rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
           >
-            {connecting ? "Memuat ulang..." : "Tampilkan Kode QR"}
+            {connecting
+              ? "Memuat ulang..."
+              : pairMode === "CODE"
+                ? pairCode
+                  ? "Buat Kode Baru"
+                  : "Buat Kode Pairing"
+                : "Tampilkan Kode QR"}
           </button>
         </div>
       </Modal>
@@ -977,6 +1102,75 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
 }
 
 // ── Sub-components ──
+
+// PRD 34: method switch for the Baileys pairing dialog (scan QR vs phone
+// number pairing code). Used by both the add wizard (step 3) and Tautkan
+// Ulang.
+function PairingMethodSwitch(props: {
+  mode: "QR" | "CODE";
+  onChange: (mode: "QR" | "CODE") => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex w-full rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-xs font-medium">
+      {(["QR", "CODE"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          disabled={props.disabled}
+          onClick={() => props.onChange(m)}
+          className={cn(
+            "flex-1 rounded-md px-3 py-1.5 transition-colors",
+            props.mode === m
+              ? "bg-zinc-900 text-white shadow-xs"
+              : "text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
+          )}
+        >
+          {m === "QR" ? "Pindai QR" : "Kode Pairing"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// PRD 34: the 8-character pairing code with copy button and validity
+// countdown. WhatsApp expires the code server-side (~3 minutes observed).
+function PairingCodePanel(props: {
+  code: string | null;
+  leftSec: number;
+  onCopy: () => void;
+}) {
+  if (!props.code) {
+    return (
+      <div className="rounded-lg border border-dashed border-zinc-200 bg-white p-4 text-center text-xs text-zinc-400">
+        Kode pairing akan muncul di sini setelah dibuat.
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+      <div>
+        <p className="font-mono text-2xl font-bold tracking-[0.2em] text-emerald-800">
+          {props.code}
+        </p>
+        <p className="mt-0.5 text-[11px] text-emerald-700">
+          {props.leftSec > 0
+            ? `Berlaku sekitar ${Math.ceil(props.leftSec / 60)} menit lagi`
+            : "Kemungkinan kedaluwarsa - buat kode baru"}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={props.onCopy}
+        className="shrink-0 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+      >
+        <span className="inline-flex items-center gap-1">
+          <Copy size={12} /> Salin
+        </span>
+      </button>
+    </div>
+  );
+}
 
 function CopyField(props: {
   label: string;

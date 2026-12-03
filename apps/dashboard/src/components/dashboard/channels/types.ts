@@ -44,4 +44,6 @@ export type ConnectResult = {
   provider: string;
   status: string;
   qr: string | null;
+  // PRD 34: 8-character phone-number pairing code (CODE method), null in QR mode.
+  code?: string | null;
 };

@@ -14,6 +14,7 @@ import {
 } from "@csq/core/types/whatsapp";
 import { isFatalDisconnect } from "@csq/core/services/baileys";
 import { createChannelCommand, awaitChannelCommand } from "@csq/core/lib/channel-commands";
+import { normalizePhone } from "@csq/core/lib/contacts";
 import { getTenantEntitlements } from "@csq/core/lib/entitlements";
 
 // Connect a WhatsApp channel (PRD 15, multi-channel). Each call connects ONE
@@ -30,6 +31,10 @@ const connectSchema = z.object({
   label: z.string().min(1).max(60),
   agentId: z.string().uuid().optional(),
   config: z.unknown(),
+  // PRD 34: Baileys pairing method. QR is the default; CODE asks the worker
+  // for a phone-number pairing code (needs the number being linked).
+  method: z.enum(["QR", "CODE"]).optional(),
+  pairingNumber: z.string().min(8).max(25).optional(),
 });
 
 export type ConnectResult = {
@@ -37,6 +42,7 @@ export type ConnectResult = {
   provider: string;
   status: string;
   qr: string | null;
+  code: string | null;
 };
 
 // Verify a Cloud API phone number ID against the Graph API and fetch the
@@ -289,6 +295,7 @@ export default async function handler(
         });
 
     let qr: string | null = null;
+    let code: string | null = null;
     let open = false;
     // Owner report 2026-12-01: a brand-new channel whose QR never appeared was
     // left behind as a DISCONNECTED row, so every failed "generate QR" click
@@ -300,6 +307,26 @@ export default async function handler(
     // disconnected ones - re-pairing is Tautkan Ulang's explicit job.
     const skipBaileysPair = provider === "BAILEYS" && existing?.status === "CONNECTED";
     if (provider === "BAILEYS" && !skipBaileysPair) {
+      const method = parsed.data.method ?? "QR";
+      let pairingNumber: string | undefined;
+      if (method === "CODE") {
+        if (!parsed.data.pairingNumber) {
+          return respondError(
+            res,
+            "VALIDATION_ERROR",
+            "Nomor WhatsApp wajib diisi untuk metode kode pairing."
+          );
+        }
+        try {
+          pairingNumber = normalizePhone(parsed.data.pairingNumber);
+        } catch {
+          return respondError(
+            res,
+            "VALIDATION_ERROR",
+            "Nomor WhatsApp tidak valid. Gunakan format 08xx atau 628xx."
+          );
+        }
+      }
       // Phase 6: the socket lives in the worker - pairing is a command the
       // worker executes (it applies stealLease on the owner's behalf).
       const cmdId = await createChannelCommand({
@@ -307,11 +334,13 @@ export default async function handler(
         channelId: channel.id,
         kind: "CONNECT",
         requestedBy: session.user.id,
+        request: method === "CODE" ? { method, pairingNumber } : {},
       });
       const result = await awaitChannelCommand(cmdId, 25_000);
       qr = result.qr;
+      code = result.code;
       open = result.open;
-      if (!qr && !open) {
+      if (!qr && !code && !open) {
         // A channel that never paired must not survive a failed QR attempt:
         // retrying "generate QR" would otherwise create one duplicate row per
         // click (owner report 2026-12-01).
@@ -352,6 +381,7 @@ export default async function handler(
         provider: channel.provider,
         status: open ? "CONNECTED" : channel.status,
         qr,
+        code,
       })
     );
   });

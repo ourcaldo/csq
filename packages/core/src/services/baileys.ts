@@ -144,6 +144,9 @@ type SocketEntry = {
   // A QR was offered on this socket, so a 515 close is the pairing handshake
   // completing (see the restartRequired branch in the close handler).
   qrSeen: boolean;
+  // PRD 34: the 8-character phone-number pairing code while a CODE pairing is
+  // pending (null in QR mode). Never logged - it is a login secret.
+  pairingCode: string | null;
 };
 const sockets = new Map<string, SocketEntry>();
 
@@ -528,8 +531,8 @@ function extractContent(
 // the session over from a peer instance that is still draining.
 export async function connectBaileysChannel(
   channel: Channel,
-  opts?: { stealLease?: boolean }
-): Promise<{ qr: string | null; open: boolean; closeCode: number | null }> {
+  opts?: { stealLease?: boolean; method?: "QR" | "CODE"; pairingNumber?: string }
+): Promise<{ qr: string | null; code: string | null; open: boolean; closeCode: number | null }> {
   // Bypass context (PRD 16 SEC-1): the socket runtime owns Channel and
   // BaileysAuth rows across tenants, and the socket's event callbacks capture
   // this context at registration time - so cred saves and status writes made
@@ -541,8 +544,8 @@ export async function connectBaileysChannel(
 
 async function connectBaileysChannelInner(
   channel: Channel,
-  opts?: { stealLease?: boolean }
-): Promise<{ qr: string | null; open: boolean; closeCode: number | null }> {
+  opts?: { stealLease?: boolean; method?: "QR" | "CODE"; pairingNumber?: string }
+): Promise<{ qr: string | null; code: string | null; open: boolean; closeCode: number | null }> {
   // A pending backoff timer is superseded by this explicit connect (user or
   // command): cancel it so the timer cannot fire a duplicate socket on top
   // of this one.
@@ -564,7 +567,7 @@ async function connectBaileysChannelInner(
     console.log(
       `[baileys:${channel.id}] another instance holds the WhatsApp session - standing down`
     );
-    return { qr: null, open: false, closeCode: null };
+    return { qr: null, code: null, open: false, closeCode: null };
   }
   const existing = sockets.get(channel.id);
   console.log(
@@ -572,7 +575,7 @@ async function connectBaileysChannelInner(
   );
   if (existing && existing.open) {
     // Already connected.
-    return { qr: null, open: true, closeCode: null };
+    return { qr: null, code: null, open: true, closeCode: null };
   }
 
   // PRD 15 runtime: per-instance socket safety cap. Each socket costs memory;
@@ -581,15 +584,35 @@ async function connectBaileysChannelInner(
     console.error(
       `[baileys] socket cap reached (${sockets.size}/${MAX_SOCKETS_PER_INSTANCE}) - refusing channel ${channel.id}`
     );
-    return { qr: null, open: false, closeCode: null };
+    return { qr: null, code: null, open: false, closeCode: null };
   }
 
+  // PRD 34: CODE pairing - request the code on this channel's socket. Called
+  // once when the socket first becomes pairing-ready, and directly when a
+  // later command reuses a live pairing socket (the "regenerate" path: a
+  // fresh code invalidates the old one server-side).
   let entry: SocketEntry;
+  const pairingNumber = opts?.pairingNumber ?? null;
+  const pairingMode = opts?.method === "CODE" && pairingNumber ? "CODE" : null;
+  const requestCode = async (sock: WASocket): Promise<void> => {
+    if (!pairingMode || !pairingNumber || sock.authState.creds.registered) return;
+    try {
+      entry.pairingCode = await sock.requestPairingCode(pairingNumber);
+      console.log(`[baileys:${channel.id}] pairing code issued (CODE method)`);
+    } catch (err) {
+      // Baileys #2600 class of failure - surface as a failed command, not a
+      // worker crash. The code value itself is never logged.
+      console.error(`[baileys:${channel.id}] requestPairingCode failed:`, err);
+    }
+  };
+
   if (existing) {
     // A socket already exists for this channel (e.g. login pending). Reuse it
     // instead of creating a duplicate - the QR arrives async via
-    // connection.update and we wait for it below.
+    // connection.update and we wait for it below. A CODE command here is the
+    // regenerate path: same socket, fresh code.
     entry = existing;
+    if (pairingMode) await requestCode(entry.sock);
   } else {
     const { state, saveCreds } = await loadDbAuthState(channel.id);
     // Re-check after the await: a concurrent connect (heartbeat racing the
@@ -598,7 +621,14 @@ async function connectBaileysChannelInner(
     // (WhatsApp kills one of the two with 440).
     const raced = sockets.get(channel.id);
     if (raced) {
-      return { qr: raced.qr, open: raced.open, closeCode: raced.closeCode };
+      return { qr: raced.qr, code: raced.pairingCode, open: raced.open, closeCode: raced.closeCode };
+    }
+    // PRD 34: creds left over from an abandoned CODE pairing carry a fake
+    // `me` (requestPairingCode sets it) - the handshake would log in with it
+    // instead of registering. An unregistered session never has a real `me`.
+    if (!state.creds.registered) {
+      state.creds.me = undefined;
+      state.creds.pairingCode = undefined;
     }
     const sock = makeWASocket({
       auth: state,
@@ -611,6 +641,12 @@ async function connectBaileysChannelInner(
       // instead of dropping after a few minutes.
       keepAliveIntervalMs: 10_000,
       retryRequestDelayMs: 2_000,
+      // PRD 34 Part A: a QR (first and every refresh) lives 120s instead of
+      // 20s, stretching the pairing window from ~140s to ~10 minutes - the
+      // QR ref pool is fixed server-side, only the per-QR lifetime scales.
+      // Big accounts take minutes to accept a scan (owner report on Titik
+      // Nol: every attempt closed with 408 before pair-success).
+      qrTimeout: 120_000,
     });
 
     entry = {
@@ -620,6 +656,7 @@ async function connectBaileysChannelInner(
       closeCode: null,
       intentional: false,
       qrSeen: false,
+      pairingCode: null,
     };
     sockets.set(channel.id, entry);
 
@@ -635,6 +672,9 @@ async function connectBaileysChannelInner(
       if (update.qr) {
         entry.qr = update.qr;
         entry.qrSeen = true;
+        // Baileys docs: in CODE mode the QR event is the signal the socket
+        // is pairing-ready - request the code once, ignore the QR itself.
+        void requestCode(sock);
       }
       if (update.connection === "open") {
         entry.open = true;
@@ -1019,29 +1059,45 @@ async function connectBaileysChannelInner(
     });
   }
 
-  // The QR arrives asynchronously via connection.update; wait briefly so the
-  // FIRST connect call returns it instead of null (which forced a second
-  // click). Give up after 15s and return whatever we have. If the socket died
-  // while waiting (the close handler removes it from the map), stop early -
-  // polling a dead entry for the full 15s just delayed the caller's error.
+  // The QR (or pairing code) arrives asynchronously via connection.update;
+  // wait briefly so the FIRST connect call returns it instead of null (which
+  // forced a second click). Give up after 15s and return whatever we have. If
+  // the socket died while waiting (the close handler removes it from the map),
+  // stop early - polling a dead entry for the full 15s just delayed the
+  // caller's error.
   const deadline = Date.now() + 15_000;
-  while (!entry.qr && !entry.open && Date.now() < deadline) {
+  while (
+    !entry.qr &&
+    !entry.pairingCode &&
+    !entry.open &&
+    Date.now() < deadline
+  ) {
     if (sockets.get(channel.id) !== entry) break;
     await new Promise((r) => setTimeout(r, 300));
   }
-  return { qr: entry.qr, open: entry.open, closeCode: entry.closeCode };
+  return {
+    qr: entry.qr,
+    code: entry.pairingCode,
+    open: entry.open,
+    closeCode: entry.closeCode,
+  };
 }
 
-// Read the live state of a Baileys channel's socket (current QR + open flag)
-// without starting a new socket. Used by the GET /channels/[id]/qr route so
-// the Saluran page can display the *current* QR (Baileys rotates it) and detect
-// a completed scan. Returns { qr: null, open: false } when no socket is
-// running (e.g. after a process restart) - the caller should re-connect.
+// Read the live state of a Baileys channel's socket (current QR / pairing
+// code + open flag) without starting a new socket. Used by the GET
+// /channels/[id]/qr route so the Saluran page can display the *current* QR
+// (Baileys rotates it) or pairing code and detect completion. Returns nulls
+// when no socket is running (e.g. after a process restart) - the caller
+// should re-connect.
 export function getBaileysState(
   channelId: string
-): { qr: string | null; open: boolean } {
+): { qr: string | null; code: string | null; open: boolean } {
   const entry = sockets.get(channelId);
-  return { qr: entry?.qr ?? null, open: entry?.open ?? false };
+  return {
+    qr: entry?.qr ?? null,
+    code: entry?.pairingCode ?? null,
+    open: entry?.open ?? false,
+  };
 }
 
 // Live socket check for cross-process send routing (Phase 7): the worker is
