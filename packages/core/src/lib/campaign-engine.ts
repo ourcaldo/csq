@@ -22,24 +22,45 @@ import {
 // crash-safe pattern the scenario engine uses: all state lives in rows
 // (CampaignRun + CampaignMessage.scheduledFor), never in memory.
 //
-// Concurrency: the system lock serializes ticks across instances. The lock TTL
-// (300s) is deliberately far above a tick's worst case (SEND_PER_TICK sends,
-// each a bounded provider call), so no second instance can start while a tick
-// is in flight. COR-1 (PRD 16): each row is claimed atomically
-// (PENDING -> SENDING via updateMany) BEFORE the provider call, and stale
-// SENDING rows are reset to PENDING at tick start - the only surviving
-// duplicate window is a crash between the provider send and the SENT mark,
-// the accepted edge of at-least-once delivery.
+// Delivery model (owner correction 2026-12-08): fire, wait the gap, fire,
+// wait - a strictly sequential per-run loop, NOT a minute-batched drain. The
+// tick only STARTS a run's loop (one per run per process, guarded by
+// activeRuns); the loop then claims the next PENDING row, sends it, waits
+// delaySeconds (or a fresh random draw between delaySeconds and
+// delayMaxSeconds when that is set), and repeats. A worker restart kills the
+// loop; the next tick resets a stray SENDING row and starts it again from the
+// next PENDING row.
+//
+// Concurrency: the system lock serializes ticks across instances. COR-1
+// (PRD 16): each row is claimed atomically (PENDING -> SENDING via updateMany)
+// BEFORE the provider call, and stale SENDING rows are reset to PENDING at
+// tick start - the only surviving duplicate window is a crash between the
+// provider send and the SENT mark, the accepted edge of at-least-once
+// delivery.
 
 const FIRE_CAMPAIGNS_PER_TICK = 5;
-const SEND_PER_TICK = 50;
 const CLOSE_RUNS_PER_TICK = 20;
 // Safety net, never a silent drop: a fire whose audience exceeds this creates
 // a truncated run plus an audit row. UMKM contact lists sit far below it.
 const MAX_RECIPIENTS_PER_FIRE = 5000;
 
-// The public base URL for media links moved to lib/media-url.ts (shared with
-// the outbox image sends, PRD 24).
+// Runs whose delivery loop is alive in THIS process. One loop per run; rows
+// are also claimed atomically, so even a stray second loop cannot double-send.
+const activeRuns = new Set<string>();
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// The gap AFTER a send: fixed delaySeconds, or a fresh uniform draw between
+// delaySeconds and delayMaxSeconds (both inclusive) when a max is set.
+function gapMs(campaign: { delaySeconds: number; delayMaxSeconds: number | null }): number {
+  const min = Math.max(1, campaign.delaySeconds);
+  const max = campaign.delayMaxSeconds;
+  if (max === null || max <= min) return min * 1000;
+  const span = max - min;
+  return (min + Math.floor(Math.random() * (span + 1))) * 1000;
+}
 
 export async function processCampaigns(): Promise<void> {
   // COR-1 (PRD 16): a SENDING row at tick start is from a crashed tick (the
@@ -52,7 +73,7 @@ export async function processCampaigns(): Promise<void> {
     })
   );
   await fireDueCampaigns();
-  await deliverDueCampaignMessages();
+  await startDueRuns();
   await closeFinishedRuns();
 }
 
@@ -231,35 +252,76 @@ async function resolveAudience(campaign: Campaign) {
 
 // ─────────────────────────── Deliver ───────────────────────────
 
-async function deliverDueCampaignMessages(): Promise<void> {
-  const due = await withSystemContext(async () =>
+// Start a sequential loop for every run that has a due PENDING row and no
+// live loop in this process. The tick only launches; the loop owns pacing.
+async function startDueRuns(): Promise<void> {
+  const dueRows = await withSystemContext(async () =>
     prisma.campaignMessage.findMany({
       where: { status: "PENDING", scheduledFor: { lte: new Date() } },
-      orderBy: { scheduledFor: "asc" },
-      take: SEND_PER_TICK,
-      include: { run: { include: { campaign: true } } },
+      select: { runId: true, tenantId: true },
+      take: 500,
     })
   );
-
-  // Media bytes are loaded once per asset per tick (a blast reuses the same
-  // images; 5 MB × 50 recipients must not become 50 reads).
-  const assetCache = new Map<string, MediaAsset | null>();
-  async function asset(id: string): Promise<MediaAsset | null> {
-    if (!assetCache.has(id)) {
-      const found = await prisma.mediaAsset
-        .findUnique({ where: { id } })
-        .catch(() => null);
-      assetCache.set(id, found);
-    }
-    return assetCache.get(id) ?? null;
+  const runsById = new Map<string, string>();
+  for (const row of dueRows) {
+    if (!runsById.has(row.runId)) runsById.set(row.runId, row.tenantId);
   }
+  for (const [runId, tenantId] of runsById) {
+    if (activeRuns.has(runId)) continue;
+    activeRuns.add(runId);
+    void drainRunLoop(runId, tenantId);
+  }
+}
 
-  for (const row of due) {
-    await withTenantContext(row.tenantId, () =>
-      deliverOne(row, asset)
-    ).catch((err: unknown) => {
-      console.error(`[campaign] deliver failed for ${row.id}:`, err);
-    });
+async function drainRunLoop(runId: string, tenantId: string): Promise<void> {
+  try {
+    const run = await withSystemContext(() =>
+      prisma.campaignRun.findUnique({
+        where: { id: runId },
+        include: { campaign: true },
+      })
+    );
+    if (!run) return;
+    // Media bytes are loaded once per asset per run (a blast reuses the same
+    // images; 5 MB x 50 recipients must not become 50 reads).
+    const assetCache = new Map<string, MediaAsset | null>();
+    const asset = async (id: string): Promise<MediaAsset | null> => {
+      if (!assetCache.has(id)) {
+        const found = await prisma.mediaAsset
+          .findUnique({ where: { id } })
+          .catch(() => null);
+        assetCache.set(id, found);
+      }
+      return assetCache.get(id) ?? null;
+    };
+    for (;;) {
+      const row = await withSystemContext(() =>
+        prisma.campaignMessage.findFirst({
+          where: { runId, status: "PENDING" },
+          orderBy: { scheduledFor: "asc" },
+          select: { id: true, tenantId: true, runId: true, phone: true },
+        })
+      );
+      if (!row) break;
+      await withTenantContext(tenantId, () =>
+        deliverOne(row, asset)
+      ).catch((err: unknown) => {
+        console.error(`[campaign] deliver failed for ${row.id}:`, err);
+      });
+      // No trailing gap: only wait when another row is still queued.
+      const more = await withSystemContext(() =>
+        prisma.campaignMessage.findFirst({
+          where: { runId, status: "PENDING" },
+          select: { id: true },
+        })
+      );
+      if (!more) break;
+      await sleep(gapMs(run.campaign));
+    }
+  } catch (err) {
+    console.error(`[campaign] run loop ${runId} crashed:`, err);
+  } finally {
+    activeRuns.delete(runId);
   }
 }
 

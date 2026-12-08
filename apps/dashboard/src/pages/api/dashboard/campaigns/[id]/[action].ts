@@ -119,6 +119,7 @@ function serialize(c: Campaign): CampaignRow {
     scheduleKind: c.scheduleKind,
     scheduleConfig: parseStoredScheduleConfig(c.id, c.scheduleConfig),
     delaySeconds: c.delaySeconds,
+    delayMaxSeconds: c.delayMaxSeconds,
     nextRunAt: c.nextRunAt?.toISOString() ?? null,
     lastRunAt: c.lastRunAt?.toISOString() ?? null,
     createdAt: c.createdAt.toISOString(),

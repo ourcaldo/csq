@@ -92,6 +92,11 @@ export function CampaignWizard({
   const [dayOfMonth, setDayOfMonth] = useState(cfg?.dayOfMonth ?? 1);
   const [everyDays, setEveryDays] = useState(cfg?.everyDays ?? 7);
   const [delaySeconds, setDelaySeconds] = useState(campaign?.delaySeconds ?? 30);
+  // Owner request 2026-12-08: null = fixed gap; a number = random gap drawn
+  // fresh in [delaySeconds, delayMaxSeconds] after every send.
+  const [delayMaxSeconds, setDelayMaxSeconds] = useState<number | null>(
+    campaign?.delayMaxSeconds ?? null
+  );
 
   // PRD 28 Part C (campaign edit loses data): the edit page mounts the
   // wizard with campaign=null while the fetch is in flight, so the useState
@@ -119,6 +124,7 @@ export function CampaignWizard({
     setDayOfMonth(c.dayOfMonth ?? 1);
     setEveryDays(c.everyDays ?? 7);
     setDelaySeconds(campaign.delaySeconds);
+    setDelayMaxSeconds(campaign.delayMaxSeconds);
   }, [campaign, apiMediaBase]);
 
   // Live audience preview (advisory count - the engine resolves fresh at fire).
@@ -218,6 +224,7 @@ export function CampaignWizard({
         scheduleKind,
         scheduleConfig,
         delaySeconds,
+        delayMaxSeconds,
       };
       if (mode === "edit" && campaign) {
         await apiSend(`/api/dashboard/campaigns/${campaign.id}`, "PUT", payload);
@@ -253,7 +260,9 @@ export function CampaignWizard({
     "";
   const estRecipients =
     previewTotal ?? (audience === "ALL" ? contacts.data?.total ?? 0 : 0);
-  const estMinutes = Math.max(1, Math.round((estRecipients * delaySeconds) / 60));
+  const estGapSeconds =
+    delayMaxSeconds !== null ? (delaySeconds + delayMaxSeconds) / 2 : delaySeconds;
+  const estMinutes = Math.max(1, Math.round((estRecipients * estGapSeconds) / 60));
 
   return (
     <form onSubmit={onSave} className="flex flex-col gap-6">
@@ -313,6 +322,8 @@ export function CampaignWizard({
                 onEveryDays={setEveryDays}
                 delaySeconds={delaySeconds}
                 onDelaySeconds={setDelaySeconds}
+                delayMaxSeconds={delayMaxSeconds}
+                onDelayMaxSeconds={setDelayMaxSeconds}
               />
             )}
           </div>
@@ -379,7 +390,11 @@ export function CampaignWizard({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Jeda Antar Pesan</span>
-                  <span className="font-mono tabular-nums text-slate-700">{delaySeconds} detik</span>
+                  <span className="font-mono tabular-nums text-slate-700">
+                    {delayMaxSeconds !== null
+                      ? `${delaySeconds}-${delayMaxSeconds} dtk (acak)`
+                      : `${delaySeconds} detik`}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Estimasi Durasi</span>

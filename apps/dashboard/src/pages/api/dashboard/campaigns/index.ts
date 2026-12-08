@@ -179,6 +179,7 @@ export default async function handler(
           // InputJsonValue without a cast (same pattern as [id].ts).
           scheduleConfig: JSON.parse(JSON.stringify(input.scheduleConfig)),
           delaySeconds: input.delaySeconds,
+          delayMaxSeconds: input.delayMaxSeconds ?? null,
         },
       });
       await logHuman({
@@ -215,6 +216,7 @@ function serialize(c: Campaign): CampaignRow {
     scheduleKind: c.scheduleKind,
     scheduleConfig: parseStoredScheduleConfig(c.id, c.scheduleConfig),
     delaySeconds: c.delaySeconds,
+    delayMaxSeconds: c.delayMaxSeconds,
     nextRunAt: c.nextRunAt?.toISOString() ?? null,
     lastRunAt: c.lastRunAt?.toISOString() ?? null,
     createdAt: c.createdAt.toISOString(),

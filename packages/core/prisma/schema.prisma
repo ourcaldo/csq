@@ -1601,10 +1601,13 @@ model Campaign {
   imageIds      String[]            @default([])
   metaName      String?
   metaLanguage  String?
-  // Schedule (plan section 3.4). delaySeconds paces contacts apart.
+  // Schedule (plan section 3.4). delaySeconds paces contacts apart: fixed
+  // gap, or the MIN of a random gap when delayMaxSeconds is set (owner
+  // request 2026-12-08: each gap drawn fresh between min and max).
   scheduleKind  CampaignScheduleKind
   scheduleConfig Json               @default("{}")
   delaySeconds  Int                 @default(30)
+  delayMaxSeconds Int?
   nextRunAt     DateTime?
   lastRunAt     DateTime?
   // SEC-4 (PRD 16): true when tenant suspension moved this campaign from

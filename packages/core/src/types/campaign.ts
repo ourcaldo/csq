@@ -48,8 +48,22 @@ export const campaignCreateSchema = z
     scheduleKind: z.enum(["ONCE", "DAILY", "WEEKLY", "MONTHLY", "INTERVAL"]),
     scheduleConfig: scheduleConfigSchema.default({}),
     delaySeconds: z.number().int().min(10).max(3600).default(30),
+    // Owner request 2026-12-08: when set, the gap between sends is a fresh
+    // random draw in [delaySeconds, delayMaxSeconds] instead of fixed.
+    delayMaxSeconds: z.number().int().min(10).max(3600).nullable().optional(),
   })
   .superRefine((data, ctx) => {
+    if (
+      data.delayMaxSeconds !== null &&
+      data.delayMaxSeconds !== undefined &&
+      data.delayMaxSeconds < data.delaySeconds
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Jeda maksimum harus lebih besar atau sama dengan jeda minimum.",
+        path: ["delayMaxSeconds"],
+      });
+    }
     if (data.audience === "CATEGORY" && data.categoryIds.length === 0) {
       ctx.addIssue({ code: "custom", message: "Pilih minimal satu kategori.", path: ["categoryIds"] });
     }
@@ -132,6 +146,9 @@ export type CampaignRow = {
   scheduleKind: ScheduleKind;
   scheduleConfig: z.infer<typeof scheduleConfigSchema>;
   delaySeconds: number;
+  // Owner request 2026-12-08: non-null means the gap is random in
+  // [delaySeconds, delayMaxSeconds] per send.
+  delayMaxSeconds: number | null;
   nextRunAt: string | null;
   lastRunAt: string | null;
   createdAt: string;

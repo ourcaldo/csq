@@ -71,6 +71,8 @@ type WizardFormProps = {
   onEveryDays: (v: number) => void;
   delaySeconds: number;
   onDelaySeconds: (v: number) => void;
+  delayMaxSeconds: number | null;
+  onDelayMaxSeconds: (v: number | null) => void;
 };
 
 // Numbered badge + dashed rule: the section separator style the owner asked
@@ -418,7 +420,9 @@ export function CampaignWizardForm(props: WizardFormProps) {
             </div>
           )}
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="campaign-delay">Jeda antar kontak (detik)</Label>
+            <Label htmlFor="campaign-delay">
+              {props.delayMaxSeconds !== null ? "Jeda minimum (detik)" : "Jeda antar kontak (detik)"}
+            </Label>
             <Input
               id="campaign-delay"
               type="number"
@@ -428,10 +432,49 @@ export function CampaignWizardForm(props: WizardFormProps) {
               value={props.delaySeconds}
               onChange={(e) => props.onDelaySeconds(Number(e.target.value))}
             />
+            <label className="mt-1 flex items-center gap-2 text-xs text-slate-600">
+              <input
+                type="checkbox"
+                checked={props.delayMaxSeconds !== null}
+                onChange={(e) =>
+                  props.onDelayMaxSeconds(e.target.checked ? props.delaySeconds + 30 : null)
+                }
+                className="h-3.5 w-3.5 rounded border-slate-300 accent-green-600"
+              />
+              Acak jeda setiap kirim (min sampai maks)
+            </label>
+            {props.delayMaxSeconds !== null && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="campaign-delay-max">Jeda maksimum (detik)</Label>
+                <Input
+                  id="campaign-delay-max"
+                  type="number"
+                  min={props.delaySeconds}
+                  max={3600}
+                  required
+                  value={props.delayMaxSeconds}
+                  onChange={(e) => props.onDelayMaxSeconds(Number(e.target.value))}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Setiap kirim menunggu jeda acak {props.delaySeconds}-{props.delayMaxSeconds} detik.
+                </p>
+              </div>
+            )}
             {props.previewTotal !== null && (
               <p className="text-xs text-muted-foreground">
-                ± {props.previewTotal} kontak × {props.delaySeconds} dtk ={" "}
-                {Math.round((props.previewTotal * props.delaySeconds) / 60)} menit per kirim
+                ± {props.previewTotal} kontak ×{" "}
+                {props.delayMaxSeconds !== null
+                  ? `${props.delaySeconds}-${props.delayMaxSeconds}`
+                  : props.delaySeconds}{" "}
+                dtk ={" "}
+                {Math.round(
+                  (props.previewTotal *
+                    (props.delayMaxSeconds !== null
+                      ? (props.delaySeconds + props.delayMaxSeconds) / 2
+                      : props.delaySeconds)) /
+                    60
+                )}{" "}
+                menit per kirim
               </p>
             )}
           </div>
