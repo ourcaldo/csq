@@ -112,3 +112,22 @@ sets the product ids on the admin Plans page, sets the three env vars on
 csq-dashboard + csq-api (on the `polar-payments` branch services), then a
 test tenant runs a full checkout -> activation -> cancel cycle. Production
 switch = flip `POLAR_MODE`, prod token, and re-point the Polar webhook URL.
+
+## Test stack (2026-12-13)
+
+Two fresh Render services were created for this branch so the main
+`monorepo` services stay untouched (owner direction):
+
+- `csq-polar-dashboard` / `srv-dcfa6fc0916s73ad9s40` /
+  https://csq-polar-dashboard.onrender.com - branch `polar-payments`, env
+  cloned from `csq-dashboard` (NEXTAUTH_URL, DASHBOARD_URL and
+  GOOGLE_REDIRECT_URI point at the new host), `POLAR_MODE=sandbox`.
+- `csq-polar-api` / `srv-dcfa6g7f3r2c7387l7mg` /
+  https://csq-polar-api.onrender.com - branch `polar-payments`, env cloned
+  from `csq-api`, `POLAR_MODE=sandbox`.
+
+Both use the clone Neon branch (same DATABASE_URL as the monorepo stack).
+Still owner-supplied: `POLAR_ACCESS_TOKEN` (both) and
+`POLAR_WEBHOOK_SECRET` (api only); until then checkout reports "belum
+aktif" and the webhook rejects every call (403, by design). Polar webhook
+URL for sandbox: `https://csq-polar-api.onrender.com/api/webhooks/polar`.
