@@ -64,7 +64,7 @@ type BillingData = {
     currentPeriodEnd: string | null;
     cancelAtPeriodEnd: boolean;
   } | null;
-  openRequest: { id: string; requestedPlanName: string; status: string } | null;
+  openRequest: { id: string; requestedPlanId: string; requestedPlanName: string; status: string } | null;
   bank: { name: string; accountNumber: string; accountHolder: string } | null;
   dueDays: number;
   graceDays: number;
@@ -412,10 +412,6 @@ export default function PengaturanPaketPage() {
                     <td key={p.id} className="px-4 py-2.5">
                       {p.name === currentPlanName ? (
                         <span className="font-mono text-[11px] text-slate-400">Paket Aktif</span>
-                      ) : data?.openRequest ? (
-                        <span className="font-mono text-[11px] text-amber-600">
-                          Menunggu: {data.openRequest.requestedPlanName}
-                        </span>
                       ) : p.polarProductId ? (
                         <button
                           type="button"
@@ -425,6 +421,10 @@ export default function PengaturanPaketPage() {
                         >
                           {requesting === p.id ? "Membuka..." : "Bayar & Aktifkan"}
                         </button>
+                      ) : data?.openRequest ? (
+                        <span className="font-mono text-[11px] text-amber-600">
+                          Menunggu: {data.openRequest.requestedPlanName}
+                        </span>
                       ) : (
                         <button
                           type="button"
@@ -676,7 +676,10 @@ export default function PengaturanPaketPage() {
             <p className="mt-1.5 font-mono text-xs text-slate-800">
               {session?.user?.email ?? "-"}
             </p>
-            {data?.openRequest ? (
+            {data?.openRequest &&
+            !(data.plans ?? []).some(
+              (p) => p.id === data?.openRequest?.requestedPlanId && p.polarProductId
+            ) ? (
               <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-[11px] leading-relaxed text-amber-800">
                 Pengajuan <strong>{data.openRequest.requestedPlanName}</strong> sedang diproses admin
                 (status: {data.openRequest.status}).
