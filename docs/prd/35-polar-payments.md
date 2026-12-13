@@ -1,7 +1,13 @@
 # 35. Polar Payments (owner request 2026-12-13)
 
-Status: **in progress** on branch `polar-payments` (forked from `monorepo`
-`94ce604` at the owner's request; merged into `monorepo` only on approval).
+Status: **sandbox end-to-end verified 2026-12-13** on branch `polar-payments`
+(forked from `monorepo` `94ce604` at the owner's request; merged into
+`monorepo` only on approval). Verified cycle on the csq-polar test stack:
+hosted checkout paid -> webhook signature accepted -> plan activated ->
+PolarSubscription + PAID invoice + audit written. Sandbox catalog (Basic /
+Enterprise, IDR monthly recurring) created via the Polar API and mapped to
+the plans; `POLAR_WEBHOOK_SECRET` was the one missing piece (403s by design
+until set). Remaining: owner UX pass on cancel/portal, then merge decision.
 
 Owner decisions (2026-12-13):
 
