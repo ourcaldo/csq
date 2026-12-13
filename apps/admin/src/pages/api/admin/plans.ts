@@ -13,6 +13,8 @@ import { withSystemContext } from "@csq/core/lib/tenant-context";
 const planInputSchema = z.object({
   name: z.string().min(1).max(100),
   priceIdr: z.number().int().min(0),
+  // Owner request 2026-12-13: highlight this plan on the public pricing page.
+  featured: z.boolean().optional(),
   aiCreditsPerMonth: z.number().int().positive().nullable(),
   mauLimit: z.number().int().positive().nullable(),
   staffLimit: z.number().int().positive().nullable(),
@@ -49,6 +51,7 @@ export default async function handler(
           id: p.id,
           name: p.name,
           priceIdr: p.priceIdr,
+          featured: p.featured,
           aiCreditsPerMonth: p.aiCreditsPerMonth,
           mauLimit: p.mauLimit,
           staffLimit: p.staffLimit,

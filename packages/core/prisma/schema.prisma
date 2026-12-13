@@ -39,6 +39,9 @@ model Plan {
   id                String   @id @default(uuid())
   name              String   @unique
   priceIdr          Int
+  // Owner request 2026-12-13: which card the public pricing page (attcos.com)
+  // highlights as "Most Popular". Admin-set; at most one plan carries it.
+  featured          Boolean  @default(false)
   aiCreditsPerMonth Int?
   mauLimit          Int?
   staffLimit        Int?

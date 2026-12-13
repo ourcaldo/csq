@@ -15,3 +15,9 @@ export const BRAND_DESCRIPTION =
 export const APP_URL = (
   process.env.NEXT_PUBLIC_APP_URL ?? "https://csq-dashboard.onrender.com"
 ).replace(/\/$/, "");
+
+// The product API serving the public plan catalog (GET /api/v1/public/plans).
+// Used server-side only (getStaticProps); override for self-hosted installs.
+export const PLANS_API_URL = (
+  process.env.PLANS_API_URL ?? "https://csq-api.onrender.com"
+).replace(/\/$/, "");

@@ -15,6 +15,7 @@ type Plan = {
   id: string;
   name: string;
   priceIdr: number;
+  featured: boolean;
   aiCreditsPerMonth: number | null;
   mauLimit: number | null;
   staffLimit: number | null;
@@ -51,6 +52,8 @@ export default function PlanEditorPage({ editId }: { editId?: string }) {
     agents: "",
     storageMb: "",
   });
+  // Owner request 2026-12-13: highlight this plan on the public pricing page.
+  const [featured, setFeatured] = useState(false);
   const [features, setFeatures] = useState<PlanFeature[]>([]);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -70,6 +73,7 @@ export default function PlanEditorPage({ editId }: { editId?: string }) {
           ? ""
           : String(Math.round(existing.mediaBytesLimit / (1024 * 1024))),
     });
+    setFeatured(existing.featured);
     setFeatures(
       // Drop legacy keys that are no longer in the catalog (e.g. an old
       // KNOWLEDGE_BASE row) so resubmitting passes API validation.
@@ -96,6 +100,7 @@ export default function PlanEditorPage({ editId }: { editId?: string }) {
     const payload = {
       name: form.name,
       priceIdr: parseInt(form.priceIdr, 10) || 0,
+      featured,
       aiCreditsPerMonth: intOrNull(form.credits),
       mauLimit: intOrNull(form.mau),
       staffLimit: intOrNull(form.staff),
@@ -188,6 +193,18 @@ export default function PlanEditorPage({ editId }: { editId?: string }) {
                 className="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-card px-3 font-mono text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
                 {...inp("priceIdr")}
               />
+            </div>
+            <div className="md:col-span-2 flex items-end pb-1.5">
+              <label htmlFor="pe-featured" className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                <input
+                  id="pe-featured"
+                  type="checkbox"
+                  checked={featured}
+                  onChange={(e) => setFeatured(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                />
+                Tampilkan sebagai "Most Popular" di halaman harga publik
+              </label>
             </div>
           </div>
         </div>

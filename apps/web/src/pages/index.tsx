@@ -18,11 +18,13 @@ import {
   BRAND_TAGLINE,
   BRAND_DESCRIPTION,
   APP_URL,
+  PLANS_API_URL,
 } from "@/lib/brand";
 import { Reveal } from "@/components/landing/reveal";
 import { DashboardPreview } from "@/components/landing/dashboard-preview";
 import { Calculator } from "@/components/landing/calculator";
 import { FaqCta } from "@/components/landing/faq-cta";
+import { Pricing, type PublicPlan } from "@/components/landing/pricing";
 
 const STEPS = [
   { n: "01", title: "Sambungkan data", body: "Masukkan Excel atau CSV, sambungkan Google Sheets, atau mengetik manual. Agent langsung membaca stok, produk, harga, dan aturan dari data yang sudah ada." },
@@ -54,7 +56,7 @@ const FAQS: { q: string; a: string }[] = [
   { q: "Apakah datanya aman?", a: "Attcos self-host: dipasang di server sendiri dengan Docker Compose. Data usaha dan pelanggan tetap di tangan Anda, terpisah per tenant." },
   { q: "Bisa pakai nomor WhatsApp sendiri?", a: "Bisa. Pilih Cloud API resmi Meta atau Baileys menggunakan nomor sendiri lewat QR. Anda memilih saat onboarding, keduanya tersedia." },
   { q: "Kalau AI salah jawab atau melakukan hal di luar batas?", a: "Agent membaca secara default dan menulis hanya dengan izin per tool. Aksi sensitif butuh persetujuan owner. Tiap aksi tercatat untuk audit, dan Anda bisa mengambil alih kapan saja." },
-  { q: "Berapa harganya?", a: "Attcos bersifat open untuk dihosting sendiri. Anda hanya perlu membayar server, VPS kecil sudah cukup, plus biaya WhatsApp Cloud API sesuai penggunaan." },
+  { q: "Berapa harganya?", a: "Ada paket gratis untuk mencoba, lalu paket berbayar bulanan sesuai kapasitas (kontak, saluran, staf, kredit AI). Semua paket bisa berhenti kapan saja. Rincian harga ada di bagian Harga di halaman ini." },
 ];
 
 const PRINCIPLE = ["Baca", "default.", "Tulis", "dengan", "izin.", "Bertindak", "sesuai", "aturan."];
@@ -67,7 +69,7 @@ const jsonLd = [
   { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQS.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
 ];
 
-export default function Home() {
+export default function Home({ plans }: { plans: PublicPlan[] }) {
   return (
     <>
       <Seo
@@ -83,12 +85,48 @@ export default function Home() {
         <Triptych />
         <HowItWorks />
         <Calculator />
+        <Pricing plans={plans} />
         <Principle />
         <FaqCta />
         <Footer />
       </main>
     </>
   );
+}
+
+// Owner request 2026-12-13: the pricing cards read the ADMIN plan catalog
+// through the api service's public endpoint, so editing plans in the admin
+// console changes this page (ISR revalidate, 5 minutes). Build-time fetch
+// failure falls back to an empty list - the section simply hides rather than
+// showing invented prices.
+function isPublicPlan(v: unknown): v is PublicPlan {
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    "name" in v &&
+    typeof v.name === "string" &&
+    "priceIdr" in v &&
+    typeof v.priceIdr === "number" &&
+    "features" in v &&
+    Array.isArray(v.features)
+  );
+}
+
+export async function getStaticProps() {
+  let plans: PublicPlan[] = [];
+  try {
+    const res = await fetch(`${PLANS_API_URL}/api/v1/public/plans`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.ok) {
+      const json: unknown = await res.json();
+      const items = typeof json === "object" && json !== null && "items" in json ? json.items : null;
+      if (Array.isArray(items)) plans = items.filter(isPublicPlan);
+    }
+  } catch {
+    // API unreachable at build - hide the section until the next revalidate.
+  }
+  return { props: { plans }, revalidate: 300 };
 }
 
 /* ------------------------------- Navbar ------------------------------- */
@@ -106,6 +144,7 @@ function Navbar() {
         <div className="hidden items-center gap-8 text-sm text-slate-500 md:flex">
           <a href="#fitur" className="hover:text-slate-900">Fitur</a>
           <a href="#cara-kerja" className="hover:text-slate-900">Cara Kerja</a>
+          <a href="#pricing" className="hover:text-slate-900">Harga</a>
           <a href="#biaya" className="hover:text-slate-900">Biaya</a>
           <a href="#faq" className="hover:text-slate-900">FAQ</a>
           <Link href="/getting-started" className="hover:text-slate-900">Memulai</Link>
