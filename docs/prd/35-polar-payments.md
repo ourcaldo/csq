@@ -1,6 +1,6 @@
 # 35. Polar Payments (owner request 2026-12-13)
 
-Status: **sandbox end-to-end verified 2026-12-13** on branch `polar-payments`
+Status: **production mode live 2026-12-13** on branch `polar-payments`
 (forked from `monorepo` `94ce604` at the owner's request; merged into
 `monorepo` only on approval). Verified cycle on the csq-polar test stack:
 hosted checkout paid -> webhook signature accepted -> plan activated ->
@@ -8,6 +8,24 @@ PolarSubscription + PAID invoice + audit written. Sandbox catalog (Basic /
 Enterprise, IDR monthly recurring) created via the Polar API and mapped to
 the plans; `POLAR_WEBHOOK_SECRET` was the one missing piece (403s by design
 until set). Remaining: owner UX pass on cancel/portal, then merge decision.
+
+Production switch (2026-12-13, owner request): both polar services now run
+`POLAR_MODE=production` with the production OAT and the production webhook
+endpoint secret (`https://csq-polar-api.onrender.com/api/webhooks/polar`,
+format raw, all subscription events). Production org default currency moved
+USD -> IDR to mirror sandbox; catalog created there (Basic Rp 500.000,
+Enterprise Rp 1.000.000, Starter Rp 276.000 = 15 USD at 18.408 on that day)
+and the Plan rows remapped to the production product ids. Sandbox artifacts
+(fake subscription rows, fake PAID invoice) deleted; tenants back to Free.
+
+Entitlement bug found during the switch and fixed (`7615c73`):
+`checkout.created` payloads share id/status/product with subscription events
+(status `open`), so the schema matched them and the handler activated a plan
+the moment a checkout OPENED, payment or not. The event schema now requires
+`type` to start with `subscription.`; non-subscription events are
+acknowledged and ignored. Self-check covers both directions (8/8). Verified
+live in production: checkout URL host `polar.sh`, no DB write on checkout
+open, unsigned POST still 403.
 
 Owner decisions (2026-12-13):
 
