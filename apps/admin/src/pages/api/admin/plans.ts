@@ -13,6 +13,9 @@ import { withSystemContext } from "@csq/core/lib/tenant-context";
 const planInputSchema = z.object({
   name: z.string().min(1).max(100),
   priceIdr: z.number().int().min(0),
+  // PRD 35: the Polar product backing this plan. Empty string/null clears it
+  // (manual request path only). Values are Polar product UUIDs.
+  polarProductId: z.string().uuid().nullable().optional(),
   aiCreditsPerMonth: z.number().int().positive().nullable(),
   mauLimit: z.number().int().positive().nullable(),
   staffLimit: z.number().int().positive().nullable(),
@@ -49,6 +52,7 @@ export default async function handler(
           id: p.id,
           name: p.name,
           priceIdr: p.priceIdr,
+          polarProductId: p.polarProductId,
           aiCreditsPerMonth: p.aiCreditsPerMonth,
           mauLimit: p.mauLimit,
           staffLimit: p.staffLimit,
@@ -67,7 +71,10 @@ export default async function handler(
       if (!parsed.success) {
         return res.status(400).json(apiError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid payload."));
       }
-      const plan = await prisma.plan.create({ data: parsed.data });
+      const { polarProductId, ...data } = parsed.data;
+      const plan = await prisma.plan.create({
+        data: { ...data, polarProductId: polarProductId || null },
+      });
       await auditAdminAction({
         adminId: admin.adminId,        email: admin.email ?? "", action: "plan.create",
         targetType: "Plan", targetId: plan.id, afterValue: parsed.data,
@@ -80,12 +87,16 @@ export default async function handler(
       if (!parsed.success) {
         return res.status(400).json(apiError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid payload."));
       }
-      const { id, ...data } = parsed.data;
+      const { id, ...rest } = parsed.data;
+      const { polarProductId, ...data } = rest;
       const existing = await prisma.plan.findUnique({ where: { id } });
       if (!existing) {
         return res.status(404).json(apiError("NOT_FOUND", "Plan not found."));
       }
-      const updated = await prisma.plan.update({ where: { id }, data });
+      const updated = await prisma.plan.update({
+        where: { id },
+        data: { ...data, polarProductId: polarProductId || null },
+      });
       await auditAdminAction({
         adminId: admin.adminId,        email: admin.email ?? "", action: "plan.update",
         targetType: "Plan", targetId: id,

@@ -15,6 +15,7 @@ type Plan = {
   id: string;
   name: string;
   priceIdr: number;
+  polarProductId: string | null;
   aiCreditsPerMonth: number | null;
   mauLimit: number | null;
   staffLimit: number | null;
@@ -44,6 +45,8 @@ export default function PlanEditorPage({ editId }: { editId?: string }) {
   const [form, setForm] = useState({
     name: "",
     priceIdr: "",
+    // PRD 35: Polar product UUID; empty = manual request path only.
+    polarProductId: "",
     credits: "",
     mau: "",
     staff: "",
@@ -60,6 +63,7 @@ export default function PlanEditorPage({ editId }: { editId?: string }) {
     setForm({
       name: existing.name,
       priceIdr: String(existing.priceIdr),
+      polarProductId: existing.polarProductId ?? "",
       credits: existing.aiCreditsPerMonth === null ? "" : String(existing.aiCreditsPerMonth),
       mau: existing.mauLimit === null ? "" : String(existing.mauLimit),
       staff: existing.staffLimit === null ? "" : String(existing.staffLimit),
@@ -96,6 +100,7 @@ export default function PlanEditorPage({ editId }: { editId?: string }) {
     const payload = {
       name: form.name,
       priceIdr: parseInt(form.priceIdr, 10) || 0,
+      polarProductId: form.polarProductId.trim() === "" ? null : form.polarProductId.trim(),
       aiCreditsPerMonth: intOrNull(form.credits),
       mauLimit: intOrNull(form.mau),
       staffLimit: intOrNull(form.staff),
@@ -188,6 +193,21 @@ export default function PlanEditorPage({ editId }: { editId?: string }) {
                 className="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-card px-3 font-mono text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
                 {...inp("priceIdr")}
               />
+            </div>
+            <div className="md:col-span-2">
+              <label htmlFor="pe-polar" className="block text-xs font-medium text-slate-700">
+                Polar Product ID
+              </label>
+              <input
+                id="pe-polar"
+                type="text"
+                placeholder="UUID produk Polar (kosong = pengajuan manual)"
+                className="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-card px-3 font-mono text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+                {...inp("polarProductId")}
+              />
+              <p className="mt-1 text-[11px] text-slate-400">
+                Product id dari dashboard Polar (mode sandbox/produksi sesuai POLAR_MODE).
+              </p>
             </div>
           </div>
         </div>

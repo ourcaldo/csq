@@ -39,7 +39,7 @@ export default async function handler(
       // BIL-2 (PRD 16): one fetch for the newest request of any status. The
       // one-open-request guard means an open request is always the newest
       // one, so openRequest is derived from the same row.
-      const [entitlements, usage, invoices, plans, latestRequest, settings, agentCount, mediaBytes] =
+      const [entitlements, usage, invoices, plans, latestRequest, subscription, settings, agentCount, mediaBytes] =
         await Promise.all([
           getTenantEntitlements(tenantId),
           getTenantUsage(tenantId, monthStart),
@@ -71,6 +71,9 @@ export default async function handler(
               mauLimit: true,
               staffLimit: true,
               channelLimit: true,
+              // PRD 35: presence of a Polar product decides checkout vs the
+              // manual request path in the Paket UI.
+              polarProductId: true,
               features: true,
             },
           }),
@@ -79,6 +82,9 @@ export default async function handler(
             orderBy: { createdAt: "desc" },
             include: { requestedPlan: { select: { name: true } } },
           }),
+          // PRD 35: the tenant's Polar subscription state, for the Kelola /
+          // Batalkan actions and the "aktif sampai" label.
+          prisma.polarSubscription.findUnique({ where: { tenantId } }),
           prisma.billingSetting.findUnique({ where: { id: "singleton" } }),
           prisma.agent.count({ where: { tenantId } }),
           getMediaBytesUsed(tenantId),
@@ -103,6 +109,14 @@ export default async function handler(
             paidAt: i.paidAt?.toISOString() ?? null,
           })),
           plans,
+          // PRD 35: null when the tenant has no online subscription.
+          subscription: subscription
+            ? {
+                status: subscription.status,
+                currentPeriodEnd: subscription.currentPeriodEnd?.toISOString() ?? null,
+                cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+              }
+            : null,
           openRequest: openRequest
             ? {
                 id: openRequest.id,

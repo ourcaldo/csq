@@ -55,7 +55,15 @@ type BillingData = {
     staffLimit: number;
     channelLimit: number;
     features: string[];
+    // PRD 35: non-null = self-serve checkout via Polar; null = manual request.
+    polarProductId: string | null;
   }[];
+  // PRD 35: online subscription state (null = none).
+  subscription: {
+    status: string;
+    currentPeriodEnd: string | null;
+    cancelAtPeriodEnd: boolean;
+  } | null;
   openRequest: { id: string; requestedPlanName: string; status: string } | null;
   bank: { name: string; accountNumber: string; accountHolder: string } | null;
   dueDays: number;
@@ -145,6 +153,53 @@ export default function PengaturanPaketPage() {
     }
   }
 
+  // PRD 35: paid plans with a Polar product go straight to Polar's hosted
+  // checkout; the webhook activates the plan. Plans without a product keep
+  // the manual request path.
+  async function payPlan(planId: string) {
+    if (requesting) return;
+    setRequesting(planId);
+    setFormError(null);
+    try {
+      const res = await apiSend<{ url: string }>("/api/dashboard/billing/checkout", "POST", { planId });
+      window.location.href = res.url;
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Gagal memulai pembayaran.");
+      setRequesting(null);
+    }
+  }
+
+  async function openPortal() {
+    if (requesting) return;
+    setRequesting("portal");
+    setFormError(null);
+    try {
+      const res = await apiSend<{ url: string }>("/api/dashboard/billing/portal", "POST");
+      window.location.href = res.url;
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Gagal membuka portal.");
+      setRequesting(null);
+    }
+  }
+
+  async function cancelSubscription() {
+    if (requesting) return;
+    if (!window.confirm("Batalkan langganan? Paket tetap aktif sampai akhir periode berjalan.")) {
+      return;
+    }
+    setRequesting("cancel");
+    setFormError(null);
+    try {
+      await apiSend("/api/dashboard/billing/cancel", "POST");
+      showToast("Langganan dibatalkan pada akhir periode.");
+      refresh();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Gagal membatalkan langganan.");
+    } finally {
+      setRequesting(null);
+    }
+  }
+
   const currentPlanName = data?.entitlements.planName ?? "Free";
   const currentPlanPrice = (data?.plans ?? []).find((p) => p.name === currentPlanName);
   const isFree = !!data && !data.entitlements.planName;
@@ -225,16 +280,60 @@ export default function PengaturanPaketPage() {
       title="Paket & Kuota"
       description="Pantau laju konsumsi harian, alokasi kapasitas paket, dan kelola perpanjangan langganan."
       headerExtra={
-        <button
-          type="button"
-          onClick={() => setCompareOpen((v) => !v)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-green-600 px-3.5 text-xs font-semibold text-white transition hover:bg-green-700"
-        >
-          <ArrowsOutSimple size={14} />
-          <span>Bandingkan & Upgrade Paket</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {data?.subscription && (
+            <>
+              <button
+                type="button"
+                onClick={() => void openPortal()}
+                disabled={requesting !== null}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Kelola Langganan
+              </button>
+              {!data.subscription.cancelAtPeriodEnd && (
+                <button
+                  type="button"
+                  onClick={() => void cancelSubscription()}
+                  disabled={requesting !== null}
+                  className="inline-flex h-9 items-center rounded-md border border-red-200 bg-white px-3.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                >
+                  Batalkan
+                </button>
+              )}
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setCompareOpen((v) => !v)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-green-600 px-3.5 text-xs font-semibold text-white transition hover:bg-green-700"
+          >
+            <ArrowsOutSimple size={14} />
+            <span>Bandingkan & Upgrade Paket</span>
+          </button>
+        </div>
       }
     >
+      {/* PRD 35: online subscription status strip */}
+      {data?.subscription && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-600">
+          <span className="font-semibold text-slate-900">Langganan Online</span>
+          <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] uppercase text-slate-600">
+            {data.subscription.status}
+          </span>
+          {data.subscription.currentPeriodEnd && (
+            <span>
+              aktif sampai {fmtDate(data.subscription.currentPeriodEnd)}
+            </span>
+          )}
+          {data.subscription.cancelAtPeriodEnd && (
+            <span className="text-amber-600">
+              dibatalkan - berakhir pada akhir periode
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Plan comparison drawer */}
       {compareOpen && (
         <div className="border-b border-slate-200 bg-slate-50/70 px-4 py-5 sm:px-5">
@@ -244,7 +343,7 @@ export default function PengaturanPaketPage() {
                 Katalog Paket Langganan CSQ
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Perubahan paket diproses oleh admin platform setelah pengajuan.
+                Paket dengan tombol Bayar & Aktifkan langsung dibayar online (langganan bulanan). Paket lain diproses admin setelah pengajuan.
               </p>
             </div>
             <button
@@ -317,6 +416,15 @@ export default function PengaturanPaketPage() {
                         <span className="font-mono text-[11px] text-amber-600">
                           Menunggu: {data.openRequest.requestedPlanName}
                         </span>
+                      ) : p.polarProductId ? (
+                        <button
+                          type="button"
+                          onClick={() => void payPlan(p.id)}
+                          disabled={requesting !== null}
+                          className="rounded bg-green-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                        >
+                          {requesting === p.id ? "Membuka..." : "Bayar & Aktifkan"}
+                        </button>
                       ) : (
                         <button
                           type="button"

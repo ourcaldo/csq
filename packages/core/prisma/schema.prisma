@@ -39,6 +39,10 @@ model Plan {
   id                String   @id @default(uuid())
   name              String   @unique
   priceIdr          Int
+  // PRD 35: the Polar product backing this plan (recurring subscription).
+  // NULL = no self-serve checkout (manual plan request path stays available);
+  // the Free state is planId = NULL on the tenant, never a Polar product.
+  polarProductId    String?  @unique
   aiCreditsPerMonth Int?
   mauLimit          Int?
   staffLimit        Int?
@@ -54,6 +58,27 @@ model Plan {
   tenants  Tenant[]
   invoices Invoice[]
   requests PlanRequest[]
+}
+
+// PRD 35: the tenant's Polar subscription bookkeeping. Tenant.planId stays
+// the single entitlement source; this row records the provider side (status,
+// renewal date, cancellation intent) and is the webhook's idempotent target.
+model PolarSubscription {
+  id                    String   @id @default(uuid())
+  tenantId              String   @unique
+  polarSubscriptionId   String   @unique
+  polarCustomerId       String
+  polarProductId        String
+  status                String
+  currentPeriodEnd      DateTime?
+  cancelAtPeriodEnd     Boolean  @default(false)
+  lastEventAt           DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([polarProductId])
 }
 
 // One row per charged AI unit (PRD 14). Written at the charge point, unique
@@ -478,6 +503,7 @@ model Tenant {
   llmUsage            LlmUsage[]
   invoices            Invoice[]
   planRequests        PlanRequest[]
+  polarSubscription   PolarSubscription?
   refunds             Refund[]
   supportTickets      SupportTicket[]
   teamInvites         TeamInvite[]
