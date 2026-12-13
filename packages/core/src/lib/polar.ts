@@ -157,13 +157,16 @@ export function verifyPolarWebhook(
 }
 
 // ── Webhook event schema ──
-// Only the events the activation logic needs; unknown types are accepted at
-// the route and ignored. Polar statuses observed on subscription events:
-// active, canceled, past_due, unpaid, revoked, trailing(?). We match on the
-// event type, not the status text, and store the status verbatim.
+// Only subscription events carry the activation logic. The type check is
+// load-bearing: checkout.* payloads also have id/status/product (status
+// "open"), and an earlier version of this schema matched them, activating a
+// plan the moment a checkout OPENED. Non-subscription types now fail the
+// parse and are acknowledged + ignored by the route.
 
 export const polarSubscriptionEventSchema = z.object({
-  type: z.string(),
+  type: z.string().refine((t) => t.startsWith("subscription."), {
+    message: "not a subscription event",
+  }),
   data: z.object({
     id: z.string(),
     status: z.string(),

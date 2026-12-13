@@ -3,7 +3,7 @@
 // asserts verifyPolarWebhook accepts a valid signature and rejects tampering,
 // missing headers, and the wrong secret.
 import { createHmac } from "crypto";
-import { verifyPolarWebhook } from "../packages/core/src/lib/polar";
+import { polarSubscriptionEventSchema, verifyPolarWebhook } from "../packages/core/src/lib/polar";
 
 process.env.POLAR_WEBHOOK_SECRET = "whsec_" + Buffer.from("test-secret-bytes-0123456789").toString("base64");
 
@@ -38,6 +38,12 @@ const checks = {
     process.env.POLAR_WEBHOOK_SECRET = saved;
     return ok;
   })(),
+  // checkout.* payloads share the id/status/product shape; they must NOT parse
+  // (regression: an opened checkout once activated the plan).
+  checkoutEventRejected: !polarSubscriptionEventSchema.safeParse(
+    JSON.parse(JSON.stringify({ type: "checkout.created", data: { id: "co_1", status: "open", product: { id: "p1" } } }))
+  ).success,
+  subscriptionEventAccepted: polarSubscriptionEventSchema.safeParse(JSON.parse(body)).success,
 };
 
 const failed = Object.entries(checks).filter(([, ok]) => !ok);
