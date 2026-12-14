@@ -32,6 +32,7 @@ type Detail = {
   channels: { id: string; provider: string; type: string; status: string }[];
   campaigns: { id: string; name: string; status: string }[];
   dataSources: { id: string; name: string; type: string; status: string }[];
+  apiKeys: { id: string; name: string; prefix: string; lastUsedAt: string | null; revokedAt: string | null; createdAt: string }[];
 };
 
 export const getServerSideProps = withAdminAuth<{ id: string }>(async (ctx) => ({
@@ -117,6 +118,31 @@ export default function TenantDetailPage({ id }: { id: string }) {
     } finally {
       setResetting(false);
     }
+  }
+
+  // Owner request 2026-12-14: API keys live on the tenant profile too, with
+  // the same revoke path (and audit entry) as the global list.
+  function askRevokeKey(k: Detail["apiKeys"][number]) {
+    confirmAction({
+      title: "Revoke Tenant API Key",
+      desc: (
+        <>
+          Revoke <strong>{k.name}</strong> (<code className="font-mono text-xs">{k.prefix}...</code>)?
+          Requests using this token will immediately fail with 401 Unauthorized.
+        </>
+      ),
+      btnLabel: "Revoke Token",
+      onConfirm: () => {
+        void adminFetch(`/api/admin/api-keys?id=${k.id}`, "DELETE")
+          .then(() => {
+            showToast(`API Key ${k.prefix} revoked`);
+            refresh();
+          })
+          .catch((err: unknown) =>
+            setActionError(err instanceof Error ? err.message : "Failed to revoke the key.")
+          );
+      },
+    });
   }
 
   function askDelete() {
@@ -392,6 +418,62 @@ export default function TenantDetailPage({ id }: { id: string }) {
                 ))}
                 {d.dataSources.length === 0 && <p className="py-3 text-xs text-slate-400">No data sources synced.</p>}
               </div>
+            </div>
+          </div>
+
+          {/* API keys - same rows and revoke path as the global list. */}
+          <div className="border-b border-slate-200 py-6">
+            <h2 className="pb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              API Keys ({d.apiKeys.filter((k) => !k.revokedAt).length} Active / {d.apiKeys.length} Total)
+            </h2>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-y border-slate-200 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <th className="py-2.5 pr-4">Key Label</th>
+                    <th className="px-4 py-2.5">Prefix</th>
+                    <th className="px-4 py-2.5">Last Activity</th>
+                    <th className="px-4 py-2.5">Status</th>
+                    <th className="py-2.5 pl-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 border-b border-slate-200">
+                  {d.apiKeys.map((k) => (
+                    <tr key={k.id} className="hover:bg-slate-50/80">
+                      <td className="py-3 pr-4 font-semibold text-slate-900">{k.name}</td>
+                      <td className="px-4 py-3 font-mono text-slate-500">{k.prefix}...</td>
+                      <td className="px-4 py-3 font-mono text-slate-500">
+                        {k.lastUsedAt
+                          ? new Date(k.lastUsedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+                          : "Never"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusLabel tone={k.revokedAt ? "off" : "ok"}>{k.revokedAt ? "Revoked" : "Active"}</StatusLabel>
+                      </td>
+                      <td className="py-3 pl-4 text-right">
+                        {!k.revokedAt ? (
+                          <button
+                            type="button"
+                            onClick={() => askRevokeKey(k)}
+                            className="font-medium text-red-600 hover:underline"
+                          >
+                            Revoke
+                          </button>
+                        ) : (
+                          <span className="text-slate-300">-</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {d.apiKeys.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-400">
+                        No API keys for this workspace.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
 

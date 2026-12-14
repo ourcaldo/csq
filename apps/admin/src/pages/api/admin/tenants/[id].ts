@@ -56,7 +56,7 @@ export default async function handler(
 
     if (req.method === "GET") {
       const cutoff30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-      const [users, channels, agents, campaigns, dataSources, mediaAssets, messageCount30d, conversationCount] =
+      const [users, channels, agents, campaigns, dataSources, mediaAssets, messageCount30d, conversationCount, apiKeys] =
         await Promise.all([
           prisma.user.findMany({ where: { tenantId: id }, select: { id: true, email: true, name: true, role: true } }),
           prisma.channel.findMany({ where: { tenantId: id }, select: { id: true, provider: true, status: true, type: true } }),
@@ -66,17 +66,28 @@ export default async function handler(
           prisma.mediaAsset.aggregate({ where: { tenantId: id }, _sum: { byteSize: true } }),
           prisma.message.count({ where: { tenantId: id, createdAt: { gte: cutoff30d } } }),
           prisma.conversation.count({ where: { tenantId: id } }),
+          prisma.apiKey.findMany({
+            where: { tenantId: id },
+            orderBy: { createdAt: "desc" },
+            select: { id: true, name: true, prefix: true, lastUsedAt: true, revokedAt: true, createdAt: true },
+          }),
         ]);
       return res.status(200).json(apiOk({
         id: tenant.id, name: tenant.name, slug: tenant.slug, status: tenant.status,
         createdAt: tenant.createdAt.toISOString(),
-        // Owner request 2026-12-14: the tenant profile is the only place a
-        // plan is assigned, so the detail payload carries the current plan.
+        // Owner request 2026-12-14: the tenant profile is the single place an
+        // operator inspects a workspace, so its API keys are listed here too.
         planId: tenant.planId,
         userCount: users.length, channelCount: channels.length,
         conversationCount, messageCount30d,
         mediaBytes: mediaAssets._sum.byteSize ?? 0,
         users, channels, agents, campaigns,
+        apiKeys: apiKeys.map((k) => ({
+          id: k.id, name: k.name, prefix: k.prefix,
+          lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
+          revokedAt: k.revokedAt?.toISOString() ?? null,
+          createdAt: k.createdAt.toISOString(),
+        })),
         dataSources: dataSources.map((d) => ({ ...d, lastSyncAt: d.lastSyncAt?.toISOString() ?? null })),
       }));
     }
