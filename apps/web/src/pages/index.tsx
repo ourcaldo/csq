@@ -147,6 +147,7 @@ function Navbar() {
           <a href="#pricing" className="hover:text-slate-900">Harga</a>
           <a href="#biaya" className="hover:text-slate-900">Biaya</a>
           <a href="#faq" className="hover:text-slate-900">FAQ</a>
+          <Link href="/kontak" className="hover:text-slate-900">Kontak</Link>
           <Link href="/getting-started" className="hover:text-slate-900">Memulai</Link>
         </div>
         <a href={`${APP_URL}/register`} className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800">
@@ -395,7 +396,7 @@ function Footer() {
   return (
     <footer className="bg-[#fafafa] pt-20 pb-5 md:pt-24">
       <div className="mx-auto max-w-[1100px] w-full px-5">
-        <div className="mb-[50px] grid gap-10 md:grid-cols-[2fr_1fr_1fr_2fr] max-[900px]:grid-cols-2 max-[480px]:grid-cols-1">
+        <div className="mb-[50px] grid gap-10 md:grid-cols-[2fr_1fr_1fr_1fr_2fr] max-[900px]:grid-cols-2 max-[480px]:grid-cols-1">
           {/* Logo */}
           <div>
             <Link href="/" className="mb-[15px] flex items-center gap-2">
@@ -417,6 +418,16 @@ function Footer() {
           <FooterCol
             title="Halaman"
             links={[{ label: "Home", href: "/" }, { label: "Masuk", href: `${APP_URL}/login` }, { label: "Daftar", href: `${APP_URL}/register` }]}
+          />
+          {/* Legal + support (owner request 2026-12-14) */}
+          <FooterCol
+            title="Legal"
+            links={[
+              { label: "Syarat dan Ketentuan", href: "/syarat-ketentuan" },
+              { label: "Kebijakan Privasi", href: "/privasi" },
+              { label: "Kebijakan Refund", href: "/refund" },
+              { label: "Kontak", href: "/kontak" },
+            ]}
           />
           {/* Start CTA (replaces the inert newsletter form: no backend exists,
               so the column drives the one real action instead) */}
