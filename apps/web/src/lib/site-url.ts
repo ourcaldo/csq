@@ -4,5 +4,5 @@
 // generated files stay absolute (and spec-valid) even when the env var is
 // missing (audit 2026-11-29 L28).
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://attcos.id"
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://attcos.com"
 ).replace(/\/$/, "");
