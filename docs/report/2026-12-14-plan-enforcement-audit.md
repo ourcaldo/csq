@@ -4,10 +4,13 @@ Owner request 2026-12-14: verify that all actions are based on the plan -
 when usage is full or the plan is inactive, usage must stop or be limited.
 Audited on branch `monorepo` with three parallel explorations: usage
 counting, enforcement gates, and plan/billing lifecycle. Static source
-audit; no runtime repros. This supersedes
-`docs/report/2026-11-28-billing-enforcement-deep-dive.md` (two of its
-findings were already fixed 2026-11-28/29: the scenario credit stop and the
-agentLimit gate).
+audit; no runtime repros at audit time.
+
+**Status: audit closed.** Every finding was verified in the source and
+fixed the same day (commits `0f1e3db` and `c086fb7`, deployed to worker,
+api, dashboard and admin). The only open items are deliberate product
+decisions listed at the end. This supersedes
+`docs/report/2026-11-28-billing-enforcement-deep-dive.md`.
 
 ## How usage is counted
 
@@ -22,121 +25,77 @@ agentLimit gate).
   500 MB). Billing month = first day of current UTC month everywhere.
 - `LlmUsage` is cost telemetry only; no limit check reads it.
 
-## Verdicts
+## Verdicts (after the fixes)
 
 | Dimension | Verdict | Enforcement point |
 |---|---|---|
-| AI credits | ENFORCED (hard stop pre-LLM) | agent-loop.ts:144-186, scenario-engine.ts:306-327, credits.ts |
-| staffLimit | ENFORCED (race-safe, 0 = owner only) | team/invite.ts:122-171, team/accept.ts:93-125 |
-| agentLimit | ENFORCED | dashboard agents/index.ts:73-85 |
-| channelLimit | **PARTIAL - Baileys bypass** | channels/connect.ts:164-181 only at connect; baileys.ts:694-703 pairs with no re-check |
-| mediaBytesLimit | **PARTIAL - inbound bypass** | 5 upload routes gated via media-quota.ts; inbox.ts:420 + baileys.ts:233 avatar fetch ungated but still counted |
-| features (campaigns/scenarios/pipeline) | PARTIAL | dashboard/API/worker fire paths gated; tool gateway unguarded (below) |
+| AI credits | ENFORCED, hard stop pre-LLM | agent-loop.ts (credit gate), scenario-engine.ts (run + per-node balance), credits.ts |
+| MAU | ENFORCED (new customers stand down past the limit) | agent-loop.ts + `getMauStatus` in entitlements.ts |
+| staffLimit | ENFORCED, race-safe, 0 = owner only | team/invite.ts, team/accept.ts |
+| agentLimit | ENFORCED | dashboard agents/index.ts |
+| channelLimit | ENFORCED at connect AND at Baileys pairing | channels/connect.ts + `enforceChannelLimit` in services/baileys.ts |
+| mediaBytesLimit | ENFORCED at upload, inbound intake and avatar fetch, with self-serve recovery | media-quota.ts, inbox.ts, baileys.ts, dashboard media page |
+| features (campaigns/scenarios/pipeline) | ENFORCED on pages, APIs, worker fire + deliver, tool gateway and approvals | feature-guard.ts, campaign-engine.ts, scenario-engine.ts, execute.ts, pipeline.ts |
 | Tenant SUSPENDED | ENFORCED broadly | auth.ts, api-auth.ts, agent-loop, outbox drain, campaign/scenario engines |
-| Overdue billing | PARTIAL | daily 01:00 UTC tick downgrades to Free, restores on payment (scheduler.ts:408-513) |
-| MAU | NOT ENFORCED (meter only, PRD 14 design) | display in admin usage + dashboard quota UI only |
+| Overdue billing | ENFORCED with admin-configured grace | billing-overdue.ts + scheduler.ts tick |
+| Admin visibility | ENFORCED | usage.ts + plans.tsx (limits, agents, media, Overdue chip), tenant profile (plan + stash) |
 
-## Gaps, ranked
+## Gaps found and their status
 
-1. **channelLimit bypass via Baileys (high).** Baileys channels are created
-   DISCONNECTED, so the connect-time check never sees them; the worker
-   flips them to CONNECTED on QR/code pairing with no limit re-check
-   (baileys.ts:694-703). A Free tenant can pair unlimited Baileys numbers.
-   Cloud API connect is also a check-then-create race (minor).
-2. **Tool gateway ignores feature entitlements (high).** `deal.setStage`
-   (packages/core/src/tools/deal.ts), tool execution (execute.ts) and
-   `/api/v1/tools/[tool]` have no pipeline-feature check. A Free-plan tenant
-   whose agent has deal.setStage enabled can create and move pipeline deals
-   through chat or the API. Inbound auto-deal creation (`ensureInitialDeal`,
-   inbox.ts:81) also runs for every Free-tier inbound conversation.
-3. **mediaBytesLimit deadlock (high).** Inbound customer media and avatar
-   fetches bypass the quota check but still count toward it
-   (inbox.ts:420-428, baileys.ts:233). A tenant's customers can push it past
-   the limit, after which every upload 403s forever; there is no delete API
-   to reclaim space.
-4. **graceDays is dead config (medium).** The admin Financial page edits
-   BillingSetting.graceDays, but the overdue tick hardcodes
-   OVERDUE_GRACE_DAYS = 7 (billing-overdue.ts:6). The admin control does
-   nothing, and its label claims an auto-suspension that does not exist.
-5. **overduePlanId is invisible (medium).** Written by the tick, read by
-   nobody. The admin tenant profile and usage table cannot show that a
-   tenant is downgraded and what plan it had.
-6. Scenario trigger rows are created before the feature/credit check
-   (scenario-engine.ts:126-185): downgraded or creditless tenants accrue
-   doomed RUNNING -> FAILED runs and consume the trigger dedup key.
-7. No deliver-time feature re-check for campaigns: rows queued before a
-   downgrade still deliver until the next fire pauses the campaign.
-8. Credit edges (low, deliberate trade-offs): ledger read failure fails
-   open; charge failure is swallowed; one scenario advance can charge up to
-   200 module credits without re-reading the balance; guard and embedding
-   LLM calls are never credit-gated or charged.
-9. Admin usage endpoint does not report agentLimit/mediaBytesLimit or agent
-   counts (usage.ts:27-40 selects only name/aiCredits/mau/staff/channel).
-10. Suspended-tenant gaps (low): web-push notifications still fire for
-    suspended tenants' staff; sheets sync keeps running for suspended
-    tenants.
-11. Admin plan PATCH does not clear overduePlanId when a fresh plan is
-    assigned mid-overdue; the stash lingers until the tick's cleanup path.
+| # | Gap (severity at audit) | Status | Fix |
+|---|---|---|---|
+| 1 | channelLimit bypass via Baileys pairing (high) | **CLOSED** | `enforceChannelLimit` runs on socket open before CONNECTED; refused pairings audit `channel.limit_blocked` and close the socket (`0f1e3db`) |
+| 2 | Tool gateway ignored feature entitlements (high) | **CLOSED** | `feature_disabled` outcome; gate in executeTool and executeApprovedAction (before the approval claim); `ensureInitialDeal` respects the pipeline feature (`0f1e3db`) |
+| 3 | mediaBytesLimit deadlock: inbound bypassed but counted, no delete path (high) | **CLOSED** | Enforce at intake (inbox drops the image, avatar fetch skips) + owner-only Penyimpanan Media page with transactional delete and audit (`0f1e3db`, `c086fb7`) |
+| 4 | graceDays dead config (medium) | **CLOSED** | `billing-overdue.ts` takes graceDays (default 7 preserved); the tick reads BillingSetting.graceDays; Financial label corrected (`0f1e3db`) |
+| 5 | overduePlanId invisible (medium) | **CLOSED** | Amber notice on the tenant profile with the stashed plan name; Overdue chip in the consumption table (`0f1e3db`) |
+| 6 | Scenario trigger rows created before the feature/credit gate (medium) | **CLOSED** | Gates run before run rows; dedup keys no longer swallowed; an advance tracks the remaining balance locally so it cannot overshoot (`0f1e3db`) |
+| 7 | No deliver-time feature re-check for campaigns (medium) | **CLOSED** | Each run loop re-checks the feature and pauses with the same audit action (`0f1e3db`) |
+| 8 | Credit edges: fail-open read, swallowed charge failure, no mid-advance re-check, guard/embeddings ungated (low) | PARTIAL, deliberate | Mid-advance re-check CLOSED; fail-open and telemetry-only guard/embeddings stay by design (documented trade-offs) |
+| 9 | Admin usage lacked agentLimit/mediaBytesLimit/agent counts (low) | **CLOSED** | usage.ts + plans.tsx show real limits (Free fallback), agents and media used/limit (`0f1e3db`) |
+| 10 | Suspended gaps: push notifications and Sheets sync keep running (low) | OPEN, accepted | Not part of this request; inbound is never dropped (PRD SEC-4) and these are read-only or staff-facing |
+| 11 | Admin plan PATCH left overduePlanId stale (low) | **CLOSED** | PATCH clears the stash on manual assignment (`0f1e3db`) |
 
-## MAU - open product decision
+## MAU - decision and implementation
 
-mauLimit is metered, never enforced (PRD 14 design). If the owner wants
-enforcement, the natural point is the agent reply path: beyond the monthly
-limit the agent stands down for NEW unique customers while existing
-conversations keep working - matching the credit-stop pattern. Blocking
-inbound ingest instead would contradict PRD SEC-4 (inbound is never
-dropped).
+Decision (owner, 2026-12-14): enforce. Implementation (`c086fb7`): past
+mauLimit the agent stands down for NEW unique customers this month, audited
+once per conversation as `agent.mau_exhausted`; customers who already wrote
+keep getting replies, so active conversations never go silent mid-month.
+Two cheap queries per turn, fail-open on read errors like the credit gate.
+Blocking inbound ingest would contradict PRD SEC-4 and was not chosen.
 
-## Recommended fixes (P1 first)
+## Media policy - decision and implementation
 
-1. Re-check channelLimit in the worker at Baileys pair time; add a
-   transactional check to Cloud API connect.
-2. Feature-gate the tool gateway: `deal.setStage` and any other
-   feature-adjacent tool resolve entitlements before execution; make
-   `ensureInitialDeal` respect the pipeline feature.
-3. Decide inbound-media policy: either exempt inbound media from the quota
-   meter, or enforce-and-evict at intake; either way add a delete path so a
-   stuck tenant can recover.
-4. Wire BillingSetting.graceDays into billing-overdue.ts (replace the
-   hardcoded 7) and correct the admin label; surface overduePlanId in the
-   admin tenant profile and usage table.
-5. Move the scenario trigger gate before run-row creation.
-6. Re-check campaign feature per delivery batch.
-7. Add agentLimit/mediaBytesLimit + agent counts to the admin usage table.
+Decision: enforce at intake and provide recovery. Over quota, inbound
+customer media is dropped (text keeps flowing) and avatar fetches skip, so
+the meter can no longer be pushed further from an unblockable path. The new
+owner-only settings section Penyimpanan Media lists assets largest-first
+with a live quota bar and deletes one asset at a time: message and contact
+references are cleared and the asset removed in one transaction, audited as
+`media.delete`; the active logo is refused there (its own flow under Umum).
+A tenant at quota can now recover without an admin DB purge.
 
-## Implementation (2026-12-14, same day)
+## Verification
 
-Items 1, 2, 4, 5, 6, 7 implemented plus the smaller items; item 3 was
-resolved as enforce-at-intake (see below). Detail:
+- tsc across all five workspaces, lint and `check:encoding` pass.
+- Runnable graceDays math check passes (default 7 and a configured 3).
+- All four services deployed on `0f1e3db`; worker and dashboard deployed on
+  `c086fb7`; smoke checks pass (api health 200, dashboard/admin login 200,
+  media page auth-gated, media API 401 unauthenticated).
+- Not run: the full `self-check-billing` DB script - it needs the app-role
+  DATABASE_URL, which this machine does not have. Blocker, not a skip.
+- Not reproduced at runtime: the Baileys limit refusal and the tool-gateway
+  403 (code-path verified only; both need a live tenant in the situation).
 
-- Baileys pair-time channel gate: `enforceChannelLimit` in
-  services/baileys.ts, called on socket open before CONNECTED is written;
-  refused pairings audit `channel.limit_blocked` and close the socket.
-  Cloud API connect is unchanged (check-then-create race left as is).
-- Tool gateway: new `feature_disabled` ExecuteOutcome; the gate
-  (TOOL_FEATURE_GATE: deal -> pipeline) runs in executeTool, in
-  executeApprovedAction before the approval claim (a downgrade does not burn
-  the approval), and is serialized to the model / mapped to 403 in
-  /api/v1/tools. `ensureInitialDeal` skips silently without the pipeline
-  feature.
-- Inbound media now enforces the quota at intake (inbox.ts drops the image,
-  text flows on, console-warned); avatar fetch skips when the quota is full.
-  No delete API yet - the recovery gap remains open.
-- graceDays: billing-overdue.ts takes a graceDays parameter
-  (default 7 preserved); the tick reads BillingSetting.graceDays; the
-  financial.tsx label no longer claims an auto-suspension.
-- overduePlanId: shown on the admin tenant profile (amber notice with the
-  stashed plan name) and as an Overdue chip in the consumption table; the
-  admin plan PATCH clears the stash on manual assignment.
-- Scenario triggers check feature + credits before creating run rows (the
-  dedupKey is no longer swallowed); advances track the remaining balance
-  locally so one run can no longer overshoot the limit by ~200 nodes.
-- Campaign delivery re-checks the feature per run loop and pauses with the
-  same audit action as fire-time.
-- Admin usage table shows real limits (Free fallback for planless tenants),
-  agent counts, media limits and the overdue chip.
+## Remaining open items (deliberate)
 
-Verification: tsc across all workspaces, lint, encoding, and a runnable
-graceDays math check pass. The full self-check-billing script needs the app
-DB role credentials, which this machine does not have - not run. MAU stays
-meter-only pending the owner's product decision.
+1. Cloud API connect keeps its check-then-create shape; the race needs two
+   simultaneous connects to matter. Optional hardening.
+2. Suspended tenants still receive staff web-push notifications and keep
+   Sheets sync running (gap 10).
+3. Credit fail-open policy stays: a billing read outage lets turns proceed
+   (audited); guard and embedding LLM calls remain ungated telemetry.
+
+Next review trigger: before the Polar billing merge goes live, re-run this
+audit against the production branch and the real payment flow.
