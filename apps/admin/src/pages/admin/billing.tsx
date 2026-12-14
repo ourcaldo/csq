@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -11,9 +11,10 @@ import { withAdminAuth } from "@/lib/admin-auth";
 import { useAdminApi, adminFetch } from "@/lib/admin-api";
 
 // Billing & revenue ledger (template viewBilling 1:1): financial telemetry
-// strip, tab navigation (invoices / upgrade requests / bank & terms), inline
-// settle-payment bar, destructive voids via the confirm dialog. The invoice
-// composer lives at /admin/billing/new-invoice.
+// strip, tab navigation (invoices / upgrade requests), inline settle-payment
+// bar, destructive voids via the confirm dialog. The invoice composer lives at
+// /admin/billing/new-invoice. Bank & payment terms moved to
+// /admin/financial (owner request 2026-12-14).
 
 type Invoice = {
   id: string;
@@ -38,13 +39,6 @@ type Request = {
   status: "NEW" | "CONTACTED" | "DONE" | "REJECTED";
   createdAt: string;
 };
-type Settings = {
-  bankName: string | null;
-  bankAccountNumber: string | null;
-  bankAccountHolder: string | null;
-  dueDays: number;
-  graceDays: number;
-};
 
 export const getServerSideProps = withAdminAuth(async () => ({ props: {} }));
 
@@ -65,26 +59,11 @@ export default function BillingPage() {
   const { data: requestsData, refresh: refreshRequests } = useAdminApi<{ items: Request[] }>(
     "/api/admin/plan-requests"
   );
-  const { data: settings, refresh: refreshSettings } = useAdminApi<Settings>("/api/admin/billing-settings");
 
-  const [tab, setTab] = useState<"invoices" | "requests" | "settings">("invoices");
+  const [tab, setTab] = useState<"invoices" | "requests">("invoices");
   const [busy, setBusy] = useState<string | null>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [settingsForm, setSettingsForm] = useState({
-    bankName: "", bankAccountNumber: "", bankAccountHolder: "", dueDays: "7", graceDays: "7",
-  });
-
-  useEffect(() => {
-    if (!settings) return;
-    setSettingsForm({
-      bankName: settings.bankName ?? "",
-      bankAccountNumber: settings.bankAccountNumber ?? "",
-      bankAccountHolder: settings.bankAccountHolder ?? "",
-      dueDays: String(settings.dueDays),
-      graceDays: String(settings.graceDays),
-    });
-  }, [settings]);
 
   const invoices = data?.items ?? [];
   const needs = data?.needsInvoice ?? [];
@@ -151,29 +130,6 @@ export default function BillingPage() {
     }
   }
 
-  async function saveSettings(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setBusy("settings");
-    setActionError(null);
-    try {
-      await adminFetch("/api/admin/billing-settings", "PUT", {
-        bankName: settingsForm.bankName || null,
-        bankAccountNumber: settingsForm.bankAccountNumber || null,
-        bankAccountHolder: settingsForm.bankAccountHolder || null,
-        dueDays: parseInt(settingsForm.dueDays, 10) || 7,
-        graceDays: parseInt(settingsForm.graceDays, 10) || 0,
-      });
-      showToast("Bank & payment terms saved");
-      refreshSettings();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to save the settings.");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  const inpCls = "mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-card px-3 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none";
-
   return (
     <AdminShell title="Billing">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -230,9 +186,6 @@ export default function BillingPage() {
         </button>
         <button type="button" onClick={() => setTab("requests")} className={`tab-btn ${tab === "requests" ? "active" : ""}`}>
           Upgrade Requests ({requests.length})
-        </button>
-        <button type="button" onClick={() => setTab("settings")} className={`tab-btn ${tab === "settings" ? "active" : ""}`}>
-          Bank &amp; Terms
         </button>
       </div>
 
@@ -447,90 +400,6 @@ export default function BillingPage() {
             </tbody>
           </table>
         </div>
-      )}
-
-      {tab === "settings" && (
-        <form onSubmit={saveSettings} className="divide-y divide-slate-200">
-          <div className="grid grid-cols-1 gap-y-4 py-6 md:grid-cols-12 md:gap-x-8">
-            <div className="md:col-span-4">
-              <span className="text-xs font-semibold text-slate-900">Settlement Bank Account</span>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Displayed on tenant billing pages for manual bank transfer settlement.
-              </p>
-            </div>
-            <div className="grid max-w-2xl grid-cols-1 gap-3.5 sm:grid-cols-3 md:col-span-8">
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Bank Name</label>
-                <input
-                  type="text"
-                  value={settingsForm.bankName}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, bankName: e.target.value })}
-                  placeholder="BCA"
-                  className={inpCls}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Account Number</label>
-                <input
-                  type="text"
-                  value={settingsForm.bankAccountNumber}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, bankAccountNumber: e.target.value })}
-                  placeholder="1234567890"
-                  className={`${inpCls} font-mono`}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Account Holder</label>
-                <input
-                  type="text"
-                  value={settingsForm.bankAccountHolder}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, bankAccountHolder: e.target.value })}
-                  placeholder="PT CSQ Indonesia"
-                  className={inpCls}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-y-4 py-6 md:grid-cols-12 md:gap-x-8">
-            <div className="md:col-span-4">
-              <span className="text-xs font-semibold text-slate-900">Net Payment &amp; Grace Window</span>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Days before an issued invoice becomes overdue and grace period prior to auto-suspension.
-              </p>
-            </div>
-            <div className="grid max-w-xs grid-cols-2 gap-3.5 md:col-span-8">
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Due Days</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={90}
-                  value={settingsForm.dueDays}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, dueDays: e.target.value })}
-                  className={`${inpCls} font-mono`}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Grace Days</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={90}
-                  value={settingsForm.graceDays}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, graceDays: e.target.value })}
-                  className={`${inpCls} font-mono`}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-5">
-            <button type="submit" disabled={busy === "settings"} className={btnPrimary("px-4 py-2")}>
-              {busy === "settings" ? "Saving..." : "Save Billing Settings"}
-            </button>
-          </div>
-        </form>
       )}
     </AdminShell>
   );

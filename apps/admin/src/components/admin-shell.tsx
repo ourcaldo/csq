@@ -51,6 +51,15 @@ const MAIN_NAV: { group: string; items: { href: string; label: string; icon: Rea
     ],
   },
   {
+    // Owner request 2026-12-14: Plans and Billing are working pages, not
+    // settings; they belong on the main sidebar.
+    group: "Monetization",
+    items: [
+      { href: "/admin/plans", label: "Plans & Usage", icon: <Tag size={16} /> },
+      { href: "/admin/billing", label: "Billing & Invoices", icon: <Receipt size={16} /> },
+    ],
+  },
+  {
     group: "Operations",
     items: [
       { href: "/admin/operations", label: "Operations", icon: <Pulse size={16} /> },
@@ -62,10 +71,11 @@ const MAIN_NAV: { group: string; items: { href: string; label: string; icon: Rea
 
 const SETTINGS_NAV: { group: string; items: { href: string; label: string; icon: ReactNode }[] }[] = [
   {
-    group: "Monetization & Quotas",
+    // Owner request 2026-12-14: bank + payment terms stay platform
+    // configuration, under the Financial label.
+    group: "Financial",
     items: [
-      { href: "/admin/plans", label: "Plans & Usage", icon: <Tag size={16} /> },
-      { href: "/admin/billing", label: "Billing & Invoices", icon: <Receipt size={16} /> },
+      { href: "/admin/financial", label: "Bank & Terms", icon: <Coins size={16} /> },
     ],
   },
   {
@@ -77,7 +87,7 @@ const SETTINGS_NAV: { group: string; items: { href: string; label: string; icon:
   },
 ];
 
-const SETTINGS_ROUTES = ["/admin/plans", "/admin/billing", "/admin/email", "/admin/admins"];
+const SETTINGS_ROUTES = ["/admin/financial", "/admin/email", "/admin/admins"];
 
 function isActive(pathname: string, href: string): boolean {
   return href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
@@ -302,7 +312,7 @@ export function AdminShell({ title, children }: { title: string; children: React
         {!isSettings && (
           <div className="border-t border-slate-200 p-3">
             <Link
-              href="/admin/plans"
+              href="/admin/financial"
               className="flex items-center justify-between rounded-lg px-3 py-2 text-[13px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900"
             >
               <span className="flex items-center gap-2.5">

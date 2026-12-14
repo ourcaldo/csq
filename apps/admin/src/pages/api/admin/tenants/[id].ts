@@ -70,6 +70,9 @@ export default async function handler(
       return res.status(200).json(apiOk({
         id: tenant.id, name: tenant.name, slug: tenant.slug, status: tenant.status,
         createdAt: tenant.createdAt.toISOString(),
+        // Owner request 2026-12-14: the tenant profile is the only place a
+        // plan is assigned, so the detail payload carries the current plan.
+        planId: tenant.planId,
         userCount: users.length, channelCount: channels.length,
         conversationCount, messageCount30d,
         mediaBytes: mediaAssets._sum.byteSize ?? 0,

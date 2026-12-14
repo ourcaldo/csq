@@ -10,8 +10,10 @@ import { withAdminAuth } from "@/lib/admin-auth";
 import { useAdminApi, adminFetch } from "@/lib/admin-api";
 
 // Tenant workspace inspector (template viewTenantDetail 1:1): telemetry
-// strip, users table with inline password reset bar, three-column agents/
-// channels/sources panel, destructive delete via the shared confirm dialog.
+// strip, subscription plan assignment (owner request 2026-12-14: the only
+// place a plan is assigned), users table with inline password reset bar,
+// three-column agents/channels/sources panel, destructive delete via the
+// shared confirm dialog.
 
 type Detail = {
   id: string;
@@ -19,6 +21,7 @@ type Detail = {
   slug: string;
   status: string;
   createdAt: string;
+  planId: string | null;
   userCount: number;
   channelCount: number;
   conversationCount: number;
@@ -38,11 +41,35 @@ export const getServerSideProps = withAdminAuth<{ id: string }>(async (ctx) => (
 export default function TenantDetailPage({ id }: { id: string }) {
   const router = useRouter();
   const { data, loading, error, refresh } = useAdminApi<Detail>(`/api/admin/tenants/${id}`);
+  const { data: plansData } = useAdminApi<{ items: { id: string; name: string; priceIdr: number }[] }>(
+    "/api/admin/plans"
+  );
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [resetUser, setResetUser] = useState<{ id: string; email: string } | null>(null);
   const [resetting, setResetting] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
+  const [planBusy, setPlanBusy] = useState(false);
+
+  // Owner request 2026-12-14: plan assignment lives here, on the tenant
+  // profile - never on the usage table.
+  async function changePlan(planId: string) {
+    if (!data || planBusy) return;
+    setPlanBusy(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await adminFetch("/api/admin/plans", "PATCH", { tenantId: id, planId: planId || null });
+      const planName = (plansData?.items ?? []).find((p) => p.id === planId)?.name;
+      setNotice(planName ? `Plan set to ${planName}.` : "Plan cleared: workspace is on Free.");
+      showToast("Tenant plan updated");
+      refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to change the plan.");
+    } finally {
+      setPlanBusy(false);
+    }
+  }
 
   async function toggleStatus() {
     if (!data || statusBusy) return;
@@ -201,6 +228,41 @@ export default function TenantDetailPage({ id }: { id: string }) {
             <div className="border-t border-slate-200 py-3.5 sm:border-t-0 sm:pl-5">
               <p className="text-[11px] font-medium text-slate-400">Media Footprint</p>
               <p className="mt-1 font-mono text-lg font-semibold text-slate-900">{bytes(d.mediaBytes)}</p>
+            </div>
+          </div>
+
+          {/* Subscription plan - the only place a plan is assigned. */}
+          <div className="border-b border-slate-200 py-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Subscription Plan
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Current tier:{" "}
+                  <span className="font-semibold text-slate-900">
+                    {(plansData?.items ?? []).find((p) => p.id === d.planId)?.name ?? "Free"}
+                  </span>
+                  . Changing the plan takes effect immediately and is audit-logged.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  key={d.planId ?? "free"}
+                  disabled={planBusy}
+                  defaultValue={d.planId ?? ""}
+                  onChange={(e) => void changePlan(e.target.value)}
+                  className="h-8 rounded-md border border-slate-300 bg-card px-2.5 text-xs text-slate-800 focus:border-emerald-600 focus:outline-none disabled:opacity-40"
+                >
+                  <option value="">Free (no plan)</option>
+                  {(plansData?.items ?? []).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                {planBusy && <span className="text-xs text-slate-400">Applying...</span>}
+              </div>
             </div>
           </div>
 

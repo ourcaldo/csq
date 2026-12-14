@@ -3,13 +3,13 @@ import Link from "next/link";
 import { Plus } from "@phosphor-icons/react";
 import { AdminShell } from "@/components/admin-shell";
 import { idr, bytes, btnPrimary } from "@/components/console";
-import { showToast } from "@/components/toast";
 import { withAdminAuth } from "@/lib/admin-auth";
-import { useAdminApi, adminFetch } from "@/lib/admin-api";
+import { useAdminApi } from "@/lib/admin-api";
 
 // Plans & quota utilization (template viewPlans 1:1): tier catalog + current
-// cycle consumption with inline per-tenant plan assignment. The editor lives
-// at /admin/plans/new and /admin/plans/edit/[id].
+// cycle consumption. The editor lives at /admin/plans/new and
+// /admin/plans/edit/[id]; assigning a plan to a tenant happens on the tenant
+// profile page (owner request 2026-12-14).
 
 type Plan = {
   id: string;
@@ -46,27 +46,13 @@ function limitLabel(v: number | null): string {
 export const getServerSideProps = withAdminAuth(async () => ({ props: {} }));
 
 export default function PlansPage() {
-  const { data: plansData, refresh: refreshPlans } = useAdminApi<{ items: Plan[] }>("/api/admin/plans");
-  const { data: usageData, refresh: refreshUsage } = useAdminApi<{ items: UsageItem[]; monthStart: string }>(
+  const { data: plansData } = useAdminApi<{ items: Plan[] }>("/api/admin/plans");
+  const { data: usageData } = useAdminApi<{ items: UsageItem[]; monthStart: string }>(
     "/api/admin/usage"
   );
-  const [busy, setBusy] = useState<string | null>(null);
 
   const plans = plansData?.items ?? [];
   const usage = usageData?.items ?? [];
-
-  async function assignPlan(tenantId: string, tenantName: string, planId: string) {
-    setBusy(tenantId);
-    try {
-      await adminFetch("/api/admin/plans", "PATCH", { tenantId, planId: planId || null });
-      const planName = plans.find((p) => p.id === planId)?.name;
-      showToast(planName ? `Assigned ${planName} to ${tenantName}` : `Cleared plan for ${tenantName}`);
-      refreshPlans();
-      refreshUsage();
-    } finally {
-      setBusy(null);
-    }
-  }
 
   const monthLabel = usageData
     ? new Date(usageData.monthStart).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
@@ -160,19 +146,11 @@ export default function PlansPage() {
                 <tr key={u.tenantId} className="hover:bg-slate-50/80">
                   <td className="py-3.5 pr-4 font-semibold text-slate-900">{u.tenantName}</td>
                   <td className="px-3 py-3.5">
-                    <select
-                      disabled={busy === u.tenantId}
-                      onChange={(e) => void assignPlan(u.tenantId, u.tenantName, e.target.value)}
-                      defaultValue={usage.find((x) => x.tenantId === u.tenantId)?.planId ?? ""}
-                      className="h-7 rounded border border-slate-300 bg-card px-2 text-xs text-slate-800 focus:border-emerald-600 focus:outline-none"
-                    >
-                      <option value="">- No Plan -</option>
-                      {plans.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
+                    {/* Owner request 2026-12-14: plan assignment happens on the
+                        tenant profile, never from the usage table. */}
+                    <span className="text-slate-700">
+                      {plans.find((p) => p.id === u.planId)?.name ?? "- No Plan -"}
+                    </span>
                   </td>
                   <td className="px-3 py-3.5 text-right font-mono tabular-nums">
                     {u.mau.toLocaleString("en-GB")}
