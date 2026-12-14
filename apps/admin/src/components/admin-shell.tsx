@@ -46,7 +46,6 @@ const MAIN_NAV: { group: string; items: { href: string; label: string; icon: Rea
       { href: "/admin", label: "Overview", icon: <SquaresFour size={16} /> },
       { href: "/admin/tenants", label: "Tenants", icon: <Storefront size={16} />, countKey: "tenants" },
       { href: "/admin/channels", label: "Channels", icon: <ChatCircleDots size={16} />, countKey: "channels" },
-      { href: "/admin/api-keys", label: "API Keys", icon: <Key size={16} />, countKey: "apiKeys" },
       { href: "/admin/llm-usage", label: "LLM Usage", icon: <Coins size={16} /> },
     ],
   },
@@ -132,7 +131,6 @@ export function AdminShell({ title, children }: { title: string; children: React
   // Fleet counts + health for the sidebar badges and header pill.
   const { data: tenantsData } = useAdminApi<{ items: { status: string }[]; total: number }>("/api/admin/tenants");
   const { data: channelsData } = useAdminApi<{ items: { status: string }[] }>("/api/admin/channels");
-  const { data: apiKeysData } = useAdminApi<{ items: { revokedAt: string | null }[] }>("/api/admin/api-keys");
   const { data: opsData } = useAdminApi<{
     failedMessages: { id: string }[];
     health: { db: { ok: boolean; ms: number } };
@@ -141,8 +139,7 @@ export function AdminShell({ title, children }: { title: string; children: React
   const counts = useMemo(() => ({
     tenants: tenantsData?.total ?? tenantsData?.items.length ?? 0,
     channels: channelsData?.items.length ?? 0,
-    apiKeys: (apiKeysData?.items ?? []).filter((k) => !k.revokedAt).length,
-  }), [tenantsData, channelsData, apiKeysData]);
+  }), [tenantsData, channelsData]);
   const failedCount = opsData?.failedMessages.length ?? 0;
   const connected = (channelsData?.items ?? []).filter((c) => c.status === "CONNECTED").length;
   const dbMs = opsData?.health.db.ok ? `${opsData.health.db.ms}ms DB` : "DB down";
