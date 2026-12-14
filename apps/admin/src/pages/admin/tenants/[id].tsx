@@ -38,6 +38,12 @@ export const getServerSideProps = withAdminAuth<{ id: string }>(async (ctx) => (
   props: { id: String(ctx.params?.id ?? "") },
 }));
 
+// Owner request 2026-12-14: two Baileys channels looked identical; the list
+// now pairs the provider label with the channel id.
+function channelLabel(provider: string): string {
+  return provider === "CLOUD_API" ? "Cloud API" : provider.charAt(0) + provider.slice(1).toLowerCase();
+}
+
 export default function TenantDetailPage({ id }: { id: string }) {
   const router = useRouter();
   const { data, loading, error, refresh } = useAdminApi<Detail>(`/api/admin/tenants/${id}`);
@@ -359,8 +365,12 @@ export default function TenantDetailPage({ id }: { id: string }) {
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Channels ({d.channels.length})</h3>
               <div className="mt-3 divide-y divide-slate-100">
                 {d.channels.map((c) => (
-                  <div key={c.id} className="flex items-center justify-between py-2 text-xs">
-                    <span className="font-mono text-slate-800">{c.provider}</span>
+                  <div key={c.id} className="flex items-center justify-between gap-3 py-2 text-xs">
+                    <span className="min-w-0 break-all">
+                      <span className="font-medium text-slate-800">{channelLabel(c.provider)}</span>
+                      <span className="text-slate-400"> - </span>
+                      <span className="font-mono text-[10px] text-slate-500">{c.id}</span>
+                    </span>
                     <StatusLabel tone={c.status === "CONNECTED" ? "ok" : "bad"}>
                       {c.status === "CONNECTED" ? "Connected" : "Disconnected"}
                     </StatusLabel>
