@@ -138,6 +138,8 @@ function serializeOutcome(o: ExecuteOutcome): string {
       return JSON.stringify(o.result);
     case "permission_denied":
       return "Permission denied: this action is not enabled for the agent.";
+    case "feature_disabled":
+      return `Feature disabled: ${o.message}`;
     case "approval_required":
       return JSON.stringify({
         approvalRequired: true,

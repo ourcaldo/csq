@@ -2,6 +2,7 @@ import { Prisma, StageKind } from "@prisma/client";
 import prisma from "@csq/core/lib/db";
 import { logAction } from "@csq/core/lib/audit";
 import { HttpError } from "@csq/core/lib/queries";
+import { getTenantEntitlements } from "@csq/core/lib/entitlements";
 
 // Pipeline / deal-stage core logic (SDD §4.4 pattern). One pipeline per tenant,
 // lazily seeded from the default template. The AI agent and humans both move a
@@ -200,6 +201,12 @@ export async function ensureInitialDeal(args: {
   tenantId: string;
   conversationId: string;
 }): Promise<void> {
+  // Plan gate (owner request 2026-12-14): the pipeline is a premium feature.
+  // A Free tenant must not accrue deal rows; skipping is silent by design so
+  // inbound ingest and API sends never fail on a pipeline write.
+  const entitlements = await getTenantEntitlements(args.tenantId);
+  if (!entitlements.features.includes("pipeline")) return;
+
   const conversation = await prisma.conversation.findFirst({
     where: { id: args.conversationId, tenantId: args.tenantId },
     select: { contactId: true },

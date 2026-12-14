@@ -3,6 +3,7 @@ import prisma from "@csq/core/lib/db";
 import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
 import { requireAdmin } from "@/lib/admin-auth";
 import { systemRaw, withSystemContext } from "@csq/core/lib/tenant-context";
+import { FREE_ENTITLEMENTS } from "@csq/core/lib/entitlements";
 
 // Usage metering (PRD 14). Credits come from the AiCreditUsage ledger, MAU
 // from unique inbound senders this month, channels from CONNECTED rows only.
@@ -22,7 +23,7 @@ export default async function handler(
     const now = new Date();
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 
-    const [tenants, creditRows, mediaBytes, staffCounts, channelCounts, mauRows, llmRows] =
+    const [tenants, creditRows, mediaBytes, staffCounts, channelCounts, agentCounts, mauRows, llmRows] =
       await Promise.all([
         prisma.tenant.findMany({
           orderBy: { createdAt: "asc" },
@@ -34,6 +35,8 @@ export default async function handler(
                 mauLimit: true,
                 staffLimit: true,
                 channelLimit: true,
+                agentLimit: true,
+                mediaBytesLimit: true,
               },
             },
           },
@@ -54,6 +57,7 @@ export default async function handler(
           where: { status: "CONNECTED" },
           _count: { id: true },
         }),
+        prisma.agent.groupBy({ by: ["tenantId"], _count: { id: true } }),
         systemRaw(
           prisma.$queryRaw<{ tenantId: string; count: bigint }[]>`
             SELECT m."tenantId", count(DISTINCT c."customerPhone") AS count
@@ -77,6 +81,7 @@ export default async function handler(
     const mediaMap = new Map(mediaBytes.map((m) => [m.tenantId, m._sum.byteSize ?? 0]));
     const staffMap = new Map(staffCounts.map((s) => [s.tenantId, s._count.id]));
     const channelMap = new Map(channelCounts.map((c) => [c.tenantId, c._count.id]));
+    const agentMap = new Map(agentCounts.map((a) => [a.tenantId, a._count.id]));
     const mauMap = new Map(mauRows.map((r) => [r.tenantId, Number(r.count)]));
     const replyMap = new Map<string, number>();
     const scenarioMap = new Map<string, number>();
@@ -170,19 +175,29 @@ export default async function handler(
       const agentReplies = replyMap.get(t.id) ?? 0;
       const scenarioCredits = scenarioMap.get(t.id) ?? 0;
       const creditsUsed = agentReplies + scenarioCredits;
-      const creditsLimit = t.plan?.aiCreditsPerMonth ?? null;
+      // A planless tenant runs on the Free tier (owner request 2026-12-14:
+      // the table shows the real limits in force, not blanks). On a plan,
+      // NULL still means unlimited.
+      const creditsLimit = t.plan
+        ? t.plan.aiCreditsPerMonth
+        : FREE_ENTITLEMENTS.aiCreditsPerMonth;
       const mau = mauMap.get(t.id) ?? 0;
-      const mauLimit = t.plan?.mauLimit ?? null;
+      const mauLimit = t.plan ? t.plan.mauLimit : FREE_ENTITLEMENTS.mauLimit;
       const staff = staffMap.get(t.id) ?? 0;
-      const staffLimit = t.plan?.staffLimit ?? null;
+      const staffLimit = t.plan ? t.plan.staffLimit : FREE_ENTITLEMENTS.staffLimit;
       const channelCount = channelMap.get(t.id) ?? 0;
-      const channelLimit = t.plan?.channelLimit ?? null;
+      const channelLimit = t.plan ? t.plan.channelLimit : FREE_ENTITLEMENTS.channelLimit;
+      const agentCount = agentMap.get(t.id) ?? 0;
+      const agentLimit = t.plan ? t.plan.agentLimit : FREE_ENTITLEMENTS.agentLimit;
+      const mediaLimit = t.plan ? t.plan.mediaBytesLimit : FREE_ENTITLEMENTS.mediaBytesLimit;
 
       return {
         tenantId: t.id,
         tenantName: t.name,
         planName: t.plan?.name ?? null,
         planId: t.planId,
+        // Owner request 2026-12-14: the overdue stash is visible to operators.
+        overduePlanId: t.overduePlanId,
         mau,
         mauLimit,
         mauOver: mauLimit !== null && mau > mauLimit,
@@ -197,7 +212,12 @@ export default async function handler(
         channelCount,
         channelLimit,
         channelOver: channelLimit !== null && channelCount > channelLimit,
+        agentCount,
+        agentLimit,
+        agentOver: agentLimit !== null && agentCount > agentLimit,
         mediaBytes: mediaMap.get(t.id) ?? 0,
+        mediaLimit,
+        mediaOver: mediaLimit !== null && (mediaMap.get(t.id) ?? 0) > mediaLimit,
         llmCostIdr: llmCostByTenant.get(t.id) ?? 0,
       };
     });

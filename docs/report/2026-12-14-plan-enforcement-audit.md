@@ -103,3 +103,40 @@ dropped).
 5. Move the scenario trigger gate before run-row creation.
 6. Re-check campaign feature per delivery batch.
 7. Add agentLimit/mediaBytesLimit + agent counts to the admin usage table.
+
+## Implementation (2026-12-14, same day)
+
+Items 1, 2, 4, 5, 6, 7 implemented plus the smaller items; item 3 was
+resolved as enforce-at-intake (see below). Detail:
+
+- Baileys pair-time channel gate: `enforceChannelLimit` in
+  services/baileys.ts, called on socket open before CONNECTED is written;
+  refused pairings audit `channel.limit_blocked` and close the socket.
+  Cloud API connect is unchanged (check-then-create race left as is).
+- Tool gateway: new `feature_disabled` ExecuteOutcome; the gate
+  (TOOL_FEATURE_GATE: deal -> pipeline) runs in executeTool, in
+  executeApprovedAction before the approval claim (a downgrade does not burn
+  the approval), and is serialized to the model / mapped to 403 in
+  /api/v1/tools. `ensureInitialDeal` skips silently without the pipeline
+  feature.
+- Inbound media now enforces the quota at intake (inbox.ts drops the image,
+  text flows on, console-warned); avatar fetch skips when the quota is full.
+  No delete API yet - the recovery gap remains open.
+- graceDays: billing-overdue.ts takes a graceDays parameter
+  (default 7 preserved); the tick reads BillingSetting.graceDays; the
+  financial.tsx label no longer claims an auto-suspension.
+- overduePlanId: shown on the admin tenant profile (amber notice with the
+  stashed plan name) and as an Overdue chip in the consumption table; the
+  admin plan PATCH clears the stash on manual assignment.
+- Scenario triggers check feature + credits before creating run rows (the
+  dedupKey is no longer swallowed); advances track the remaining balance
+  locally so one run can no longer overshoot the limit by ~200 nodes.
+- Campaign delivery re-checks the feature per run loop and pauses with the
+  same audit action as fire-time.
+- Admin usage table shows real limits (Free fallback for planless tenants),
+  agent counts, media limits and the overdue chip.
+
+Verification: tsc across all workspaces, lint, encoding, and a runnable
+graceDays math check pass. The full self-check-billing script needs the app
+DB role credentials, which this machine does not have - not run. MAU stays
+meter-only pending the owner's product decision.

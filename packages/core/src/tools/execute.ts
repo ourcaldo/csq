@@ -3,12 +3,52 @@ import prisma from "@csq/core/lib/db";
 import { getTool } from "@csq/core/tools";
 import { checkPermission } from "@csq/core/lib/permissions";
 import { logAction } from "@csq/core/lib/audit";
+import { getTenantEntitlements } from "@csq/core/lib/entitlements";
+import {
+  PLAN_FEATURE_LABELS,
+  type PlanFeature,
+} from "@csq/core/types/entitlements";
 import type {
   AuditEntryInput,
   ExecuteOutcome,
   ToolContext,
   ApprovalPayload,
 } from "@csq/core/types/tools";
+
+// Owner request 2026-12-14 (plan enforcement audit): a tool whose category
+// belongs to a premium module resolves the tenant's entitlements before it
+// runs. The Tool Gateway is the single choke point shared by the agent loop,
+// the approval executor and /api/v1/tools, so the gate lives here and cannot
+// be bypassed by a caller that forgets it.
+const TOOL_FEATURE_GATE: Partial<Record<string, PlanFeature>> = {
+  deal: "pipeline",
+};
+
+async function featureGate(
+  tenantId: string,
+  toolName: string,
+  category: string
+): Promise<ExecuteOutcome | null> {
+  const required = TOOL_FEATURE_GATE[category];
+  if (!required) return null;
+  const entitlements = await getTenantEntitlements(tenantId);
+  if (entitlements.features.includes(required)) return null;
+  await logAction({
+    tenantId,
+    agentId: null,
+    action: toolName,
+    entityType: category,
+    entityId: "",
+    approvalStatus: "NONE",
+    afterValue: { blocked: "feature_disabled", feature: required },
+  });
+  return {
+    kind: "feature_disabled",
+    message: `Fitur ${PLAN_FEATURE_LABELS[required]} tidak aktif di paket ${
+      entitlements.planName ?? "tenant"
+    }.`,
+  };
+}
 
 // JSON-safe coercion for Prisma Json inputs. Round-tripping through JSON
 // guarantees the value is JSON-serializable (drops undefined, converts Decimal
@@ -40,6 +80,10 @@ export async function executeTool(args: ExecuteArgs): Promise<ExecuteOutcome> {
   if (!tool) {
     return { kind: "tool_not_found" };
   }
+
+  // Plan gate: a tool in a feature-gated category needs the entitlement.
+  const blockedByFeature = await featureGate(args.tenantId, args.toolName, tool.category);
+  if (blockedByFeature) return blockedByFeature;
 
   const parsed = tool.parameters.safeParse(args.params);
   if (!parsed.success) {
@@ -190,6 +234,12 @@ export async function executeApprovedAction(
   if (!tool) {
     return { kind: "tool_not_found" };
   }
+
+  // Plan gate before the claim too: a downgrade since the approval was
+  // created must not execute a now-disabled feature, and must not burn the
+  // approval (it stays PENDING until the feature returns or it is rejected).
+  const blockedByFeature = await featureGate(args.tenantId, approval.action, tool.category);
+  if (blockedByFeature) return blockedByFeature;
 
   // Atomic claim BEFORE any side effect (audit run-1,
   // approval-resolution.race): flipping PENDING -> APPROVED with a

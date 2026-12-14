@@ -126,6 +126,10 @@ export default async function handler(
               `Agent does not have permission for ${toolName}`
             )
           );
+      case "feature_disabled":
+        return res
+          .status(403)
+          .json(apiError("FEATURE_DISABLED", outcome.message));
       case "approval_required": {
         // success:false carries data alongside (the approval payload) - SDD §5.1.
         const body: ApiResponse<ApprovalPayload> = {

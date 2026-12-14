@@ -139,8 +139,11 @@ export default async function handler(
       }
       const updated = await prisma.tenant.update({
         where: { id: parsed.data.tenantId },
-        data: { planId: parsed.data.planId },
-        select: { id: true, name: true, planId: true },
+        // Owner request 2026-12-14: a manual assignment supersedes the
+        // overdue-downgrade stash; a lingering overduePlanId would otherwise
+        // make the tick's restore path fight the operator's decision.
+        data: { planId: parsed.data.planId, overduePlanId: null },
+        select: { id: true, name: true, planId: true, overduePlanId: true },
       });
       await auditAdminAction({
         adminId: admin.adminId,        email: admin.email ?? "", action: "plan.assign",

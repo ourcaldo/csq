@@ -22,6 +22,7 @@ type Detail = {
   status: string;
   createdAt: string;
   planId: string | null;
+  overduePlanId: string | null;
   userCount: number;
   channelCount: number;
   conversationCount: number;
@@ -277,6 +278,13 @@ export default function TenantDetailPage({ id }: { id: string }) {
                   </span>
                   . Changing the plan takes effect immediately and is audit-logged.
                 </p>
+                {d.overduePlanId && (
+                  <p className="mt-2 rounded-md border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-800">
+                    Diturunkan otomatis ke Free karena tagihan jatuh tempo. Paket sebelumnya:{" "}
+                    <strong>{(plansData?.items ?? []).find((p) => p.id === d.overduePlanId)?.name ?? d.overduePlanId}</strong>.
+                    Paket dipulihkan otomatis setelah semua tagihan dibayar atau di-void, atau pilih paket baru di bawah.
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <select

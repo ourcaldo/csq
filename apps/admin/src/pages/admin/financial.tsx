@@ -125,7 +125,9 @@ export default function FinancialPage() {
           <div className="md:col-span-4">
             <span className="text-xs font-semibold text-slate-900">Net Payment &amp; Grace Window</span>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">
-              Days before an issued invoice becomes overdue and grace period prior to auto-suspension.
+              Due days: how long after an invoice is issued it becomes overdue.
+              Grace days: how many extra days past the due date a tenant keeps
+              its plan before it is automatically downgraded to Free.
             </p>
           </div>
           <div className="grid max-w-xs grid-cols-2 gap-3.5 md:col-span-8">

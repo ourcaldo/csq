@@ -27,6 +27,7 @@ type UsageItem = {
   tenantId: string;
   tenantName: string;
   planId: string | null;
+  overduePlanId: string | null;
   mau: number;
   mauLimit: number | null;
   creditsUsed: number;
@@ -35,7 +36,10 @@ type UsageItem = {
   staffLimit: number | null;
   channelCount: number;
   channelLimit: number | null;
+  agentCount: number;
+  agentLimit: number | null;
   mediaBytes: number;
+  mediaLimit: number | null;
   llmCostIdr: number;
 };
 
@@ -136,7 +140,7 @@ export default function PlansPage() {
                 <th className="px-3 py-3">Assigned Tier</th>
                 <th className="px-3 py-3 text-right">MAU</th>
                 <th className="px-3 py-3 text-right">AI Credits</th>
-                <th className="px-3 py-3 text-right">Staff / Channels</th>
+                <th className="px-3 py-3 text-right">Staff / Channels / Agents</th>
                 <th className="px-3 py-3 text-right">Media Storage</th>
                 <th className="py-3 pl-3 text-right">LLM Cost</th>
               </tr>
@@ -144,12 +148,19 @@ export default function PlansPage() {
             <tbody className="divide-y divide-slate-200 border-b border-slate-200">
               {usage.map((u) => (
                 <tr key={u.tenantId} className="hover:bg-slate-50/80">
-                  <td className="py-3.5 pr-4 font-semibold text-slate-900">{u.tenantName}</td>
+                  <td className="py-3.5 pr-4 font-semibold text-slate-900">
+                    {u.tenantName}
+                    {u.overduePlanId && (
+                      <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700">
+                        Overdue
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3 py-3.5">
                     {/* Owner request 2026-12-14: plan assignment happens on the
                         tenant profile, never from the usage table. */}
                     <span className="text-slate-700">
-                      {plans.find((p) => p.id === u.planId)?.name ?? "- No Plan -"}
+                      {plans.find((p) => p.id === u.planId)?.name ?? "Free"}
                     </span>
                   </td>
                   <td className="px-3 py-3.5 text-right font-mono tabular-nums">
@@ -163,9 +174,14 @@ export default function PlansPage() {
                     )}
                   </td>
                   <td className="px-3 py-3.5 text-right font-mono tabular-nums">
-                    {u.staff}/{u.staffLimit ?? "∞"} - {u.channelCount}/{u.channelLimit ?? "∞"}
+                    {u.staff}/{u.staffLimit ?? "∞"} - {u.channelCount}/{u.channelLimit ?? "∞"} - {u.agentCount}/{u.agentLimit ?? "∞"}
                   </td>
-                  <td className="px-3 py-3.5 text-right font-mono text-slate-600 tabular-nums">{bytes(u.mediaBytes)}</td>
+                  <td className="px-3 py-3.5 text-right font-mono text-slate-600 tabular-nums">
+                    {bytes(u.mediaBytes)}{" "}
+                    <span className="text-slate-400">
+                      / {u.mediaLimit === null ? "∞" : bytes(u.mediaLimit)}
+                    </span>
+                  </td>
                   <td className="py-3.5 pl-3 text-right">
                     <Link
                       href="/admin/llm-usage"

@@ -133,6 +133,20 @@ async function startRunsForTrigger(
   // activation.
   if (!(await tenantActive(tenantId))) return;
 
+  // Owner request 2026-12-14 (plan enforcement audit): the feature and credit
+  // gates run BEFORE run rows are created, not only at advance time. Without
+  // this, a downgraded or creditless tenant accrued doomed RUNNING -> FAILED
+  // runs and consumed each trigger's dedupKey - the trigger was swallowed
+  // for nothing. Fail-open on the credit read, as everywhere else.
+  const entitlements = await getTenantEntitlements(tenantId);
+  if (!entitlements.features.includes("scenarios")) return;
+  try {
+    const credits = await getCreditStatus(tenantId);
+    if (credits.exhausted) return;
+  } catch (err) {
+    console.error(`[scenario] credit check failed for tenant ${tenantId}:`, err);
+  }
+
   // RLS context (PRD 16 SEC-1): scenario/run reads and writes below are this
   // tenant's. Event-bus callers inherit it anyway; entering it here keeps
   // the function safe in every caller.
@@ -326,6 +340,15 @@ async function advanceRunInner(run: ScenarioRunWithScenario): Promise<void> {
     return;
   }
 
+  // Owner request 2026-12-14 (plan enforcement audit): one advance can run up
+  // to 200 nodes. Re-reading the ledger per node would be one query per node,
+  // so the balance is tracked locally and decremented per successful charge -
+  // a tenant at N-1 credits can no longer burn the rest of the graph.
+  let creditsRemaining =
+    credits && credits.limit !== null
+      ? Math.max(0, credits.limit - credits.used)
+      : Number.POSITIVE_INFINITY;
+
   const graphParsed = scenarioGraphSchema.safeParse(run.scenario.graph);
   if (!graphParsed.success) {
     await failRun(run.id, run.tenantId, "Graph tidak valid saat runtime.");
@@ -374,12 +397,21 @@ async function advanceRunInner(run: ScenarioRunWithScenario): Promise<void> {
       // Charge the module before it executes: the work (including any LLM
       // call) is about to run. Trigger and end are not billable.
       if (node.type !== "trigger" && node.type !== "end") {
+        if (creditsRemaining <= 0) {
+          await failRun(
+            run.id,
+            run.tenantId,
+            "Kredit AI bulan ini habis di paket tenant."
+          );
+          return;
+        }
         try {
           await chargeCredits({
             tenantId: run.tenantId,
             source: "SCENARIO_MODULE",
             refId: step.id,
           });
+          creditsRemaining -= 1;
         } catch (err) {
           // M12: fail-open, mirroring the credit check above - a transient
           // ledger error must not fail the whole run.

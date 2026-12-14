@@ -27,6 +27,9 @@ import { isVisionImage } from "@csq/core/lib/vision";
 import { loadDbAuthState, getPnForLid, getLidForPn, storeLidPnMapping } from "@csq/core/lib/baileys-auth-db";
 import { reconcileLidConversation } from "@csq/core/lib/inbox";
 import { acquireSystemLease, releaseSystemLease } from "@csq/core/lib/system-lock";
+import { checkMediaQuota } from "@csq/core/lib/media-quota";
+import { getTenantEntitlements } from "@csq/core/lib/entitlements";
+import { logAction } from "@csq/core/lib/audit";
 import type { Channel } from "@prisma/client";
 import type {
   BaileysConfig,
@@ -56,6 +59,39 @@ import type {
 
 const logger = pino({ level: "silent" });
 
+// Owner request 2026-12-14 (plan enforcement audit): the connect route checks
+// channelLimit before a row exists, but Baileys channels are created
+// DISCONNECTED and only become CONNECTED when the socket opens - so this
+// pair-time gate is the authoritative one. Reconnects of an already-CONNECTED
+// channel always pass (it counts itself toward the limit).
+async function enforceChannelLimit(
+  channel: Channel
+): Promise<{ ok: true } | { ok: false; tenantId: string; limit: number }> {
+  if (channel.status === "CONNECTED") return { ok: true };
+  const entitlements = await getTenantEntitlements(channel.tenantId);
+  if (entitlements.channelLimit === null) return { ok: true };
+  const active = await prisma.channel.count({
+    where: {
+      tenantId: channel.tenantId,
+      status: "CONNECTED",
+      id: { not: channel.id },
+    },
+  });
+  if (active < entitlements.channelLimit) return { ok: true };
+  await prisma.channel
+    .update({ where: { id: channel.id }, data: { status: "DISCONNECTED" } })
+    .catch(() => undefined);
+  await logAction({
+    tenantId: channel.tenantId,
+    agentId: null,
+    action: "channel.limit_blocked",
+    entityType: "Channel",
+    entityId: channel.id,
+    approvalStatus: "NONE",
+    afterValue: { limit: entitlements.channelLimit, active },
+  }).catch(() => undefined);
+  return { ok: false, tenantId: channel.tenantId, limit: entitlements.channelLimit };
+}
 // WhatsApp 405-rejects handshakes that declare a stale WA Web version
 // (client_too_old; WhiskeySockets/Baileys #2679: on 2026-11-30 22:46 UTC
 // WhatsApp raised the floor past the maintainers' 2.3000.1043857760 and every
@@ -227,6 +263,14 @@ export async function fetchContactAvatar(params: {
     }
     const bytes = Buffer.from(await res.arrayBuffer());
     if (bytes.length === 0 || bytes.length > AVATAR_MAX_BYTES) {
+      avatarFailedPhones.add(`${params.tenantId}:${params.phone}`);
+      return;
+    }
+    // Plan gate (owner request 2026-12-14): avatars count toward the tenant
+    // media quota; skip fetching when the quota is full instead of pushing
+    // the tenant further over the limit from an unblockable path.
+    const quota = await checkMediaQuota(params.tenantId, bytes.length);
+    if (!quota.allowed) {
       avatarFailedPhones.add(`${params.tenantId}:${params.phone}`);
       return;
     }
@@ -664,7 +708,7 @@ async function connectBaileysChannelInner(
     };
     sockets.set(channel.id, entry);
 
-    sock.ev.on("connection.update", (update) => {
+    sock.ev.on("connection.update", async (update) => {
       console.log(
         `[baileys:${channel.id}] connection.update`,
         JSON.stringify({
@@ -692,6 +736,24 @@ async function connectBaileysChannelInner(
           reconnectTimers.delete(channel.id);
         }
         console.log(`[baileys:${channel.id}] OPEN - marking channel CONNECTED`);
+        // Plan gate (owner request 2026-12-14): Baileys channels are created
+        // DISCONNECTED, so the connect-route check never saw them; this
+        // socket-open is the real pairing moment. Re-check channelLimit
+        // HERE - a tenant over its limit must not gain another CONNECTED
+        // channel by scanning a QR. Reconnects of an already-CONNECTED
+        // channel always pass (it counts itself in the limit).
+        const gate = await enforceChannelLimit(channel);
+        if (!gate.ok) {
+          console.warn(
+            `[baileys:${channel.id}] pairing refused: channel limit ${gate.limit} reached for tenant ${gate.tenantId}`
+          );
+          try {
+            sock.end(new Error("channel_limit_reached"));
+          } catch {
+            /* best-effort close */
+          }
+          return;
+        }
         // PRD 15: capture the paired number on open. sock.user.id is the
         // logged-in JID ("62812...@s.whatsapp.net"); the bare digits are the
         // channel's display number and provider identity (externalId).

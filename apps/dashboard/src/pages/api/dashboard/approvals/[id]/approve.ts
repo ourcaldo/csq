@@ -64,6 +64,10 @@ export default async function handler(
         return res
           .status(403)
           .json(apiError("PERMISSION_DENIED", "Approval belongs to another tenant"));
+      case "feature_disabled":
+        // The plan no longer includes this tool's feature; the approval stays
+        // PENDING so it can be executed after an upgrade or rejected by hand.
+        return res.status(403).json(apiError("FEATURE_DISABLED", outcome.message));
       case "tool_not_found":
         return res
           .status(404)

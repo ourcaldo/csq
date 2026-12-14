@@ -3,6 +3,7 @@ import type { Conversation, Message } from "@prisma/client";
 import prisma from "@csq/core/lib/db";
 import { HttpError } from "@csq/core/lib/queries";
 import { logAction } from "@csq/core/lib/audit";
+import { checkMediaQuota } from "@csq/core/lib/media-quota";
 import { withTenantContext } from "@csq/core/lib/tenant-context";
 import { sendInboundPush } from "@csq/core/lib/push-notify";
 import { enqueueOutbound, awaitOutbound } from "@csq/core/lib/outbox";
@@ -416,16 +417,28 @@ export async function recordInboundMessage(input: {
     // Inbound image bytes become a MediaAsset; the Message links it via
     // mediaId so the inbox renders the photo. A failed download keeps the
     // "[image]" placeholder body.
+    // Plan gate (owner request 2026-12-14): a tenant over its
+    // mediaBytesLimit stores no new inbound media - the customer image is
+    // dropped (the text body keeps flowing) instead of silently pushing the
+    // tenant further over the quota. Uploads were already blocked at the
+    // limit; this closes the inbound bypass that could deadlock the tenant.
     if (input.media) {
-      const asset = await prisma.mediaAsset.create({
-        data: {
-          tenantId: input.tenantId,
-          mimeType: input.media.mimeType,
-          byteSize: input.media.bytes.length,
-          data: input.media.bytes,
-        },
-      });
-      mediaId = asset.id;
+      const quota = await checkMediaQuota(input.tenantId, input.media.bytes.length);
+      if (quota.allowed) {
+        const asset = await prisma.mediaAsset.create({
+          data: {
+            tenantId: input.tenantId,
+            mimeType: input.media.mimeType,
+            byteSize: input.media.bytes.length,
+            data: input.media.bytes,
+          },
+        });
+        mediaId = asset.id;
+      } else {
+        console.warn(
+          `[inbox] inbound media dropped for tenant ${input.tenantId}: quota ${quota.used}/${quota.limit}`
+        );
+      }
     }
     const body = input.body || (mediaId ? "" : "[image]");
     const message = await prisma.message.create({

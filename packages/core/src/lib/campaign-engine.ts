@@ -282,6 +282,29 @@ async function drainRunLoop(runId: string, tenantId: string): Promise<void> {
       })
     );
     if (!run) return;
+    // Owner request 2026-12-14 (plan enforcement audit): re-check the plan at
+    // deliver time, not only at fire time. A tenant downgraded between fire
+    // and delivery pauses here; the per-row PAUSED check then ends the queued
+    // rows as SKIPPED, so the run closes instead of delivering a premium
+    // feature the tenant no longer has.
+    if (run.campaign.status !== "PAUSED") {
+      const entitlements = await getTenantEntitlements(tenantId);
+      if (!entitlements.features.includes("campaigns")) {
+        await prisma.campaign.update({
+          where: { id: run.campaignId },
+          data: { status: "PAUSED" },
+        });
+        await logAction({
+          tenantId,
+          agentId: null,
+          action: "campaign.paused_plan",
+          entityType: "Campaign",
+          entityId: run.campaignId,
+          approvalStatus: "NONE",
+          afterValue: { reason: "Fitur kampanye tidak aktif di paket tenant (deliver-time)." },
+        });
+      }
+    }
     // Media bytes are loaded once per asset per run (a blast reuses the same
     // images; 5 MB x 50 recipients must not become 50 reads).
     const assetCache = new Map<string, MediaAsset | null>();

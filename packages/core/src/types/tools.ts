@@ -106,5 +106,6 @@ export type ExecuteOutcome =
   | { kind: "not_found"; message: string }
   | { kind: "validation_error"; message: string }
   | { kind: "permission_denied" }
+  | { kind: "feature_disabled"; message: string }
   | { kind: "approval_required"; payload: ApprovalPayload }
   | { kind: "internal_error"; message: string };

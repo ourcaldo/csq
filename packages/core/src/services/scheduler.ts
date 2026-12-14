@@ -27,7 +27,7 @@ import { processCampaigns } from "@csq/core/lib/campaign-engine";
 import { closeDueSnapshots } from "@csq/core/lib/kpi";
 import { parseAutoCloseConfig } from "@csq/core/lib/auto-close";
 import { logAction, toJsonValue } from "@csq/core/lib/audit";
-import { overdueCutoff } from "@csq/core/lib/billing-overdue";
+import { OVERDUE_GRACE_DAYS, overdueCutoff } from "@csq/core/lib/billing-overdue";
 
 // In-process periodic sync for Google Sheets sources (PRD §23A - no Redis/queue,
 // node-cron runs inside the Next.js server). Server-only: callers must invoke
@@ -409,7 +409,14 @@ export async function runBillingOverdueTick(): Promise<{
   downgraded: number;
   restored: number;
 }> {
-  const cutoff = overdueCutoff();
+  // Owner request 2026-12-14: the grace window comes from the admin
+  // Financial page (BillingSetting.graceDays) instead of the old hardcoded
+  // 7 days. Missing setting keeps the documented default.
+  const settings = await withSystemContext(async () =>
+    prisma.billingSetting.findUnique({ where: { id: "singleton" } })
+  );
+  const graceDays = settings?.graceDays ?? OVERDUE_GRACE_DAYS;
+  const cutoff = overdueCutoff(new Date(), graceDays);
 
   const overdue = await withSystemContext(async () =>
     prisma.tenant.findMany({

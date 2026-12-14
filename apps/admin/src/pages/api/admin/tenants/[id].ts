@@ -78,6 +78,7 @@ export default async function handler(
         // Owner request 2026-12-14: the tenant profile is the single place an
         // operator inspects a workspace, so its API keys are listed here too.
         planId: tenant.planId,
+        overduePlanId: tenant.overduePlanId,
         userCount: users.length, channelCount: channels.length,
         conversationCount, messageCount30d,
         mediaBytes: mediaAssets._sum.byteSize ?? 0,

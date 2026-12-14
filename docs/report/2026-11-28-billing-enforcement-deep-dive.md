@@ -1,5 +1,10 @@
 # Billing & Plan Enforcement Deep Dive (owner request 2026-11-28)
 
+> **Superseded 2026-12-14** by `docs/report/2026-12-14-plan-enforcement-audit.md`.
+> Two rows below were already stale at that date: the scenario credit stop
+> and the agentLimit gate were implemented 2026-11-28/29. Read the new audit
+> for the current state.
+
 Status: report only. No code changed. Two parallel read-only audits were run:
 every tenant dashboard action vs `getTenantEntitlements`/`credits.ts`, and
 every runtime spend path (worker, api, core engines) vs the plan. Evidence

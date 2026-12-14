@@ -140,13 +140,19 @@ async function main(): Promise<void> {
     );
 
     // PRD 14 amendment 2026-11-28: the overdue downgrade threshold is exactly
-    // 7 days past due (boundary is not overdue).
+    // 7 days past due (boundary is not overdue) by default; owner request
+    // 2026-12-14: the window is configurable via BillingSetting.graceDays.
     const now = new Date();
     check(
       "overdue threshold is 7 days past due",
       isInvoiceOverdue(new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000), now) &&
         !isInvoiceOverdue(new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000), now) &&
         !isInvoiceOverdue(new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000), now)
+    );
+    check(
+      "overdue threshold follows the configured grace days",
+      isInvoiceOverdue(new Date(now.getTime() - 4 * 24 * 60 * 60 * 1000), now, 3) &&
+        !isInvoiceOverdue(new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000), now, 3)
     );
 
     // Ledger idempotency: the same ref charges once.
