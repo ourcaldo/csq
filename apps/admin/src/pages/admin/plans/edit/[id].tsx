@@ -203,7 +203,7 @@ export default function PlanEditorPage({ editId }: { editId?: string }) {
                   onChange={(e) => setFeatured(e.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
                 />
-                Tampilkan sebagai "Most Popular" di halaman harga publik
+                Tampilkan sebagai &quot;Most Popular&quot; di halaman harga publik
               </label>
             </div>
           </div>
