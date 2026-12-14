@@ -24,6 +24,7 @@ import {
   Users,
   Wallet,
   ChatCircleDots,
+  HardDrive,
 } from "@phosphor-icons/react";
 import { cn } from "@csq/ui/lib/utils";
 import { Seo } from "@csq/ui/components/seo";
@@ -39,6 +40,7 @@ export type SettingsSectionKey =
   | "sesi"
   | "api"
   | "audit"
+  | "media"
   | "paket";
 
 const SECTIONS: {
@@ -55,6 +57,7 @@ const SECTIONS: {
   { key: "email", label: "Gateway Email", group: "Komunikasi & SLA", icon: <EnvelopeSimple size={16} />, permission: "pengaturan.kelola" },
   { key: "sesi", label: "Penutupan Sesi", group: "Komunikasi & SLA", icon: <Timer size={16} />, permission: "pengaturan.kelola" },
   { key: "paket", label: "Paket & Kuota", group: "Keamanan & Developer", icon: <Wallet size={16} />, permission: "billing.lihat" },
+  { key: "media", label: "Penyimpanan Media", group: "Keamanan & Developer", icon: <HardDrive size={16} />, permission: "pengaturan.kelola" },
   { key: "api", label: "Kunci API", group: "Keamanan & Developer", icon: <Key size={16} />, permission: "apikeys.kelola" },
   { key: "audit", label: "Log Audit", group: "Keamanan & Developer", icon: <ShieldCheck size={16} />, permission: "audit.lihat" },
 ];
@@ -67,6 +70,7 @@ const SECTION_LABELS: Record<SettingsSectionKey, string> = {
   email: "Gateway Email",
   sesi: "Penutupan Sesi",
   paket: "Paket & Kuota",
+  media: "Penyimpanan Media",
   api: "Kunci API",
   audit: "Log Audit",
 };
@@ -80,6 +84,7 @@ function jumpTarget(q: string): SettingsSectionKey | null {
   if (s.includes("api") || s.includes("token") || s.includes("kunci")) return "api";
   if (s.includes("audit") || s.includes("log") || s.includes("ip")) return "audit";
   if (s.includes("umum") || s.includes("usaha") || s.includes("zona")) return "umum";
+  if (s.includes("media") || s.includes("penyimpanan") || s.includes("storage") || s.includes("hapus gambar")) return "media";
   return null;
 }
 

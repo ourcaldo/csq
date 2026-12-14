@@ -5,14 +5,27 @@ import { requireTenant, respondError } from "@csq/core/lib/queries";
 import { withTenantContext } from "@csq/core/lib/tenant-context";
 import { apiOk, type ApiResponse } from "@csq/core/types/api";
 import { canRunCampaigns } from "@csq/core/lib/campaign-access";
-import { checkMediaQuota } from "@csq/core/lib/media-quota";
+import { checkMediaQuota, getMediaBytesUsed } from "@csq/core/lib/media-quota";
+import { getTenantEntitlements } from "@csq/core/lib/entitlements";
+import { logAction } from "@csq/core/lib/audit";
 
 // Campaign image upload (plan 3.2.1). Raw-bytes body - the same streaming
 // pattern the WhatsApp webhook uses, so no multipart parser and no new
 // dependency. Caps: 5 MB per image, mime allow-list (WhatsApp image limits).
 // Access: OWNER, or STAFF with the campaign permission.
+//
+// Owner request 2026-12-14: GET lists the media library (largest first) with
+// the live quota, and DELETE removes one asset so a tenant at its
+// mediaBytesLimit can reclaim space itself instead of waiting for an admin.
+// Both are OWNER-only: storage is billed capacity, not a per-staff tool.
 
 export type MediaUploadResult = { id: string; url: string };
+export type MediaLibraryItem = {
+  id: string;
+  mimeType: string;
+  byteSize: number;
+  createdAt: string;
+};
 
 export const config = { api: { bodyParser: false } };
 
@@ -39,13 +52,98 @@ function readRawBody(req: NextApiRequest): Promise<Buffer> {
 
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<ApiResponse<MediaUploadResult>>
+  res: NextApiResponse<ApiResponse<unknown>>
 ) {
   const session = await getAuthSession(req, res);
   if (!session) return respondError(res, "UNAUTHORIZED", "Masuk diperlukan.");
   const tenantId = requireTenant(session);
 
   return withTenantContext(tenantId, async () => {
+    // Media library + delete are OWNER-only (billed storage).
+    if (req.method === "GET" || req.method === "DELETE") {
+      if (!session.user.isOwner) {
+        return respondError(res, "PERMISSION_DENIED", "Hanya owner yang dapat mengelola penyimpanan media.");
+      }
+      if (req.method === "GET") {
+        const [items, used, entitlements] = await Promise.all([
+          prisma.mediaAsset.findMany({
+            where: { tenantId },
+            orderBy: { byteSize: "desc" },
+            take: 200,
+            select: { id: true, mimeType: true, byteSize: true, createdAt: true },
+          }),
+          getMediaBytesUsed(tenantId),
+          getTenantEntitlements(tenantId),
+        ]);
+        return res.status(200).json(
+          apiOk({
+            items: items.map((a): MediaLibraryItem => ({
+              id: a.id,
+              mimeType: a.mimeType,
+              byteSize: a.byteSize,
+              createdAt: a.createdAt.toISOString(),
+            })),
+            used,
+            limit: entitlements.mediaBytesLimit,
+          })
+        );
+      }
+
+      // DELETE: reclaim one asset. References are cleared in the same
+      // transaction so the inbox falls back to its placeholder instead of a
+      // broken image. The active logo is refused - it has its own flow under
+      // Pengaturan Umum.
+      const id = typeof req.query.id === "string" ? req.query.id : "";
+      if (!id) {
+        return respondError(res, "VALIDATION_ERROR", "ID media tidak valid.");
+      }
+      const asset = await prisma.mediaAsset.findFirst({
+        where: { id, tenantId },
+        select: { id: true, byteSize: true },
+      });
+      if (!asset) {
+        return respondError(res, "NOT_FOUND", "Media tidak ditemukan.");
+      }
+      const tenant = await prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { settings: true },
+      });
+      const logoMediaId =
+        (tenant?.settings as Record<string, unknown> | null)?.logoMediaId;
+      if (logoMediaId === asset.id) {
+        return respondError(
+          res,
+          "VALIDATION_ERROR",
+          "Logo aktif tidak dapat dihapus di sini. Ganti logo lewat Pengaturan Umum."
+        );
+      }
+      await prisma.$transaction([
+        prisma.message.updateMany({
+          where: { tenantId, mediaId: asset.id },
+          data: { mediaId: null },
+        }),
+        prisma.contact.updateMany({
+          where: { tenantId, avatarMediaId: asset.id },
+          data: { avatarMediaId: null },
+        }),
+        prisma.mediaAsset.delete({ where: { id: asset.id } }),
+      ]);
+      await logAction({
+        tenantId,
+        agentId: null,
+        action: "media.delete",
+        entityType: "MediaAsset",
+        entityId: asset.id,
+        approvalStatus: "NONE",
+        afterValue: { byteSize: asset.byteSize },
+      });
+      const used = await getMediaBytesUsed(tenantId);
+      const entitlements = await getTenantEntitlements(tenantId);
+      return res.status(200).json(
+        apiOk({ deleted: asset.id, used, limit: entitlements.mediaBytesLimit })
+      );
+    }
+
     if (!canRunCampaigns(session)) {
       return respondError(res, "PERMISSION_DENIED", "Tidak punya izin kampanye.");
     }

@@ -63,6 +63,56 @@ export function monthStartUtc(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
+// Owner request 2026-12-14: MAU enforcement. A customer is "new this month"
+// when no INBOUND message from their phone exists since month start. An agent
+// turn for a new customer stands down once mauLimit is reached; customers who
+// already wrote this month keep getting replies. Two cheap queries per turn.
+export type MauStatus = {
+  mau: number;
+  limit: number | null;
+  isNewCustomer: boolean;
+};
+
+export async function getMauStatus(
+  tenantId: string,
+  customerPhone: string
+): Promise<MauStatus> {
+  const entitlements = await getTenantEntitlements(tenantId);
+  const since = monthStartUtc();
+  const [countRows, seenRows] = await Promise.all([
+    tenantRaw(
+      tenantId,
+      prisma.$queryRaw<{ count: bigint }[]>`
+        SELECT count(DISTINCT c."customerPhone") AS count
+        FROM "Message" m
+        JOIN "Conversation" c ON c.id = m."conversationId"
+        WHERE m."tenantId" = ${tenantId}
+          AND m.direction = 'INBOUND'
+          AND m."createdAt" >= ${since}
+      `
+    ),
+    tenantRaw(
+      tenantId,
+      prisma.$queryRaw<{ seen: boolean }[]>`
+        SELECT EXISTS (
+          SELECT 1
+          FROM "Message" m
+          JOIN "Conversation" c ON c.id = m."conversationId"
+          WHERE m."tenantId" = ${tenantId}
+            AND m.direction = 'INBOUND'
+            AND m."createdAt" >= ${since}
+            AND c."customerPhone" = ${customerPhone}
+        ) AS seen
+      `
+    ),
+  ]);
+  return {
+    mau: Number(countRows[0]?.count ?? 0),
+    limit: entitlements.mauLimit,
+    isNewCustomer: !(seenRows[0]?.seen ?? false),
+  };
+}
+
 export async function getTenantUsage(
   tenantId: string,
   since: Date

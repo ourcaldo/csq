@@ -18,6 +18,7 @@ import { acquireTurnLease, releaseTurnLease, renewTurnLease } from "@csq/core/li
 import { withTenantContext } from "@csq/core/lib/tenant-context";
 import { tenantActive } from "@csq/core/lib/tenant-status";
 import { chargeCredits, getCreditStatus } from "@csq/core/lib/credits";
+import { getMauStatus } from "@csq/core/lib/entitlements";
 import { logAction } from "@csq/core/lib/audit";
 import { events } from "@csq/core/lib/events";
 import type { ChatMessage, ToolCallRecord } from "@csq/core/types/chat";
@@ -181,6 +182,40 @@ export async function runAgentReply(args: {
         where: { id: conversationId },
         data: { settings: { ...settings, creditsExhaustedFor: monthKey } },
       });
+    }
+    return { reply: "", toolCalls: [], stoodDown: true };
+  }
+
+  // MAU gate (owner request 2026-12-14): past mauLimit the agent stands down
+  // for NEW unique customers this month; customers who already wrote this
+  // month keep their replies, so active conversations never go silent
+  // mid-month. Same fail-open + once-per-conversation audit pattern as the
+  // credit gate above.
+  let mau: Awaited<ReturnType<typeof getMauStatus>> | null = null;
+  try {
+    mau = await getMauStatus(tenantId, customerPhone);
+  } catch (err) {
+    console.error(`[agent-loop] MAU check failed for tenant ${tenantId}:`, err);
+  }
+  if (mau && mau.limit !== null && mau.isNewCustomer && mau.mau >= mau.limit) {
+    const settingsParsed = z.record(z.unknown()).safeParse(conversation.settings ?? {});
+    const settings = settingsParsed.success ? settingsParsed.data : {};
+    const monthKey = new Date().toISOString().slice(0, 7);
+    if (settings.mauExhaustedFor !== monthKey) {
+      await logAction({
+        tenantId,
+        agentId: agent.id,
+        action: "agent.mau_exhausted",
+        entityType: "Conversation",
+        entityId: conversationId,
+        approvalStatus: "NONE",
+        customerPhone,
+        afterValue: { month: monthKey, limit: mau.limit, mau: mau.mau },
+      });
+      await prisma.conversation.update({
+        where: { id: conversationId },
+        data: { settings: { ...settings, mauExhaustedFor: monthKey } },
+      }).catch(() => undefined);
     }
     return { reply: "", toolCalls: [], stoodDown: true };
   }
