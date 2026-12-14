@@ -116,11 +116,15 @@ Definition: distinct `Conversation.customerPhone` with at least one inbound
 `Message` in the calendar month (UTC). New and returning senders both
 count; the same phone counts once, across channels.
 
-MAU is a **pricing meter, not a gate**. Exceeding it must never drop or
-block an inbound customer message: inbound ingestion is the product's
-promise. At 80% and 100% the owner sees a banner and the tenant page shows
-the overage; the operator can issue a custom invoice or move the tenant to
-a higher package. No automatic overage billing in this stage.
+Amendment 2026-12-14 (owner decision): MAU is now **a gate in the agent
+reply path**, matching the credit stop. Past `mauLimit` the agent stands
+down for NEW unique customers this month (audited once per conversation as
+`agent.mau_exhausted`); customers who already wrote this month keep their
+replies, so no active conversation goes silent mid-month. Inbound
+ingestion is still never dropped or blocked (SEC-4 promise kept): the
+message arrives in the inbox and staff can always reply manually. At 80%
+and 100% the owner sees a banner and the tenant page shows the overage; no
+automatic overage billing in this stage.
 
 ### Staff and channels
 
@@ -172,9 +176,12 @@ reference, note.
   one platform row). No env vars. When unset, the tenant page says
   "Hubungi admin" instead of showing empty bank fields.
 - Overdue is **computed** (`status = ISSUED && dueAt < now`), never a
-  stored status. No auto-suspend, no dunning. The operator suspends
-  manually after `BillingSetting.graceDays` (default 7) using the existing
-  tenant suspension.
+  stored status. No auto-suspend, no dunning. Amendment 2026-12-14: after
+  `BillingSetting.graceDays` (default 7, editable in the admin Financial
+  page) the daily billing tick downgrades the tenant to Free
+  (`Tenant.overduePlanId` stash, restored automatically once every invoice
+  is paid or voided; visible on the admin tenant profile). Manual operator
+  suspension stays available and unrelated.
 - No PDF in this stage. The page shows the invoice detail and the transfer
   instructions.
 
@@ -339,12 +346,28 @@ these conflict with text above, THIS section wins.
    `mediaBytesLimit` (total media bytes, NULL = unlimited), enforced at
    agent creation and every media upload route. Free tier: 1 agent,
    500 MB.
-8. **Overdue = downgrade after 7 days**: a tenant whose invoice is
-   ISSUED and unpaid more than 7 days past its due date is downgraded to
-   the Free entitlements automatically (plan stashed, restored when all
-   invoices are paid or voided). A daily worker tick does this; both
-   transitions are audited in the tenant AuditLog. No auto-suspend on
-   top of this; suspension stays a manual operator action.
+8. **Overdue = downgrade after the grace window**: a tenant whose invoice is
+   ISSUED and unpaid more than `BillingSetting.graceDays` (default 7,
+   amendment 2026-12-14: was hardcoded 7, now admin-configurable) past its
+   due date is downgraded to the Free entitlements automatically (plan
+   stashed, restored when all invoices are paid or voided). A daily worker
+   tick does this; both transitions are audited in the tenant AuditLog. No
+   auto-suspend on top of this; suspension stays a manual operator action.
+
+Amendment 2026-12-14 (plan enforcement audit,
+docs/report/2026-12-14-plan-enforcement-audit.md, commits `0f1e3db` +
+`c086fb7`, live on all monorepo services): the audit closed the remaining
+bypasses - channelLimit is now also enforced when a Baileys socket opens
+(pairing), the tool gateway feature-gates deal tools (and approvals) on the
+pipeline feature, inbound media and avatar fetches enforce the media quota
+at intake, scenario triggers gate before creating run rows and advances
+cannot overshoot the credit balance, campaign delivery re-checks the
+feature per run loop, MAU is enforced per the section above, the grace
+window reads BillingSetting.graceDays, and an owner-only Penyimpanan Media
+settings page lets a tenant at quota delete media to recover (references
+cleared transactionally, audited `media.delete`). Admin surfaces now show
+real limits (Free fallback), agent counts, media used/limit and the
+overdue-downgrade state.
 
 Implementation status: **live on the clone 2026-11-28** (commits
 `691260e`-`712481b`, deployed manually). Verified live: Free tier
