@@ -33,6 +33,7 @@ import { withAuth, getSSRSession } from "@attcos/core/lib/auth";
 import prisma from "@attcos/core/lib/db";
 import { useEntitlements } from "@/components/dashboard/entitlements-context";
 import { apiFetch, apiSend } from "@/lib/api-client";
+import { embeddedSignupEventSchema, loadFacebookSdk } from "@/lib/facebook-sdk";
 import { useApi } from "@/hooks/use-api";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
@@ -63,7 +64,12 @@ function errMsg(e: unknown, fallback: string): string {
 
 type FilterTab = "all" | "connected" | "disconnected" | "archived";
 
-export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
+export default function SaluranPage({
+  webhookUrl,
+  verifyToken,
+  metaAppId,
+  metaEsConfigId,
+}: SaluranProps) {
   const router = useRouter();
   const { data: session } = useSession();
   const isOwner = !!session?.user?.isOwner;
@@ -118,6 +124,11 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
   function setCloud(patch: Partial<CloudForm>) {
     setCloudForm((f) => ({ ...f, ...patch }));
   }
+  const [esPin, setEsPin] = useState("");
+  const [esLoading, setEsLoading] = useState(false);
+  const [esCode, setEsCode] = useState<string | null>(null);
+  const [esInfo, setEsInfo] = useState<{ wabaId: string; phoneNumberId: string } | null>(null);
+  const esSubmittingRef = useRef(false);
 
   const [connecting, setConnecting] = useState(false);
   const [rotating, setRotating] = useState(false);
@@ -230,6 +241,56 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
   const qrStale = qrAt !== null && Date.now() - qrAt > 60_000;
   const codeLeftSec = codeAt ? Math.max(0, 180 - Math.floor((now - codeAt) / 1000)) : 0;
 
+  // Embedded Signup session logging: Meta posts the WABA and phone number IDs
+  // to the parent window via postMessage. The code arrives separately in the
+  // FB.login callback.
+  useEffect(() => {
+    if (modal !== "add" || addStep !== 2) return;
+    function onMessage(event: MessageEvent) {
+      if (!event.origin.endsWith("facebook.com")) return;
+      if (typeof event.data !== "string") return;
+      let json: unknown;
+      try {
+        json = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      const parsed = embeddedSignupEventSchema.safeParse(json);
+      if (!parsed.success) return;
+      const payload = parsed.data;
+      if (payload.event === "FINISH") {
+        const wabaId = payload.data?.waba_id ?? payload.data?.waba_ids?.[0];
+        const phoneNumberId = payload.data?.phone_number_id;
+        if (wabaId && phoneNumberId) {
+          setEsInfo({ wabaId, phoneNumberId });
+        } else {
+          setModalError("Data WABA atau nomor tidak diterima dari Meta.");
+          setEsLoading(false);
+        }
+      } else if (payload.event === "CANCEL") {
+        setModalError("Pendaftaran dibatalkan sebelum selesai.");
+        setEsLoading(false);
+      } else if (payload.event === "ERROR") {
+        setModalError(
+          payload.data?.error_message ?? "Meta melaporkan kesalahan saat pendaftaran."
+        );
+        setEsLoading(false);
+      } else if (payload.event?.startsWith("FINISH")) {
+        setModalError("Alur WhatsApp Business app belum didukung. Gunakan nomor Cloud API.");
+        setEsLoading(false);
+      }
+    }
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [modal, addStep]);
+
+  useEffect(() => {
+    if (!esCode || !esInfo || esSubmittingRef.current) return;
+    esSubmittingRef.current = true;
+    void finishEmbeddedSignup(esCode, esInfo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esCode, esInfo]);
+
   // ── Flow openers ──
   function openAdd() {
     setModal("add");
@@ -237,6 +298,11 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
     setTos(false);
     setByoLabel("");
     setCloudForm(EMPTY_CLOUD);
+    setEsPin("");
+    setEsLoading(false);
+    setEsCode(null);
+    setEsInfo(null);
+    esSubmittingRef.current = false;
     setQr(null);
     setQrAt(null);
     setPairMode("QR");
@@ -316,6 +382,80 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
       setModalError(errMsg(e, "Gagal menyambungkan."));
     } finally {
       setConnecting(false);
+    }
+  }
+
+  async function launchEmbeddedSignup() {
+    if (!metaAppId || !metaEsConfigId) {
+      setModalError("Embedded Signup belum dikonfigurasi di server.");
+      return;
+    }
+    if (!cloudForm.label.trim()) {
+      setModalError("Isi Nama Label Saluran terlebih dahulu.");
+      return;
+    }
+    if (!/^\d{6}$/.test(esPin.trim())) {
+      setModalError("PIN harus 6 digit angka.");
+      return;
+    }
+    setModalError(null);
+    setEsCode(null);
+    setEsInfo(null);
+    esSubmittingRef.current = false;
+    setEsLoading(true);
+    try {
+      const fb = await loadFacebookSdk(metaAppId);
+      fb.login(
+        (response) => {
+          const code = response.authResponse?.code;
+          if (code) {
+            setEsCode(code);
+          } else {
+            setModalError("Login Facebook dibatalkan atau tidak selesai.");
+            setEsLoading(false);
+          }
+        },
+        {
+          config_id: metaEsConfigId,
+          response_type: "code",
+          override_default_response_type: true,
+          extras: { setup: {} },
+        }
+      );
+    } catch (e) {
+      setModalError(errMsg(e, "Gagal membuka Embedded Signup."));
+      setEsLoading(false);
+    }
+  }
+
+  async function finishEmbeddedSignup(
+    code: string,
+    info: { wabaId: string; phoneNumberId: string }
+  ) {
+    setConnecting(true);
+    setEsLoading(true);
+    setModalError(null);
+    try {
+      await apiSend<ConnectResult>("/api/dashboard/channels/connect", "POST", {
+        provider: "CLOUD_API",
+        label: cloudForm.label.trim(),
+        agentId: agentId || undefined,
+        config: {},
+        embeddedSignup: {
+          code,
+          wabaId: info.wabaId,
+          phoneNumberId: info.phoneNumberId,
+          pin: esPin.trim(),
+        },
+      });
+      setModal(null);
+      refresh();
+      showToast("Saluran Meta Cloud API berhasil terhubung via Embedded Signup.");
+    } catch (e) {
+      setModalError(errMsg(e, "Pendaftaran Embedded Signup gagal."));
+    } finally {
+      setConnecting(false);
+      setEsLoading(false);
     }
   }
 
@@ -446,7 +586,7 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
 
   const addTitles: Record<1 | 2 | 3, [string, string]> = {
     1: ["Tambah Saluran Baru", "Pilih metode koneksi nomor WhatsApp Anda"],
-    2: ["Konfigurasi WhatsApp Business API", "Kredensial divalidasi langsung ke server Meta Graph API"],
+    2: ["Konfigurasi WhatsApp Business API", "Hubungkan lewat Facebook Embedded Signup atau atur kredensial manual"],
     3: ["Tautkan Nomor WhatsApp", "Pindai kode QR atau gunakan kode pairing 8 karakter"],
   };
 
@@ -512,7 +652,7 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
                 <WebhooksLogo size={16} />
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-zinc-900">Webhook Meta (Aplikasi Meta Anda)</span>
+                <span className="text-sm font-medium text-zinc-900">Webhook Meta</span>
                 <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-500">
                   Per akun
                 </span>
@@ -530,10 +670,11 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
           {webhookOpen && (
             <div className="border-t border-zinc-100 bg-zinc-50/40 px-5 py-4">
               <p className="mb-3 text-xs text-zinc-500">
-                Buka <strong>Meta App Dashboard milik Anda</strong> (bukan milik platform)
-                &rarr; <strong>WhatsApp &rarr; Configuration</strong>, tempel Callback URL dan
-                Verify Token di bawah, lalu klik <strong>Verify and Save</strong>. Semua nomor
-                di aplikasi Meta yang sama memakai token ini.
+                Untuk koneksi lewat <strong>Embedded Signup</strong>, webhook diatur otomatis
+                oleh ATTCos. Callback URL dan Verify Token di bawah hanya diperlukan jika
+                Anda menghubungkan aplikasi Meta sendiri secara manual: buka
+                <strong> Meta App Dashboard milik Anda &rarr; WhatsApp &rarr; Configuration</strong>,
+                tempel keduanya, lalu klik <strong>Verify and Save</strong>.
               </p>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <CopyField label="Callback URL" hint="HTTPS Endpoint" value={webhookUrl} />
@@ -714,6 +855,47 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
                   onChange={setAgentId}
                   disabled={!canAct}
                 />
+              </div>
+              <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+                <div>
+                  <p className="text-sm font-semibold text-zinc-900">
+                    Hubungkan via Facebook (Embedded Signup)
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-600">
+                    Pilih atau buat WABA dan nomor WhatsApp langsung di jendela Meta.
+                    Token, WABA ID, dan webhook diisi otomatis.
+                  </p>
+                </div>
+                <Field
+                  label="PIN Verifikasi 2 Langkah (6 digit)"
+                  value={esPin}
+                  onChange={setEsPin}
+                  hint="Dipakai untuk mendaftarkan nomor ke Cloud API"
+                  disabled={!canAct || esLoading}
+                  type="password"
+                />
+                {(!metaAppId || !metaEsConfigId) && (
+                  <p className="text-xs text-amber-700">
+                    Embedded Signup belum dikonfigurasi di server (META_APP_ID / META_EMBEDDED_SIGNUP_CONFIG_ID).
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void launchEmbeddedSignup()}
+                  disabled={connecting || esLoading || !canAct || !metaAppId || !metaEsConfigId}
+                  className="w-full rounded-lg bg-[#1877F2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#166FE5] disabled:opacity-50"
+                >
+                  {esLoading ? "Menghubungkan ke Meta..." : "Sambungkan dengan Facebook"}
+                </button>
+                <p className="text-[11px] leading-relaxed text-zinc-500">
+                  Jendela Meta akan terbuka. Selesaikan pendaftaran sampai tombol
+                  Continue/Finish, lalu kembali ke halaman ini.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+                <span className="h-px flex-1 bg-zinc-200" />
+                Atau atur manual
+                <span className="h-px flex-1 bg-zinc-200" />
               </div>
               <Field
                 label="Phone Number ID"
@@ -1626,6 +1808,8 @@ function ModalHeader(props: {
 type SaluranProps = {
   webhookUrl: string;
   verifyToken: string;
+  metaAppId: string;
+  metaEsConfigId: string;
 };
 
 export const getServerSideProps: GetServerSideProps<SaluranProps> = withAuth<
@@ -1636,6 +1820,8 @@ export const getServerSideProps: GetServerSideProps<SaluranProps> = withAuth<
     process.env.NEXTAUTH_URL ?? `https://${ctx.req.headers.host}`
   ).replace(/\/$/, "");
   const webhookUrl = `${apiBase || fallback}/api/webhooks/whatsapp`;
+  const metaAppId = process.env.META_APP_ID?.trim() ?? "";
+  const metaEsConfigId = process.env.META_EMBEDDED_SIGNUP_CONFIG_ID?.trim() ?? "";
 
   // PRD 15 amendment (tenant-own-WABA): the verify token lives on the Tenant
   // row (minted at provisioning) - read it straight from the DB, no env token.
@@ -1647,8 +1833,15 @@ export const getServerSideProps: GetServerSideProps<SaluranProps> = withAuth<
       })
     : null;
   if (!tenant) {
-    return { props: { webhookUrl, verifyToken: "" } };
+    return { props: { webhookUrl, verifyToken: "", metaAppId, metaEsConfigId } };
   }
-  return { props: { webhookUrl, verifyToken: tenant.webhookVerifyToken } };
+  return {
+    props: {
+      webhookUrl,
+      verifyToken: tenant.webhookVerifyToken,
+      metaAppId,
+      metaEsConfigId,
+    },
+  };
   // SEC-3 (PRD 16): channel configuration is OWNER-only (PRD 15.9).
 }, { requiredPermission: "saluran.lihat" });

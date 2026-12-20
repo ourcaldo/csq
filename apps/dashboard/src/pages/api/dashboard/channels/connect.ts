@@ -17,6 +17,7 @@ import { createChannelCommand, awaitChannelCommand } from "@attcos/core/lib/chan
 import { normalizePhone } from "@attcos/core/lib/contacts";
 import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
 import { syncMetaTemplates } from "@attcos/core/lib/message-templates";
+import { onboardEmbeddedSignup } from "@attcos/core/services/whatsapp";
 
 // Connect a WhatsApp channel (PRD 15, multi-channel). Each call connects ONE
 // channel: reconfiguring an existing channel (channelId given) keeps its
@@ -26,12 +27,21 @@ import { syncMetaTemplates } from "@attcos/core/lib/message-templates";
 // for Cloud API, the Graph API verifies the phone number ID before anything
 // is stored, so a wrong ID fails here instead of at first webhook.
 
+const embeddedSignupSchema = z.object({
+  code: z.string().min(1),
+  wabaId: z.string().min(1),
+  phoneNumberId: z.string().min(1),
+  pin: z.string().regex(/^\d{6}$/, "PIN harus 6 digit angka."),
+});
+
 const connectSchema = z.object({
   provider: z.enum(["CLOUD_API", "BAILEYS"]),
   channelId: z.string().uuid().optional(),
   label: z.string().min(1).max(60),
   agentId: z.string().uuid().optional(),
-  config: z.unknown(),
+  config: z.unknown().optional(),
+  // Meta Embedded Signup (Facebook Login for Business) result from the browser.
+  embeddedSignup: embeddedSignupSchema.optional(),
   // PRD 34: Baileys pairing method. QR is the default; CODE asks the worker
   // for a phone-number pairing code (needs the number being linked).
   method: z.enum(["QR", "CODE"]).optional(),
@@ -181,6 +191,10 @@ export default async function handler(
       }
     }
 
+    if (parsed.data.embeddedSignup && provider !== "CLOUD_API") {
+      return respondError(res, "VALIDATION_ERROR", "Embedded Signup hanya untuk Cloud API.");
+    }
+
     let config: CloudApiConfig | BaileysConfig;
     let status: "CONNECTED" | "DISCONNECTED";
     // Identity columns written on connect (PRD 15 data model).
@@ -188,74 +202,119 @@ export default async function handler(
     let externalId: string | null = null;
     let wabaId: string | null = null;
     if (provider === "CLOUD_API") {
-      // Audit 2026-11-29 M18: safeParse + 400 - a malformed config must not
-      // escape as an unhandled 500. Token/appSecret may be blank on edit:
-      // the stored value is kept (label/WABA-only edits must not demand
-      // re-entering secrets).
-      const cfgInputSchema = z.object({
-        phoneNumberId: z.string().min(1),
-        token: z.string().optional(),
-        appSecret: z.string().optional(),
-        businessAccountId: z.string().optional(),
-      });
-      const cfgParsed = cfgInputSchema.safeParse(parsed.data.config);
-      if (!cfgParsed.success) {
-        return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");
+      const es = parsed.data.embeddedSignup;
+      if (es) {
+        const appId = process.env.META_APP_ID?.trim();
+        const appSecret = process.env.META_APP_SECRET?.trim();
+        if (!appId || !appSecret) {
+          return respondError(
+            res,
+            "VALIDATION_ERROR",
+            "Embedded Signup belum dikonfigurasi di server (META_APP_ID / META_APP_SECRET)."
+          );
+        }
+        try {
+          const onboarded = await onboardEmbeddedSignup({
+            appId,
+            appSecret,
+            code: es.code,
+            wabaId: es.wabaId,
+            phoneNumberId: es.phoneNumberId,
+            pin: es.pin,
+          });
+          const cfgParsedFinal = cloudApiConfigSchema.safeParse({
+            phoneNumberId: onboarded.phoneNumberId,
+            token: onboarded.token,
+            embeddedSignup: true,
+          });
+          if (!cfgParsedFinal.success) {
+            return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");
+          }
+          config = cfgParsedFinal.data;
+          phoneNumber = onboarded.displayNumber || null;
+          wabaId = onboarded.wabaId;
+          externalId = onboarded.phoneNumberId;
+        } catch (err) {
+          return respondError(
+            res,
+            "VALIDATION_ERROR",
+            err instanceof Error ? err.message : "Pendaftaran Embedded Signup gagal."
+          );
+        }
+      } else {
+        // Audit 2026-11-29 M18: safeParse + 400 - a malformed config must not
+        // escape as an unhandled 500. Token/appSecret may be blank on edit:
+        // the stored value is kept (label/WABA-only edits must not demand
+        // re-entering secrets).
+        const cfgInputSchema = z.object({
+          phoneNumberId: z.string().min(1),
+          token: z.string().optional(),
+          appSecret: z.string().optional(),
+          businessAccountId: z.string().optional(),
+        });
+        const cfgParsed = cfgInputSchema.safeParse(parsed.data.config ?? {});
+        if (!cfgParsed.success) {
+          return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");
+        }
+        const prev = existing ? cloudApiConfigSchema.safeParse(existing.config) : null;
+        const prevCfg = prev?.success ? prev.data : null;
+        const token = cfgParsed.data.token?.trim() || prevCfg?.token || "";
+        if (!token) {
+          return respondError(
+            res,
+            "VALIDATION_ERROR",
+            "Access Token wajib diisi."
+          );
+        }
+        // PRD 15 amendment (owner 2026-11-24, tenant-own-WABA model): the app
+        // secret is the TENANT's Meta app secret - stored per channel in the
+        // DB, never env (HMAC would never match another app's secret).
+        // Required on a NEW channel; on reconfig an empty field keeps the
+        // stored secret (label-only edits must not demand re-entry).
+        const appSecret = cfgParsed.data.appSecret?.trim() || prevCfg?.appSecret;
+        if (!appSecret) {
+          return respondError(
+            res,
+            "VALIDATION_ERROR",
+            "App Secret wajib diisi (Meta App Dashboard > Settings > Basic milik aplikasi Anda)."
+          );
+        }
+        const businessAccountId =
+          cfgParsed.data.businessAccountId?.trim() || prevCfg?.businessAccountId;
+        const cfgParsedFinal = cloudApiConfigSchema.safeParse({
+          phoneNumberId: cfgParsed.data.phoneNumberId.trim(),
+          token,
+          appSecret,
+          ...(businessAccountId ? { businessAccountId } : {}),
+        });
+        if (!cfgParsedFinal.success) {
+          return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");
+        }
+        const cfg = cfgParsedFinal.data;
+        // Verify against Meta BEFORE storing anything or checking duplicates:
+        // a wrong ID/token must fail immediately with Meta's own error.
+        try {
+          const verified = await verifyPhoneNumberId(cfg.phoneNumberId, cfg.token);
+          phoneNumber = verified.displayNumber || null;
+          wabaId = cfg.businessAccountId ?? verified.wabaId;
+        } catch (err) {
+          return respondError(
+            res,
+            "VALIDATION_ERROR",
+            err instanceof Error ? err.message : "Verifikasi Meta gagal."
+          );
+        }
+        externalId = cfg.phoneNumberId;
+        config = cfg;
       }
-      const prev = existing ? cloudApiConfigSchema.safeParse(existing.config) : null;
-      const prevCfg = prev?.success ? prev.data : null;
-      const token = cfgParsed.data.token?.trim() || prevCfg?.token || "";
-      if (!token) {
-        return respondError(
-          res,
-          "VALIDATION_ERROR",
-          "Access Token wajib diisi."
-        );
+      if (!externalId) {
+        return respondError(res, "INTERNAL_ERROR", "Phone Number ID tidak terbaca.");
       }
-      // PRD 15 amendment (owner 2026-11-24, tenant-own-WABA model): the app
-      // secret is the TENANT's Meta app secret - stored per channel in the
-      // DB, never env (HMAC would never match another app's secret).
-      // Required on a NEW channel; on reconfig an empty field keeps the
-      // stored secret (label-only edits must not demand re-entry).
-      const appSecret = cfgParsed.data.appSecret?.trim() || prevCfg?.appSecret;
-      if (!appSecret) {
-        return respondError(
-          res,
-          "VALIDATION_ERROR",
-          "App Secret wajib diisi (Meta App Dashboard > Settings > Basic milik aplikasi Anda)."
-        );
-      }
-      const businessAccountId =
-        cfgParsed.data.businessAccountId?.trim() || prevCfg?.businessAccountId;
-      const cfgParsedFinal = cloudApiConfigSchema.safeParse({
-        phoneNumberId: cfgParsed.data.phoneNumberId.trim(),
-        token,
-        appSecret,
-        ...(businessAccountId ? { businessAccountId } : {}),
-      });
-      if (!cfgParsedFinal.success) {
-        return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");
-      }
-      const cfg = cfgParsedFinal.data;
-      // Verify against Meta BEFORE storing anything or checking duplicates:
-      // a wrong ID/token must fail immediately with Meta's own error.
-      try {
-        const verified = await verifyPhoneNumberId(cfg.phoneNumberId, cfg.token);
-        phoneNumber = verified.displayNumber || null;
-        wabaId = cfg.businessAccountId ?? verified.wabaId;
-      } catch (err) {
-        return respondError(
-          res,
-          "VALIDATION_ERROR",
-          err instanceof Error ? err.message : "Verifikasi Meta gagal."
-        );
-      }
-      externalId = cfg.phoneNumberId;
       // One phone number ID belongs to exactly one tenant (PRD 15 security).
       // Cross-tenant lookup: bypass context.
       const dupe = await withSystemContext(async () =>
         prisma.channel.findFirst({
-          where: { provider: "CLOUD_API", externalId: cfg.phoneNumberId },
+          where: { provider: "CLOUD_API", externalId },
         })
       );
       if (dupe && dupe.id !== existing?.id) {
@@ -267,7 +326,6 @@ export default async function handler(
       }
       // No verify token here: it lives on the Tenant row (tenant-own-WABA,
       // PRD 15 amendment 2026-11-24), minted at provisioning.
-      config = cfg;
       status = "CONNECTED";
     } else {
       // Audit 2026-11-29 M18: safeParse + 400, same as the Cloud API branch.

@@ -207,13 +207,16 @@ export default async function handler(
         continue;
       }
 
-      // Signature verification - fail-closed per group. PRD 15 amendment
-      // (owner 2026-11-24, tenant-own-WABA): the app secret is the TENANT's own
-      // Meta app secret, stored per channel in the DB - there is no env
-      // fallback, a platform secret could never match another app's signature.
-      // The HMAC is verified against the raw body with a constant-time compare.
+      // Signature verification - fail-closed per group. Manual channels use
+      // the tenant's own Meta app secret stored per channel; Embedded Signup
+      // channels use the platform Meta app, so their HMAC secret comes from
+      // META_APP_SECRET on the API service. The HMAC is verified against the
+      // raw body with a constant-time compare.
       const config = cloudApiConfigSchema.safeParse(channel.config);
-      const appSecret = config.success ? config.data.appSecret : undefined;
+      const appSecret = config.success
+        ? config.data.appSecret ||
+          (config.data.embeddedSignup ? process.env.META_APP_SECRET : undefined)
+        : undefined;
       if (!appSecret) {
         console.error(
           `[whatsapp-webhook] Channel ${channel.id} has no appSecret; skipping its inbound group (fail-closed).`

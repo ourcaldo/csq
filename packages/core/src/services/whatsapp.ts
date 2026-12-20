@@ -280,6 +280,182 @@ export async function createCloudApiTemplate(
   };
 }
 
+// Embedded Signup (Facebook Login for Business) server-to-server onboarding.
+// The browser returns a one-time code plus the WABA and phone number IDs; this
+// exchanges the code for the customer's business token and completes the Tech
+// Provider steps: verify the number belongs to the WABA, subscribe the app to
+// the WABA's webhooks, and register the number with the tenant's 6-digit PIN.
+export type EmbeddedSignupOnboardInput = {
+  appId: string;
+  appSecret: string;
+  code: string;
+  wabaId: string;
+  phoneNumberId: string;
+  pin: string;
+};
+
+export type EmbeddedSignupOnboardResult = {
+  token: string;
+  displayNumber: string;
+  wabaId: string;
+  phoneNumberId: string;
+};
+
+const graphErrorSchema = z.object({
+  error: z.object({
+    message: z.string().optional(),
+    error_user_msg: z.string().optional(),
+  }),
+});
+
+function metaErrorMessage(json: unknown, fallback: string): string {
+  const parsed = graphErrorSchema.safeParse(json);
+  if (!parsed.success) return fallback;
+  return parsed.data.error.error_user_msg || parsed.data.error.message || fallback;
+}
+
+async function graphJson(res: Response): Promise<unknown> {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function graphCall(
+  url: string,
+  init: RequestInit,
+  unreachableMessage: string
+): Promise<{ res: Response; json: unknown }> {
+  let res: Response;
+  try {
+    res = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
+  } catch {
+    throw new Error(unreachableMessage);
+  }
+  return { res, json: await graphJson(res) };
+}
+
+export async function onboardEmbeddedSignup(
+  input: EmbeddedSignupOnboardInput
+): Promise<EmbeddedSignupOnboardResult> {
+  const tokenUrl = new URL(`https://graph.facebook.com/${GRAPH_API_VERSION}/oauth/access_token`);
+  tokenUrl.searchParams.set("client_id", input.appId);
+  tokenUrl.searchParams.set("client_secret", input.appSecret);
+  tokenUrl.searchParams.set("code", input.code);
+  const tokenCall = await graphCall(
+    tokenUrl.toString(),
+    { method: "GET" },
+    "Tidak dapat menghubungi Meta untuk menukar kode Embedded Signup."
+  );
+  if (!tokenCall.res.ok) {
+    throw new Error(
+      `Penukaran kode Embedded Signup gagal (${tokenCall.res.status}): ${metaErrorMessage(
+        tokenCall.json,
+        "Kode tidak valid atau kedaluwarsa."
+      )}`
+    );
+  }
+  const tokenParsed = z
+    .object({ access_token: z.string().min(1) })
+    .safeParse(tokenCall.json);
+  if (!tokenParsed.success) {
+    throw new Error("Respon token Meta tidak dikenal.");
+  }
+  const token = tokenParsed.data.access_token;
+
+  const phonesUrl = new URL(
+    `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(input.wabaId)}/phone_numbers`
+  );
+  phonesUrl.searchParams.set("fields", "id,display_phone_number");
+  phonesUrl.searchParams.set("limit", "100");
+  const phonesCall = await graphCall(
+    phonesUrl.toString(),
+    { headers: { Authorization: `Bearer ${token}` } },
+    "Tidak dapat menghubungi Meta untuk memeriksa nomor WhatsApp."
+  );
+  if (!phonesCall.res.ok) {
+    throw new Error(
+      `Verifikasi nomor Meta gagal (${phonesCall.res.status}): ${metaErrorMessage(
+        phonesCall.json,
+        "WABA tidak dapat dibaca."
+      )}`
+    );
+  }
+  const phonesParsed = z
+    .object({
+      data: z.array(
+        z.object({
+          id: z.string().min(1),
+          display_phone_number: z.string().optional(),
+        })
+      ),
+    })
+    .safeParse(phonesCall.json);
+  if (!phonesParsed.success) {
+    throw new Error("Respon daftar nomor Meta tidak dikenal.");
+  }
+  const phone = phonesParsed.data.data.find((p) => p.id === input.phoneNumberId);
+  if (!phone) {
+    throw new Error("Nomor WhatsApp tidak ditemukan di WABA hasil Embedded Signup.");
+  }
+
+  const subscribeCall = await graphCall(
+    `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(input.wabaId)}/subscribed_apps`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({}),
+    },
+    "Tidak dapat menghubungi Meta untuk berlangganan webhook."
+  );
+  if (!subscribeCall.res.ok) {
+    throw new Error(
+      `Gagal berlangganan webhook Meta (${subscribeCall.res.status}): ${metaErrorMessage(
+        subscribeCall.json,
+        "Langganan webhook ditolak."
+      )}`
+    );
+  }
+  const subscribeParsed = z
+    .object({ success: z.boolean().optional() })
+    .safeParse(subscribeCall.json);
+  if (subscribeParsed.success && subscribeParsed.data.success === false) {
+    throw new Error("Meta menolak langganan webhook untuk WABA ini.");
+  }
+
+  const registerCall = await graphCall(
+    `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(input.phoneNumberId)}/register`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ messaging_product: "whatsapp", pin: input.pin }),
+    },
+    "Tidak dapat menghubungi Meta untuk mendaftarkan nomor WhatsApp."
+  );
+  if (!registerCall.res.ok) {
+    throw new Error(
+      `Registrasi nomor Meta gagal (${registerCall.res.status}): ${metaErrorMessage(
+        registerCall.json,
+        "Nomor gagal didaftarkan."
+      )}`
+    );
+  }
+
+  return {
+    token,
+    displayNumber: phone.display_phone_number ?? "",
+    wabaId: input.wabaId,
+    phoneNumberId: input.phoneNumberId,
+  };
+}
+
 export class CloudApiProvider implements WhatsAppProvider {
   private readonly config: CloudApiConfig;
 
