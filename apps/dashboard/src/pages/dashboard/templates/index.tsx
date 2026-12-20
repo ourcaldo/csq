@@ -417,7 +417,7 @@ export default function TemplatesPage() {
                           {t.metaCategory}
                         </span>
                       )}
-                      {t.metaRejectedReason && (
+                      {t.metaRejectedReason && t.metaRejectedReason !== "NONE" && (
                         <p className="mt-2 rounded bg-red-50 p-2 text-[11px] text-red-700">
                           {t.metaRejectedReason}
                         </p>

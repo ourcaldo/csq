@@ -40,6 +40,7 @@ globalThis.fetch = async (input) => {
             language: "id",
             status: "APPROVED",
             category: "UTILITY",
+            rejected_reason: "NONE",
             components: [{ type: "BODY", text: "Terima kasih sudah menghubungi kami." }],
           },
         ],
@@ -126,6 +127,7 @@ try {
   assert.strictEqual(updated.id, "00000000-0000-4000-8000-000000000002", "id preserved");
   assert.strictEqual(updated.label, "Label Lama", "label preserved");
   assert.strictEqual(updated.metaStatus, "APPROVED", "status refreshed");
+  assert.strictEqual(updated.metaRejectedReason, undefined, "NONE reason hidden");
   assert.strictEqual(updated.body, "Terima kasih sudah menghubungi kami.");
   const added = meta.find((t) => t.metaTemplateId === "2002");
   assert.ok(added, "new Meta template added");

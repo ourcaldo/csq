@@ -237,7 +237,10 @@ export function mergeSyncedMetaTemplates(
         metaStatus: mt.status,
         metaCategory: mt.category,
         metaComponents: JSON.stringify(mt.components).slice(0, 262144),
-        metaRejectedReason: mt.rejected_reason?.slice(0, 500),
+        metaRejectedReason:
+          mt.rejected_reason && mt.rejected_reason !== "NONE"
+            ? mt.rejected_reason.slice(0, 500)
+            : undefined,
         metaQualityScore: qualityScoreText(mt.quality_score),
         metaWabaId: wabaId,
         metaSyncedAt: new Date().toISOString(),
