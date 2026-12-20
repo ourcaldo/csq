@@ -1,5 +1,6 @@
 import type {
   CloudApiConfig,
+  MetaMessageTemplate,
   ParsedInbound,
   SendDocumentInput,
   SendImageInput,
@@ -11,6 +12,7 @@ import type {
 } from "@csq/core/types/whatsapp";
 import {
   messageSchema,
+  metaMessageTemplateListSchema,
   sendTextResponseSchema,
   webhookPayloadSchema,
 } from "@csq/core/types/whatsapp";
@@ -171,6 +173,54 @@ export async function downloadCloudMedia(
     // placeholder body; the photo is lost for this message only.
     return null;
   }
+}
+
+// Fetch every message template owned by one WABA (Messaging account).
+// Pagination follows paging.cursors.after; a hard page cap prevents an
+// unbounded loop if Meta ever returns a repeating cursor.
+const TEMPLATE_SYNC_MAX_PAGES = 100;
+
+export async function listCloudApiTemplates(
+  config: CloudApiConfig,
+  wabaId: string
+): Promise<MetaMessageTemplate[]> {
+  const out: MetaMessageTemplate[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < TEMPLATE_SYNC_MAX_PAGES; page++) {
+    const url = new URL(
+      `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(wabaId)}/message_templates`
+    );
+    url.searchParams.set(
+      "fields",
+      "id,name,language,status,category,components,rejected_reason,quality_score,last_updated_time"
+    );
+    url.searchParams.set("limit", "100");
+    if (after) url.searchParams.set("after", after);
+
+    let res: Response;
+    try {
+      res = await fetch(url.toString(), {
+        headers: { Authorization: `Bearer ${config.token}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch {
+      throw new Error("Tidak dapat menghubungi Meta untuk mengambil template.");
+    }
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`Gagal mengambil template Meta (${res.status}): ${text.slice(0, 300)}`);
+    }
+    const json: unknown = await res.json();
+    const parsed = metaMessageTemplateListSchema.safeParse(json);
+    if (!parsed.success) {
+      throw new Error("Respon daftar template Meta tidak dikenal.");
+    }
+    out.push(...parsed.data.data);
+    const nextAfter = parsed.data.paging?.cursors?.after;
+    if (!parsed.data.paging?.next || !nextAfter) return out;
+    after = nextAfter;
+  }
+  throw new Error("Terlalu banyak halaman template Meta untuk disinkronkan.");
 }
 
 export class CloudApiProvider implements WhatsAppProvider {

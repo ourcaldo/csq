@@ -138,8 +138,9 @@ export default async function handler(
           sendKind = "META_TEMPLATE";
           metaName = template.metaName;
           metaLanguage = template.metaLanguage ?? "id";
-          // The body is still required: it is the Baileys text and the preview
-          // (plan 3.2 consequence 1).
+          // The body is the Baileys text and preview (plan 3.2 consequence 1).
+          // Synced Meta templates carry their BODY text; use it when blank.
+          if (!body.trim()) body = template.body;
           if (!body.trim()) {
             return respondError(res, "VALIDATION_ERROR", "Isi juga teks pesan - dipakai di saluran Baileys dan pratinjau.");
           }

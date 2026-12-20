@@ -51,10 +51,19 @@ export default async function handler(
       if (!parsed.success) {
         return respondError(res, "VALIDATION_ERROR", parsed.error.message);
       }
-      await saveTemplates(tenantId, parsed.data);
+      // META templates are owned by Meta sync - a PUT can only change CSQ
+      // quick messages; existing META entries are preserved server-side.
+      const incomingCsq = parsed.data.filter((t) => t.kind === "CSQ");
+      if (incomingCsq.some((t) => !t.body.trim())) {
+        return respondError(res, "VALIDATION_ERROR", "Isi pesan wajib diisi.");
+      }
+      const existing = await listTemplates(tenantId);
+      const metaEntries = existing.filter((t) => t.kind === "META");
+      const next = [...incomingCsq, ...metaEntries];
+      await saveTemplates(tenantId, next);
       return res
         .status(200)
-        .json(apiOk({ items: parsed.data, systemKeys: SYSTEM_TEMPLATE_KEYS }));
+        .json(apiOk({ items: next, systemKeys: SYSTEM_TEMPLATE_KEYS }));
     }
 
     if (req.method === "POST") {
@@ -63,12 +72,20 @@ export default async function handler(
         label: messageTemplateSchema.shape.label,
         kind: messageTemplateSchema.shape.kind,
         body: messageTemplateSchema.shape.body,
-        metaName: messageTemplateSchema.shape.metaName,
-        metaLanguage: messageTemplateSchema.shape.metaLanguage,
       });
       const parsed = base.safeParse(req.body);
       if (!parsed.success) {
         return respondError(res, "VALIDATION_ERROR", parsed.error.message);
+      }
+      if (parsed.data.kind !== "CSQ") {
+        return respondError(
+          res,
+          "VALIDATION_ERROR",
+          "Template Meta disinkronkan dari Meta, tidak bisa ditambah manual."
+        );
+      }
+      if (!parsed.data.body.trim()) {
+        return respondError(res, "VALIDATION_ERROR", "Isi pesan wajib diisi.");
       }
       const existing = await listTemplates(tenantId);
       // One template per (key, kind): editing replaces rather than duplicates.
@@ -87,6 +104,15 @@ export default async function handler(
       const id = typeof req.query.id === "string" ? req.query.id : "";
       if (!id) return respondError(res, "VALIDATION_ERROR", "ID tidak valid.");
       const existing = await listTemplates(tenantId);
+      const target = existing.find((t) => t.id === id);
+      if (!target) return respondError(res, "NOT_FOUND", "Template tidak ditemukan.");
+      if (target.kind === "META") {
+        return respondError(
+          res,
+          "VALIDATION_ERROR",
+          "Template Meta dikelola Meta. Hapus di WhatsApp Manager lalu klik Sync."
+        );
+      }
       const next = existing.filter((t) => t.id !== id);
       await saveTemplates(tenantId, next);
       return res

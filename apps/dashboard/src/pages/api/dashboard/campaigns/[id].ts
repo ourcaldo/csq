@@ -79,6 +79,7 @@ export default async function handler(
           sendKind = "META_TEMPLATE";
           metaName = template.metaName;
           metaLanguage = template.metaLanguage ?? "id";
+          if (!body.trim()) body = template.body;
           if (!body.trim()) {
             return respondError(res, "VALIDATION_ERROR", "Isi juga teks pesan - dipakai di saluran Baileys dan pratinjau.");
           }

@@ -16,6 +16,7 @@ import { isFatalDisconnect } from "@csq/core/services/baileys";
 import { createChannelCommand, awaitChannelCommand } from "@csq/core/lib/channel-commands";
 import { normalizePhone } from "@csq/core/lib/contacts";
 import { getTenantEntitlements } from "@csq/core/lib/entitlements";
+import { syncMetaTemplates } from "@csq/core/lib/message-templates";
 
 // Connect a WhatsApp channel (PRD 15, multi-channel). Each call connects ONE
 // channel: reconfiguring an existing channel (channelId given) keeps its
@@ -188,36 +189,60 @@ export default async function handler(
     let wabaId: string | null = null;
     if (provider === "CLOUD_API") {
       // Audit 2026-11-29 M18: safeParse + 400 - a malformed config must not
-      // escape as an unhandled 500.
-      const cfgParsed = cloudApiConfigSchema.safeParse(parsed.data.config);
+      // escape as an unhandled 500. Token/appSecret may be blank on edit:
+      // the stored value is kept (label/WABA-only edits must not demand
+      // re-entering secrets).
+      const cfgInputSchema = z.object({
+        phoneNumberId: z.string().min(1),
+        token: z.string().optional(),
+        appSecret: z.string().optional(),
+        businessAccountId: z.string().optional(),
+      });
+      const cfgParsed = cfgInputSchema.safeParse(parsed.data.config);
       if (!cfgParsed.success) {
         return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");
       }
-      const cfg = cfgParsed.data;
+      const prev = existing ? cloudApiConfigSchema.safeParse(existing.config) : null;
+      const prevCfg = prev?.success ? prev.data : null;
+      const token = cfgParsed.data.token?.trim() || prevCfg?.token || "";
+      if (!token) {
+        return respondError(
+          res,
+          "VALIDATION_ERROR",
+          "Access Token wajib diisi."
+        );
+      }
       // PRD 15 amendment (owner 2026-11-24, tenant-own-WABA model): the app
       // secret is the TENANT's Meta app secret - stored per channel in the
       // DB, never env (HMAC would never match another app's secret).
       // Required on a NEW channel; on reconfig an empty field keeps the
       // stored secret (label-only edits must not demand re-entry).
-      if (!cfg.appSecret && !existing) {
+      const appSecret = cfgParsed.data.appSecret?.trim() || prevCfg?.appSecret;
+      if (!appSecret) {
         return respondError(
           res,
           "VALIDATION_ERROR",
           "App Secret wajib diisi (Meta App Dashboard > Settings > Basic milik aplikasi Anda)."
         );
       }
-      if (!cfg.appSecret && existing) {
-        const parsedPrev = cloudApiConfigSchema.safeParse(existing.config);
-        if (parsedPrev.success && parsedPrev.data.appSecret) {
-          cfg.appSecret = parsedPrev.data.appSecret;
-        }
+      const businessAccountId =
+        cfgParsed.data.businessAccountId?.trim() || prevCfg?.businessAccountId;
+      const cfgParsedFinal = cloudApiConfigSchema.safeParse({
+        phoneNumberId: cfgParsed.data.phoneNumberId.trim(),
+        token,
+        appSecret,
+        ...(businessAccountId ? { businessAccountId } : {}),
+      });
+      if (!cfgParsedFinal.success) {
+        return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");
       }
+      const cfg = cfgParsedFinal.data;
       // Verify against Meta BEFORE storing anything or checking duplicates:
       // a wrong ID/token must fail immediately with Meta's own error.
       try {
         const verified = await verifyPhoneNumberId(cfg.phoneNumberId, cfg.token);
         phoneNumber = verified.displayNumber || null;
-        wabaId = verified.wabaId;
+        wabaId = cfg.businessAccountId ?? verified.wabaId;
       } catch (err) {
         return respondError(
           res,
@@ -293,6 +318,13 @@ export default async function handler(
               : {}),
           },
         });
+
+    // Best-effort template sync right after a Cloud API channel connects or
+    // its WABA ID changes; a sync failure never blocks the connection - the
+    // owner can retry from the Template Pesan page.
+    if (provider === "CLOUD_API" && wabaId) {
+      await syncMetaTemplates(tenantId).catch(() => undefined);
+    }
 
     let qr: string | null = null;
     let code: string | null = null;

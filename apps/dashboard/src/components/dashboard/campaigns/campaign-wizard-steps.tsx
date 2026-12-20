@@ -262,15 +262,15 @@ export function CampaignWizardForm(props: WizardFormProps) {
               <option value="">Tulis baru</option>
               {props.templates.map((t) => (
                 <option key={t.id} value={t.key}>
-                  {t.label} ({t.kind === "META" ? "Template Meta" : "CSQ"})
+                  {t.label} ({t.kind === "META" ? "Template Meta" : "Quick Message"})
                 </option>
               ))}
             </Select>
             {props.templates.find((t) => t.key === props.templateKey)?.kind === "META" && (
               <p className="rounded-md border border-blue-500/30 bg-blue-500/10 p-2 text-xs text-blue-700">
-                Template Meta dipilih - teks di bawah tetap wajib (dipakai di saluran Baileys
-                dan pratinjau); pelanggan di luar jendela 24 jam menerima template Meta
-                tersebut.
+                Template Meta dipilih - jika teks di bawah kosong, teks template Meta
+                dipakai untuk saluran Baileys dan pratinjau; pelanggan di luar jendela
+                24 jam menerima template Meta tersebut.
               </p>
             )}
           </div>

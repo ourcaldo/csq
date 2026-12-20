@@ -260,7 +260,7 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
       phoneNumberId: channel.phoneNumberId ?? channel.externalId ?? "",
       token: "",
       appSecret: "",
-      businessAccountId: "",
+      businessAccountId: channel.wabaId ?? "",
     });
   }
 
@@ -738,6 +738,13 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
                 disabled={!canAct}
                 type="password"
               />
+              <Field
+                label="WhatsApp Business Account ID (WABA ID)"
+                value={cloudForm.businessAccountId}
+                onChange={(v) => setCloud({ businessAccountId: v })}
+                hint="Dipakai untuk sinkron template Meta (Business Settings > WhatsApp Business Accounts)"
+                disabled={!canAct}
+              />
               <div className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
                 <CheckCircle size={14} weight="fill" className="mt-0.5 shrink-0 text-emerald-600" />
                 <span>
@@ -928,6 +935,13 @@ export default function SaluranPage({ webhookUrl, verifyToken }: SaluranProps) {
                 hint="Dari aplikasi Meta Anda (Settings > Basic)"
                 disabled={!canAct}
                 type="password"
+              />
+              <Field
+                label="WhatsApp Business Account ID (WABA ID)"
+                value={cloudForm.businessAccountId}
+                onChange={(v) => setCloud({ businessAccountId: v })}
+                hint="Dipakai untuk sinkron template Meta"
+                disabled={!canAct}
               />
             </>
           )}

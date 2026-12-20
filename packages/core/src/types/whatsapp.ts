@@ -184,6 +184,33 @@ export const sendTextResponseSchema = z.object({
   messages: z.array(z.object({ id: z.string() })).min(1),
 });
 
+// ─────────────────────────── Meta message templates (sync) ───────────────────────────
+// Shape of one node returned by GET /{waba-id}/message_templates. Only the
+// fields the dashboard needs are validated; components stay as raw objects
+// (body extraction happens in lib/message-templates.ts).
+export const metaMessageTemplateSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  language: z.string().min(1),
+  status: z.string().min(1),
+  category: z.string().optional(),
+  components: z.array(z.record(z.unknown())).default([]),
+  rejected_reason: z.string().optional(),
+  quality_score: z.unknown().optional(),
+  last_updated_time: z.string().optional(),
+});
+export type MetaMessageTemplate = z.infer<typeof metaMessageTemplateSchema>;
+
+export const metaMessageTemplateListSchema = z.object({
+  data: z.array(metaMessageTemplateSchema),
+  paging: z
+    .object({
+      next: z.string().optional(),
+      cursors: z.object({ after: z.string().optional() }).optional(),
+    })
+    .optional(),
+});
+
 // ─────────────────────────── Template send (G7) ───────────────────────────
 // Cloud API requires an approved template to message a customer outside the
 // 24h customer-service window. Templates are pre-approved in the Meta Business

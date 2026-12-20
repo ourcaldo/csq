@@ -1,0 +1,138 @@
+import assert from "assert";
+import { listCloudApiTemplates } from "@csq/core/services/whatsapp";
+import {
+  extractTemplateBody,
+  mergeSyncedMetaTemplates,
+  type MessageTemplate,
+} from "@csq/core/lib/message-templates";
+import type { CloudApiConfig } from "@csq/core/types/whatsapp";
+
+// Meta template sync self-check: pagination, field parsing, body extraction.
+// Uses a stubbed fetch so no Meta credentials or network are needed:
+//   npx tsx scripts/self-check-meta-templates.ts
+
+const config: CloudApiConfig = { phoneNumberId: "123", token: "test-token" };
+const requested: string[] = [];
+const originalFetch = globalThis.fetch;
+
+globalThis.fetch = async (input) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+  requested.push(url);
+  const after = new URL(url).searchParams.get("after");
+  const payload = after
+    ? {
+        data: [
+          {
+            id: "2002",
+            name: "promo_juli",
+            language: "id",
+            status: "APPROVED",
+            category: "MARKETING",
+            components: [{ type: "BODY", text: "Promo {{1}} sampai {{2}}" }],
+          },
+        ],
+      }
+    : {
+        data: [
+          {
+            id: "1001",
+            name: "session_close_v1",
+            language: "id",
+            status: "APPROVED",
+            category: "UTILITY",
+            components: [{ type: "BODY", text: "Terima kasih sudah menghubungi kami." }],
+          },
+        ],
+        paging: { next: "https://graph.facebook.com/next", cursors: { after: "c2" } },
+      };
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+};
+
+try {
+  const templates = await listCloudApiTemplates(config, "WABA_999");
+  assert.strictEqual(templates.length, 2, "both pages should be fetched");
+  assert.strictEqual(templates[0].name, "session_close_v1");
+  assert.strictEqual(templates[1].name, "promo_juli");
+  assert.strictEqual(requested.length, 2, "two pages requested");
+  assert.ok(requested[0].includes("/WABA_999/message_templates"), "WABA id in path");
+  assert.ok(requested[0].includes("components"), "components field requested");
+  assert.ok(requested[1].includes("after=c2"), "second page uses cursor");
+  assert.strictEqual(
+    extractTemplateBody(templates[0].components),
+    "Terima kasih sudah menghubungi kami."
+  );
+  assert.strictEqual(extractTemplateBody(templates[1].components), "Promo {{1}} sampai {{2}}");
+  assert.strictEqual(extractTemplateBody([]), "");
+
+  const existing: MessageTemplate[] = [
+    {
+      id: "00000000-0000-4000-8000-000000000001",
+      key: "session_end",
+      label: "Tutup",
+      kind: "CSQ",
+      body: "Terima kasih",
+    },
+    {
+      id: "00000000-0000-4000-8000-000000000002",
+      key: "meta_1001",
+      label: "Label Lama",
+      kind: "META",
+      body: "old body",
+      metaName: "session_close_v1",
+      metaLanguage: "id",
+      metaTemplateId: "1001",
+      metaWabaId: "WABA_999",
+      metaStatus: "PENDING",
+    },
+    {
+      id: "00000000-0000-4000-8000-000000000003",
+      key: "meta_9999",
+      label: "Stale",
+      kind: "META",
+      body: "stale",
+      metaName: "old_tpl",
+      metaLanguage: "id",
+      metaTemplateId: "9999",
+      metaWabaId: "WABA_999",
+      metaStatus: "APPROVED",
+    },
+    {
+      id: "00000000-0000-4000-8000-000000000004",
+      key: "meta_8888",
+      label: "Failed WABA",
+      kind: "META",
+      body: "keep me",
+      metaName: "fail_tpl",
+      metaLanguage: "id",
+      metaTemplateId: "8888",
+      metaWabaId: "WABA_FAIL",
+      metaStatus: "APPROVED",
+    },
+  ];
+  const merged = mergeSyncedMetaTemplates(
+    existing,
+    new Map([["WABA_999", templates]]),
+    new Set(["WABA_FAIL"])
+  );
+  const csq = merged.filter((t) => t.kind === "CSQ");
+  const meta = merged.filter((t) => t.kind === "META");
+  assert.strictEqual(csq.length, 1, "CSQ quick message preserved");
+  assert.strictEqual(meta.length, 3, "two synced + one failed-WABA entry");
+  const updated = meta.find((t) => t.metaTemplateId === "1001");
+  assert.ok(updated, "existing META matched by template id");
+  assert.strictEqual(updated.id, "00000000-0000-4000-8000-000000000002", "id preserved");
+  assert.strictEqual(updated.label, "Label Lama", "label preserved");
+  assert.strictEqual(updated.metaStatus, "APPROVED", "status refreshed");
+  assert.strictEqual(updated.body, "Terima kasih sudah menghubungi kami.");
+  const added = meta.find((t) => t.metaTemplateId === "2002");
+  assert.ok(added, "new Meta template added");
+  assert.strictEqual(added.key, "meta_2002");
+  assert.ok(!meta.some((t) => t.metaTemplateId === "9999"), "stale template dropped");
+  assert.ok(meta.some((t) => t.metaTemplateId === "8888"), "failed WABA entry preserved");
+  console.log("meta template sync self-check ok");
+} finally {
+  globalThis.fetch = originalFetch;
+}

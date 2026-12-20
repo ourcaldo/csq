@@ -54,9 +54,13 @@ type RawChannel = {
 function sanitize(channel: RawChannel): ChannelView {
   let phoneNumberId: string | undefined;
   let tosAcknowledged: boolean | undefined;
+  let wabaId = channel.wabaId;
   if (channel.provider === "CLOUD_API") {
     const parsed = cloudApiConfigSchema.safeParse(channel.config);
-    if (parsed.success) phoneNumberId = parsed.data.phoneNumberId;
+    if (parsed.success) {
+      phoneNumberId = parsed.data.phoneNumberId;
+      wabaId = wabaId ?? parsed.data.businessAccountId ?? null;
+    }
   } else if (channel.provider === "BAILEYS") {
     const parsed = baileysConfigSchema.safeParse(channel.config);
     if (parsed.success) tosAcknowledged = parsed.data.tosAcknowledged;
@@ -70,7 +74,7 @@ function sanitize(channel: RawChannel): ChannelView {
     agentId: channel.agentId,
     phoneNumber: channel.phoneNumber,
     externalId: channel.externalId,
-    wabaId: channel.wabaId,
+    wabaId,
     archivedAt: channel.archivedAt ? channel.archivedAt.toISOString() : null,
     phoneNumberId,
     tosAcknowledged,

@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import type { GetServerSideProps } from "next";
 import { useSession } from "next-auth/react";
 import {
+  ArrowsClockwise,
   CheckCircle,
   Copy,
   LockSimple,
@@ -33,6 +34,15 @@ import { cn } from "@csq/ui/lib/utils";
 
 type SystemKey = { key: string; label: string; description: string };
 type ListResult = { items: MessageTemplate[]; systemKeys: SystemKey[] };
+type SyncResult = { synced: number; wabaCount: number; errors: string[] };
+
+function metaStatusTone(status?: string): string {
+  if (status === "APPROVED") return "border-green-200/70 bg-green-50 text-green-700";
+  if (status === "REJECTED" || status === "DISABLED" || status === "PAUSED") {
+    return "border-red-200/70 bg-red-50 text-red-700";
+  }
+  return "border-amber-200/70 bg-amber-50 text-amber-700";
+}
 
 function errMsg(e: unknown, fallback: string): string {
   return e instanceof ApiError || e instanceof Error ? e.message : fallback;
@@ -75,6 +85,8 @@ export default function TemplatesPage() {
   const [editing, setEditing] = useState<MessageTemplate | null>(null);
   const [drawerError, setDrawerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   function showToast(msg: string) {
@@ -82,40 +94,49 @@ export default function TemplatesPage() {
     setTimeout(() => setToast(null), 2800);
   }
 
-  // Form state
-  const [formKind, setFormKind] = useState<"CSQ" | "META">("CSQ");
+  async function syncMeta() {
+    setSyncing(true);
+    setSyncError(null);
+    try {
+      const result = await apiSend<SyncResult>("/api/dashboard/templates/sync", "POST");
+      refresh();
+      showToast(`Template Meta disinkronkan (${result.synced} template)`);
+      if (result.errors.length > 0) {
+        setSyncError(result.errors.join("; "));
+      }
+    } catch (e) {
+      setSyncError(errMsg(e, "Gagal sinkron template Meta."));
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  // Form state (internal quick message / CSQ only)
   const [keyOption, setKeyOption] = useState("custom");
   const [customKey, setCustomKey] = useState("");
   const [label, setLabel] = useState("");
   const [body, setBody] = useState("");
-  const [metaName, setMetaName] = useState("");
-  const [metaLang, setMetaLang] = useState("id");
 
   const selectedSys = systemKeys.find((k) => `sys:${k.key}` === keyOption);
   const usedKeys = templates
-    .filter((t) => t.kind === formKind && t.id !== editing?.id)
+    .filter((t) => t.kind === "CSQ" && t.id !== editing?.id)
     .map((t) => t.key);
 
   function openForm(t: MessageTemplate | null) {
+    if (t && t.kind !== "CSQ") return;
     setEditing(t);
     setDrawerError(null);
     if (t) {
-      setFormKind(t.kind);
       setLabel(t.label);
       setBody(t.body ?? "");
-      setMetaName(t.metaName ?? "");
-      setMetaLang(t.metaLanguage ?? "id");
       const sys = systemKeys.some((k) => k.key === t.key);
       setKeyOption(sys ? `sys:${t.key}` : "custom");
       setCustomKey(t.key);
     } else {
-      setFormKind("CSQ");
       setKeyOption("custom");
       setCustomKey("");
       setLabel("");
       setBody("");
-      setMetaName("");
-      setMetaLang("id");
     }
     setDrawer("form");
   }
@@ -162,11 +183,15 @@ export default function TemplatesPage() {
       setDrawerError("Nama fungsi hanya boleh menggunakan huruf kecil, angka, dan underscore (_).");
       return;
     }
+    if (!body.trim()) {
+      setDrawerError("Isi pesan wajib diisi.");
+      return;
+    }
     const dup = templates.find(
-      (t) => t.key === key && t.kind === formKind && t.id !== editing?.id
+      (t) => t.key === key && t.kind === "CSQ" && t.id !== editing?.id
     );
     if (dup) {
-      setDrawerError("Template dengan fungsi dan jenis yang sama sudah ada.");
+      setDrawerError("Template dengan fungsi yang sama sudah ada.");
       return;
     }
     setBusy(true);
@@ -174,20 +199,21 @@ export default function TemplatesPage() {
       const payload = {
         key,
         label: label.trim(),
-        kind: formKind,
-        body: formKind === "CSQ" ? body.trim() : "",
-        ...(formKind === "META" ? { metaName: metaName.trim(), metaLanguage: metaLang.trim() || "id" } : {}),
+        kind: "CSQ" as const,
+        body: body.trim(),
       };
       if (editing) {
-        // Replace-list semantics on the API: PUT takes the whole array.
-        const next = templates
-          .filter((t) => !(t.key === payload.key && t.kind === payload.kind))
+        // Replace-list semantics on the API: PUT receives CSQ entries only;
+        // the server preserves META entries owned by Meta sync.
+        const nextCsq = templates
+          .filter((t) => t.kind === "CSQ")
+          .filter((t) => !(t.key === payload.key && t.id !== editing.id))
           .map((t) => (t.id === editing.id ? { ...t, ...payload } : t));
-        await apiSend("/api/dashboard/templates", "PUT", next);
+        await apiSend("/api/dashboard/templates", "PUT", nextCsq);
         showToast("Perubahan template disimpan");
       } else {
         await apiSend("/api/dashboard/templates", "POST", payload);
-        showToast("Template baru ditambahkan");
+        showToast("Quick message ditambahkan");
       }
       setDrawer(null);
       refresh();
@@ -201,26 +227,41 @@ export default function TemplatesPage() {
   function copyContent(t: MessageTemplate) {
     const text = t.kind === "META" ? t.metaName ?? "" : t.body ?? "";
     void navigator.clipboard.writeText(text);
-    showToast((t.kind === "META" ? "Nama template Meta" : "Isi template") + " disalin");
+    showToast((t.kind === "META" ? "Nama template Meta" : "Isi quick message") + " disalin");
   }
 
   return (
     <DashboardShell
       title="Template Pesan"
-      description="Kelola template pesan CSQ (teks bebas dalam window 24 jam) dan template Meta (wajib di-approve di Meta untuk pesan proaktif di luar window)."
+      description="Kelola template internal (quick message untuk teks bebas dalam window 24 jam) dan lihat template Meta yang disinkronkan dari WhatsApp Business Account."
       actions={
         canManage ? (
-          <button
-            onClick={() => openForm(null)}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-green-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 active:scale-[0.99]"
-          >
-            <Plus size={14} weight="bold" />
-            <span>Tambah Template</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              onClick={() => void syncMeta()}
+              disabled={syncing}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:opacity-50"
+            >
+              <ArrowsClockwise size={14} weight="bold" className={syncing ? "animate-spin" : ""} />
+              <span>{syncing ? "Menyinkronkan..." : "Sync Meta"}</span>
+            </button>
+            <button
+              onClick={() => openForm(null)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-green-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 active:scale-[0.99]"
+            >
+              <Plus size={14} weight="bold" />
+              <span>Tambah Quick Message</span>
+            </button>
+          </div>
         ) : undefined
       }
     >
       {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
+      {syncError && (
+        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-800">
+          {syncError}
+        </p>
+      )}
       {loading && <LoadingSkeleton rows={3} />}
 
       {/* Staff read-only notice */}
@@ -247,12 +288,12 @@ export default function TemplatesPage() {
               icon={<Notepad size={16} className="text-slate-400" />}
             />
             <StatCard
-              label="Template CSQ (24 Jam)"
+              label="Internal (Quick Message)"
               value={stats.csq}
               badge={<span className="rounded bg-green-50 px-1.5 py-0.5 text-[10px] font-semibold text-green-700">CSQ</span>}
             />
             <StatCard
-              label="Template Meta (Approved)"
+              label="Meta (Tersinkron)"
               value={stats.meta}
               badge={<span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">Meta</span>}
             />
@@ -264,8 +305,8 @@ export default function TemplatesPage() {
               {(
                 [
                   ["ALL", "Semua"],
-                  ["CSQ", "CSQ (Teks Bebas)"],
-                  ["META", "Meta (Approved)"],
+                  ["CSQ", "Internal (Quick Message)"],
+                  ["META", "Meta (Tersinkron)"],
                 ] as const
               ).map(([k, l]) => (
                 <button
@@ -304,8 +345,8 @@ export default function TemplatesPage() {
               </div>
               <p className="mt-3 text-sm font-semibold text-slate-900">Tidak ada template ditemukan</p>
               <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-                Tambahkan template CSQ untuk pesan otomatis, atau daftarkan nama
-                template Meta yang sudah di-approve.
+                Tambahkan quick message internal, atau klik Sync Meta untuk menarik
+                template dari WhatsApp Business Account.
               </p>
             </div>
           )}
@@ -349,16 +390,43 @@ export default function TemplatesPage() {
                     <p className="mb-3 text-xs leading-relaxed text-slate-500">{sys.description}</p>
                   )}
                   {isMeta ? (
-                    <div className="mb-4 flex flex-col justify-center rounded-lg border border-blue-100 bg-blue-50/50 p-3 text-xs">
-                      <div className="flex items-center justify-between">
+                    <div className="mb-4 flex flex-1 flex-col rounded-lg border border-blue-100 bg-blue-50/50 p-3 text-xs">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-medium text-blue-700">Meta Template Name</span>
-                        <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-blue-700 shadow-2xs">
-                          {t.metaLanguage ?? "id"}
-                        </span>
+                        <div className="flex items-center gap-1">
+                          <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-blue-700 shadow-2xs">
+                            {t.metaLanguage ?? "id"}
+                          </span>
+                          {t.metaStatus && (
+                            <span
+                              className={cn(
+                                "rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
+                                metaStatusTone(t.metaStatus)
+                              )}
+                            >
+                              {t.metaStatus}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <code className="mt-1 font-mono text-xs font-semibold text-slate-900">
                         {t.metaName ?? "-"}
                       </code>
+                      {t.metaCategory && (
+                        <span className="mt-1 text-[10px] font-medium uppercase tracking-wide text-blue-600">
+                          {t.metaCategory}
+                        </span>
+                      )}
+                      {t.metaRejectedReason && (
+                        <p className="mt-2 rounded bg-red-50 p-2 text-[11px] text-red-700">
+                          {t.metaRejectedReason}
+                        </p>
+                      )}
+                      {t.body && (
+                        <p className="mt-2 line-clamp-3 whitespace-pre-line border-t border-blue-100 pt-2 text-xs leading-relaxed text-slate-600">
+                          {t.body}
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <div className="mb-4 flex-1 rounded-lg border border-slate-100 bg-slate-50/80 p-3">
@@ -374,7 +442,9 @@ export default function TemplatesPage() {
                     >
                       <Copy size={14} /> {canManage ? "Salin" : "Salin Isi"}
                     </button>
-                    {canManage ? (
+                    {isMeta ? (
+                      <span className="text-[11px] text-slate-400">Tersinkron dari Meta</span>
+                    ) : canManage ? (
                       <div className="flex items-center gap-1.5">
                         <button
                           onClick={() => openForm(t)}
@@ -405,53 +475,12 @@ export default function TemplatesPage() {
       <Drawer
         open={drawer === "form"}
         onClose={() => setDrawer(null)}
-        title={editing ? "Edit Template" : "Tambah Template Baru"}
-        subtitle={editing ? editing.label : "Konfigurasi template pesan CSQ atau Meta Cloud API"}
+        title={editing ? "Edit Quick Message" : "Tambah Quick Message"}
+        subtitle={editing ? editing.label : "Template internal untuk teks bebas dalam window 24 jam"}
       >
         <form className="flex flex-1 flex-col overflow-hidden" onSubmit={onSave}>
           <div className="flex-1 space-y-4 overflow-y-auto p-6">
             {drawerError && <FormError msg={drawerError} />}
-
-            {/* Jenis selector */}
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">Jenis Template</label>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setFormKind("CSQ")}
-                  className={cn(
-                    "flex flex-col items-start rounded-xl p-3 text-left transition",
-                    formKind === "CSQ"
-                      ? "border-2 border-green-600 bg-green-50/40"
-                      : "border border-slate-200 bg-white hover:border-slate-300"
-                  )}
-                >
-                  <div className="flex w-full items-center justify-between">
-                    <span className="rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-700">CSQ</span>
-                    {formKind === "CSQ" && <CheckCircle size={14} weight="fill" className="text-green-600" />}
-                  </div>
-                  <p className="mt-2 text-xs font-semibold text-slate-900">Teks Bebas</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">Dalam window 24 jam</p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFormKind("META")}
-                  className={cn(
-                    "flex flex-col items-start rounded-xl p-3 text-left transition",
-                    formKind === "META"
-                      ? "border-2 border-blue-600 bg-blue-50/40"
-                      : "border border-slate-200 bg-white hover:border-slate-300"
-                  )}
-                >
-                  <div className="flex w-full items-center justify-between">
-                    <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">Meta</span>
-                    {formKind === "META" && <CheckCircle size={14} weight="fill" className="text-blue-600" />}
-                  </div>
-                  <p className="mt-2 text-xs font-semibold text-slate-900">Template Meta</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">Approved di luar 24 jam</p>
-                </button>
-              </div>
-            </div>
 
             {/* Fungsi template */}
             <div>
@@ -507,49 +536,22 @@ export default function TemplatesPage() {
             </div>
 
             {/* CSQ body */}
-            {formKind === "CSQ" && (
-              <div>
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="block text-xs font-medium text-slate-700">Isi Pesan</label>
-                  <span className="font-mono text-[11px] tabular-nums text-slate-400">
-                    {body.length} karakter
-                  </span>
-                </div>
-                <textarea
-                  required
-                  rows={4}
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  placeholder="Teks pesan yang dikirim ke pelanggan…"
-                  className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
-                />
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="block text-xs font-medium text-slate-700">Isi Pesan</label>
+                <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                  {body.length} karakter
+                </span>
               </div>
-            )}
-
-            {/* Meta fields */}
-            {formKind === "META" && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Nama Template Meta</label>
-                  <input
-                    required
-                    value={metaName}
-                    onChange={(e) => setMetaName(e.target.value)}
-                    placeholder="mis. session_close_v1"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Kode Bahasa</label>
-                  <input
-                    value={metaLang}
-                    onChange={(e) => setMetaLang(e.target.value)}
-                    placeholder="id"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
-                  />
-                </div>
-              </div>
-            )}
+              <textarea
+                required
+                rows={4}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder="Teks pesan yang dikirim ke pelanggan…"
+                className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
+              />
+            </div>
 
             {/* Live bubble preview */}
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50/70">
@@ -557,22 +559,12 @@ export default function TemplatesPage() {
                 <span className="flex items-center gap-1.5">
                   <WhatsappLogo size={13} weight="fill" className="text-green-600" /> Pratinjau Tampilan
                 </span>
-                <span className="font-mono text-[10px] text-slate-400">
-                  {formKind === "CSQ"
-                    ? "CSQ - 24 Jam"
-                    : `Meta - ${(metaLang || "id").toUpperCase()}`}
-                </span>
+                <span className="font-mono text-[10px] text-slate-400">Quick Message - 24 Jam</span>
               </div>
               <div className="p-3.5">
-                {formKind === "CSQ" ? (
-                  <div className="ml-auto max-w-[90%] whitespace-pre-line rounded-xl rounded-tr-xs border border-green-200 bg-green-50 p-3 text-xs leading-relaxed text-slate-800 shadow-xs">
-                    {body.trim() || "Pratinjau isi pesan CSQ akan tampil di sini..."}
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 font-mono text-xs text-blue-900">
-                    Meta Template: {metaName.trim() || "nama_template_meta"} [{metaLang.trim() || "id"}]
-                  </div>
-                )}
+                <div className="ml-auto max-w-[90%] whitespace-pre-line rounded-xl rounded-tr-xs border border-green-200 bg-green-50 p-3 text-xs leading-relaxed text-slate-800 shadow-xs">
+                  {body.trim() || "Pratinjau isi pesan internal akan tampil di sini..."}
+                </div>
               </div>
             </div>
           </div>

@@ -43,3 +43,32 @@ of a Meta-approved template. It now lists the tenant's saved templates
 
 No new template storage was added; both kinds already exist on the Template
 Pesan page.
+
+## 26.4 Template Meta sync and internal quick messages (amendment 2026-12-20)
+
+Owner request 2026-12-20: Meta templates must sync from Meta, not be typed
+manually; internal templates / quick messages stay.
+
+- **Internal / quick message (kind `CSQ`)**: unchanged free-form text owned
+  by the tenant, edited on the Template Pesan page, sent as a normal reply
+  inside the 24h window. Also used as the inbox `/` picker shortcut.
+- **Meta (kind `META`)**: read-only in the dashboard, populated by
+  `POST /api/dashboard/templates/sync` (owner, `template.kelola`). Sync pulls
+  `GET /{wabaId}/message_templates` for every CONNECTED Cloud API channel
+  using the channel token and WABA ID (`Channel.wabaId` or
+  `config.businessAccountId`), stores Meta template id, status, category,
+  components JSON, reject reason, quality score, BODY preview, and sync
+  timestamp in `Tenant.settings.messageTemplates`. Matching existing entries
+  keep their id/key/label; stale entries are removed; entries from a WABA
+  whose sync failed are preserved. Cloud API connect also triggers a
+  best-effort sync when a WABA ID is present.
+- Manual create/edit/delete of `META` entries is rejected server-side. Meta
+  remains the source of truth; delete there then Sync.
+- Cloud API channel connect now stores `wabaId` from the optional WABA ID
+  field (`config.businessAccountId`), and edit keeps stored token/app secret
+  when fields are left blank.
+- Campaigns using a synced Meta template may leave the campaign body blank;
+  the synced BODY text is used for Baileys/preview.
+- Not in this amendment: creating/submitting templates to Meta from the
+  dashboard, template variable components on send, and webhook-driven status
+  refresh (Sync button refreshes status).

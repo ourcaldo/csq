@@ -1,18 +1,21 @@
 import { z } from "zod";
+import crypto from "crypto";
 import prisma from "@csq/core/lib/db";
 import type { Prisma } from "@prisma/client";
+import { cloudApiConfigSchema, type MetaMessageTemplate } from "@csq/core/types/whatsapp";
+import { listCloudApiTemplates } from "@csq/core/services/whatsapp";
 
 // Per-tenant message templates, stored in Tenant.settings.messageTemplates
 // (Json column) - same pattern as emailProvider/googleSheets.
 //
 // Two kinds:
-// - CSQ: free-form text shortcuts the system sends INSIDE the 24h WhatsApp
-//   customer-service window (session-close greeting, agent fallback, etc.).
-//   No Meta approval needed - Meta only requires pre-approved templates for
-//   business-initiated messages OUTSIDE the 24h window.
-// - META: the NAME (+ language) of a template that has been approved in Meta
-//   Business Manager. Used when the system must reach a customer outside the
-//   24h window (proactive follow-ups >24h after their last inbound).
+// - CSQ: internal quick-message templates. Free-form text shortcuts the
+//   system or staff sends INSIDE the 24h WhatsApp customer-service window
+//   (session-close greeting, agent fallback, slash commands, etc.). No Meta
+//   approval needed.
+// - META: templates synced from the tenant's WhatsApp Business Account via
+//   Graph API. Read-only in the dashboard; Meta is the source of truth for
+//   name, language, status, category and components.
 
 export const templateKindSchema = z.enum(["CSQ", "META"]);
 export type TemplateKind = z.infer<typeof templateKindSchema>;
@@ -28,11 +31,20 @@ export const messageTemplateSchema = z.object({
     .regex(/^[a-z0-9_]+$/, "huruf kecil, angka, underscore"),
   label: z.string().min(1).max(80),
   kind: templateKindSchema,
-  // CSQ: the literal message body sent to the customer.
-  body: z.string().min(1).max(65536),
-  // META: the exact template name approved in Meta + language (default "id").
-  metaName: z.string().min(1).max(120).optional(),
-  metaLanguage: z.string().min(2).max(8).optional(),
+  // CSQ: the literal message body. META: extracted BODY preview (optional).
+  body: z.string().max(65536),
+  // META: template identity and synced metadata from Meta.
+  metaName: z.string().min(1).max(512).optional(),
+  metaLanguage: z.string().min(2).max(16).optional(),
+  metaTemplateId: z.string().max(64).optional(),
+  metaStatus: z.string().max(32).optional(),
+  metaCategory: z.string().max(32).optional(),
+  // Raw components JSON string (kept for future variable/button sends).
+  metaComponents: z.string().max(262144).optional(),
+  metaRejectedReason: z.string().max(500).optional(),
+  metaQualityScore: z.string().max(32).optional(),
+  metaWabaId: z.string().max(64).optional(),
+  metaSyncedAt: z.string().optional(),
 });
 export type MessageTemplate = z.infer<typeof messageTemplateSchema>;
 
@@ -106,6 +118,133 @@ export async function getMetaTemplate(
   const t = templates.find((x) => x.key === key && x.kind === "META");
   if (!t?.metaName) return undefined;
   return { name: t.metaName, language: t.metaLanguage ?? "id" };
+}
+
+// Extract the BODY text from Meta template components for dashboard preview
+// and campaign/Baileys fallback text.
+export function extractTemplateBody(components: Record<string, unknown>[]): string {
+  const body = components.find((c) => c.type === "BODY" && typeof c.text === "string");
+  if (body && typeof body.text === "string") return body.text;
+  return "";
+}
+
+function qualityScoreText(raw: unknown): string | undefined {
+  const parsed = z.object({ score: z.union([z.string(), z.number()]) }).safeParse(raw);
+  return parsed.success ? String(parsed.data.score) : undefined;
+}
+
+export type MetaTemplateSyncResult = {
+  synced: number;
+  wabaCount: number;
+  errors: string[];
+};
+
+// Pull message templates from every connected Cloud API channel's WABA and
+// replace the stored META entries with Meta's current state. Internal CSQ
+// quick messages are untouched. If one WABA fails, entries synced from that
+// WABA before are preserved so a transient Graph error cannot wipe them.
+export async function syncMetaTemplates(tenantId: string): Promise<MetaTemplateSyncResult> {
+  const channels = await prisma.channel.findMany({
+    where: {
+      tenantId,
+      provider: "CLOUD_API",
+      status: "CONNECTED",
+      archivedAt: null,
+    },
+    select: { id: true, label: true, config: true, wabaId: true },
+  });
+  if (channels.length === 0) {
+    throw new Error("Belum ada saluran WhatsApp Cloud API yang terhubung.");
+  }
+
+  const fetchedByWaba = new Map<string, MetaMessageTemplate[]>();
+  const seenWaba = new Set<string>();
+  const errors: string[] = [];
+  for (const channel of channels) {
+    const cfg = cloudApiConfigSchema.safeParse(channel.config);
+    if (!cfg.success) {
+      errors.push(`${channel.label || channel.id}: konfigurasi Cloud API tidak valid`);
+      continue;
+    }
+    const wabaId = channel.wabaId ?? cfg.data.businessAccountId;
+    if (!wabaId) {
+      errors.push(`${channel.label || channel.id}: WABA ID belum diisi`);
+      continue;
+    }
+    if (seenWaba.has(wabaId)) continue;
+    seenWaba.add(wabaId);
+    try {
+      fetchedByWaba.set(wabaId, await listCloudApiTemplates(cfg.data, wabaId));
+    } catch (err) {
+      errors.push(
+        `${channel.label || channel.id}: ${err instanceof Error ? err.message : "gagal sync"}`
+      );
+    }
+  }
+  if (fetchedByWaba.size === 0) {
+    throw new Error(errors.join("; ") || "Tidak ada WABA yang bisa disinkronkan.");
+  }
+
+  const existing = await listTemplates(tenantId);
+  const failedWaba = new Set(
+    [...seenWaba].filter((wabaId) => !fetchedByWaba.has(wabaId))
+  );
+  const merged = mergeSyncedMetaTemplates(existing, fetchedByWaba, failedWaba);
+  await saveTemplates(tenantId, merged);
+  let synced = 0;
+  for (const templates of fetchedByWaba.values()) synced += templates.length;
+  return { synced, wabaCount: fetchedByWaba.size, errors };
+}
+
+// Pure merge used by syncMetaTemplates: CSQ quick messages are preserved,
+// META entries are replaced by Meta's current list, entries from failed
+// WABAs are kept, and existing META ids/keys/labels survive matching by
+// template id or (name, language).
+export function mergeSyncedMetaTemplates(
+  existing: MessageTemplate[],
+  fetchedByWaba: Map<string, MetaMessageTemplate[]>,
+  failedWaba: Set<string> = new Set()
+): MessageTemplate[] {
+  const internal = existing.filter((t) => t.kind === "CSQ");
+  const existingMeta = existing.filter((t) => t.kind === "META");
+  const nextMeta: MessageTemplate[] = existingMeta.filter(
+    (t) => !!t.metaWabaId && failedWaba.has(t.metaWabaId)
+  );
+  const byTemplateId = new Map(
+    existingMeta
+      .filter((t) => !!t.metaTemplateId)
+      .map((t) => [t.metaTemplateId, t] as const)
+  );
+  const byNameLang = new Map(
+    existingMeta
+      .filter((t) => !t.metaTemplateId && t.metaName && t.metaLanguage)
+      .map((t) => [`${t.metaName}\0${t.metaLanguage}`, t] as const)
+  );
+  for (const [wabaId, templates] of fetchedByWaba) {
+    for (const mt of templates) {
+      const prev =
+        byTemplateId.get(mt.id) ?? byNameLang.get(`${mt.name}\0${mt.language}`);
+      const generatedKey = `meta_${mt.id}`.replace(/[^a-z0-9_]/gi, "_").toLowerCase().slice(0, 40);
+      nextMeta.push({
+        id: prev?.id ?? crypto.randomUUID(),
+        key: prev?.key ?? generatedKey,
+        label: prev?.label?.trim() || `${mt.name} (${mt.language})`.slice(0, 80),
+        kind: "META",
+        body: extractTemplateBody(mt.components) || prev?.body || "",
+        metaName: mt.name,
+        metaLanguage: mt.language,
+        metaTemplateId: mt.id,
+        metaStatus: mt.status,
+        metaCategory: mt.category,
+        metaComponents: JSON.stringify(mt.components).slice(0, 262144),
+        metaRejectedReason: mt.rejected_reason?.slice(0, 500),
+        metaQualityScore: qualityScoreText(mt.quality_score),
+        metaWabaId: wabaId,
+        metaSyncedAt: new Date().toISOString(),
+      });
+    }
+  }
+  return [...internal, ...nextMeta];
 }
 
 // System keys the platform recognizes (shown as dropdown options in the UI).
