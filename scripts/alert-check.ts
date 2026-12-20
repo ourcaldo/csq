@@ -21,7 +21,7 @@ import prisma from "@attcos/core/lib/db";
 
 type Failure = { service: string; error: string };
 
-const DASHBOARD_URL = (process.env.DASHBOARD_URL ?? "https://csq-dashboard.onrender.com").replace(/\/$/, "");
+const DASHBOARD_URL = (process.env.DASHBOARD_URL ?? "https://dashboard.attcos.com").replace(/\/$/, "");
 const API_URL = (process.env.API_URL ?? "https://csq-api.onrender.com").replace(/\/$/, "");
 const WORKER_URL = (process.env.WORKER_URL ?? "https://csq-worker.onrender.com").replace(/\/$/, "");
 const WEBHOOK = process.env.ALERT_WEBHOOK_URL?.trim();

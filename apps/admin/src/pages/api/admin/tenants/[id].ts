@@ -134,7 +134,7 @@ export default async function handler(
         try {
           const provider = await resolveEmailProvider(id);
           if (provider) {
-            const loginUrl = (process.env.DASHBOARD_URL ?? "https://csq-dashboard.onrender.com").replace(/\/$/, "");
+            const loginUrl = (process.env.DASHBOARD_URL ?? "https://dashboard.attcos.com").replace(/\/$/, "");
             await sendEmailWithProvider(provider, {
               to: user.email,
               subject: "Password ATTCos Anda telah direset",

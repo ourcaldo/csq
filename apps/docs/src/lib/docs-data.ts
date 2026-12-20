@@ -9,7 +9,7 @@ import { buildOpenApiDocument } from "@attcos/core/lib/openapi-doc";
 export const API_BASE_URL =
   process.env.API_URL ?? "https://csq-api.onrender.com";
 export const DASHBOARD_URL =
-  process.env.DASHBOARD_URL ?? "https://csq-dashboard.onrender.com";
+  process.env.DASHBOARD_URL ?? "https://dashboard.attcos.com";
 
 export type NavLink = { title: string; href: string; method?: string };
 export type NavGroup = { label: string; items: NavLink[] };

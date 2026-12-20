@@ -160,7 +160,7 @@ export default async function handler(
       try {
         const provider = await resolveEmailProvider(tenantId);
         if (provider) {
-          const loginUrl = (process.env.DASHBOARD_URL ?? "https://csq-dashboard.onrender.com").replace(/\/$/, "");
+          const loginUrl = (process.env.DASHBOARD_URL ?? "https://dashboard.attcos.com").replace(/\/$/, "");
           await sendEmailWithProvider(provider, {
             to: ownerEmail,
             subject: "Selamat datang di ATTCos",

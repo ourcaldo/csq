@@ -7,7 +7,7 @@
 // Run:
 //   npx tsx scripts/smoke-test.ts
 // Env (all optional):
-//   SMOKE_BASE     (default https://csq-dashboard.onrender.com)
+//   SMOKE_BASE     (default https://dashboard.attcos.com)
 //   SMOKE_API      (default https://csq-api.onrender.com)
 //   SMOKE_EMAIL    (default admin@tokokopi.id)
 //   SMOKE_PASSWORD (default demo1234)
@@ -17,7 +17,7 @@
 //   suspended-tenant lockout. When unset, that section is skipped.
 import { z } from "zod";
 
-const BASE = (process.env.SMOKE_BASE ?? "https://csq-dashboard.onrender.com").replace(/\/$/, "");
+const BASE = (process.env.SMOKE_BASE ?? "https://dashboard.attcos.com").replace(/\/$/, "");
 const API = (process.env.SMOKE_API ?? "https://csq-api.onrender.com").replace(/\/$/, "");
 const ADMIN_BASE = (process.env.ADMIN_BASE ?? "https://csq-admin.onrender.com").replace(/\/$/, "");
 const EMAIL = process.env.SMOKE_EMAIL ?? "admin@tokokopi.id";

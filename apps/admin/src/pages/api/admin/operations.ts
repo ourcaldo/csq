@@ -19,7 +19,7 @@ const retrySchema = z.object({ messageId: z.string().uuid() });
 // Reachability targets. Defaults are this stack's services; a deployment can
 // override with SYSTEM_HEALTH_TARGETS ("Name=url,Name=url").
 const DEFAULT_HEALTH_TARGETS: Array<{ name: string; url: string }> = [
-  { name: "Dashboard", url: "https://csq-dashboard.onrender.com/api/health" },
+  { name: "Dashboard", url: "https://dashboard.attcos.com/api/health" },
   { name: "API", url: "https://csq-api.onrender.com/api/health" },
   { name: "Worker", url: "https://csq-worker.onrender.com/" },
 ];

@@ -17,7 +17,7 @@ export const SUPPORT_EMAIL = "support@attcos.com";
 // for the app origin; override with NEXT_PUBLIC_APP_URL when the app gets
 // its own domain. Self-hosted single-origin deploys set it to their domain.
 export const APP_URL = (
-  process.env.NEXT_PUBLIC_APP_URL ?? "https://csq-dashboard.onrender.com"
+  process.env.NEXT_PUBLIC_APP_URL ?? "https://dashboard.attcos.com"
 ).replace(/\/$/, "");
 
 // The product API serving the public plan catalog (GET /api/v1/public/plans).
