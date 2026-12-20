@@ -1,17 +1,17 @@
-﻿// CTA + FAQ combined section (per the faq.txt spec), adapted to Attcos.
-// Two-column grid: left = animated-gradient CTA card (Attcos-green blobs, CSS
+﻿// CTA + FAQ combined section (per the faq.txt spec), adapted to ATTCos.
+// Two-column grid: left = animated-gradient CTA card (ATTCos-green blobs, CSS
 // @property animation, GPU-friendly, reduced-motion safe), right = FAQ
-// accordion with chevron toggle. Attcos content, Phosphor icons (not Lucide).
+// accordion with chevron toggle. ATTCos content, Phosphor icons (not Lucide).
 import { useState, useId } from "react";
 import { CaretDown, CaretUp } from "@phosphor-icons/react";
 import { APP_URL } from "@/lib/brand";
 
 const FAQS: { q: string; a: string }[] = [
-  { q: "Apakah saya butuh coding?", a: "Tidak. Attcos dibuat untuk owner UMKM. Sambungkan data, ajarkan aturan, atur izin dari dashboard, tanpa kode." },
-  { q: "Apakah datanya aman?", a: "Attcos self-host: dipasang di server sendiri dengan Docker Compose. Data usaha dan pelanggan tetap di tangan Anda, terpisah per tenant." },
+  { q: "Apakah saya butuh coding?", a: "Tidak. ATTCos dibuat untuk owner UMKM. Sambungkan data, ajarkan aturan, atur izin dari dashboard, tanpa kode." },
+  { q: "Apakah datanya aman?", a: "ATTCos self-host: dipasang di server sendiri dengan Docker Compose. Data usaha dan pelanggan tetap di tangan Anda, terpisah per tenant." },
   { q: "Bisa pakai nomor WhatsApp sendiri?", a: "Bisa. Pilih Cloud API resmi Meta atau Baileys menggunakan nomor sendiri lewat QR. Anda memilih saat onboarding, keduanya tersedia." },
   { q: "Kalau AI salah jawab atau melakukan hal di luar batas?", a: "Agent membaca secara default dan menulis hanya dengan izin per tool. Aksi sensitif butuh persetujuan owner. Tiap aksi tercatat untuk audit, dan Anda bisa mengambil alih kapan saja." },
-  { q: "Berapa harganya?", a: "Attcos bersifat open untuk dihosting sendiri. Anda hanya perlu membayar server, VPS kecil sudah cukup, plus biaya WhatsApp Cloud API sesuai penggunaan." },
+  { q: "Berapa harganya?", a: "ATTCos bersifat open untuk dihosting sendiri. Anda hanya perlu membayar server, VPS kecil sudah cukup, plus biaya WhatsApp Cloud API sesuai penggunaan." },
 ];
 
 export function FaqCta() {
@@ -21,7 +21,7 @@ export function FaqCta() {
         <div className="grid grid-cols-1 gap-[30px] items-stretch md:grid-cols-[1.6fr_1fr] md:gap-[60px]">
           {/* Left: animated gradient CTA card */}
           <div
-            className="csq-animated-gradient flex flex-col justify-center items-center rounded-[24px] px-10 py-20 text-center text-white"
+            className="attcos-animated-gradient flex flex-col justify-center items-center rounded-[24px] px-10 py-20 text-center text-white"
             style={{ boxShadow: "0 10px 30px rgba(0, 0, 0, 0.05)" }}
           >
             <h2 className="font-normal leading-[1.1] mb-[15px]" style={{ fontSize: "3.5rem", letterSpacing: "-0.03em" }}>

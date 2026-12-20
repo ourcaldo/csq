@@ -5,11 +5,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChatCircleDots } from "@phosphor-icons/react";
-import { Seo } from "@csq/ui/components/seo";
+import { Seo } from "@attcos/ui/components/seo";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 
 const DESCRIPTION =
-  "Panduan singkat memasang Attcos di server Anda sendiri: kloning repositori, menyiapkan environment dan database, menjalankan stack Docker, sampai deploy di VPS.";
+  "Panduan singkat memasang ATTCos di server Anda sendiri: kloning repositori, menyiapkan environment dan database, menjalankan stack Docker, sampai deploy di VPS.";
 
 function CodeBlock({ children }: { children: string }) {
   return (
@@ -50,7 +50,7 @@ export default function GettingStartedPage() {
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-700 text-white">
                 <ChatCircleDots size={18} weight="fill" />
               </span>
-              <span className="font-display text-lg font-extrabold tracking-tight">Attcos</span>
+              <span className="font-display text-lg font-extrabold tracking-tight">ATTCos</span>
             </Link>
             <Link href="/" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900">
               <ArrowLeft size={14} weight="bold" /> Kembali ke beranda
@@ -61,7 +61,7 @@ export default function GettingStartedPage() {
         <section className="mx-auto max-w-3xl px-6 pb-8 pt-14 md:px-12 md:pt-20">
           <p className="font-mono-data text-xs font-medium uppercase tracking-[0.2em] text-green-700">Memulai</p>
           <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight md:text-4xl lg:text-5xl">
-            Pasang Attcos di server Anda sendiri.
+            Pasang ATTCos di server Anda sendiri.
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600 md:text-lg">
             Langkah-langkah di bawah ini sama dengan README proyek: dari VPS
@@ -80,7 +80,7 @@ export default function GettingStartedPage() {
             </Section>
 
             <Section n="01" title="Kloning">
-              <p>Kloning repositori Attcos ke VPS.</p>
+              <p>Kloning repositori ATTCos ke VPS.</p>
               <CodeBlock>{"git clone <your-repo-url> /opt/attcos && cd /opt/attcos"}</CodeBlock>
             </Section>
 
@@ -106,7 +106,7 @@ docker push ghcr.io/yourorg/attcos-nginx:latest`}</CodeBlock>
                 <li><span className="font-mono-data text-[13px]">NEXTAUTH_URL</span>: domain Anda, contoh <span className="font-mono-data text-[13px]">https://umkm.example.com</span>.</li>
                 <li><span className="font-mono-data text-[13px]">NEXTAUTH_SECRET</span>: buat dengan <span className="font-mono-data text-[13px]">openssl rand -base64 32</span>.</li>
                 <li><span className="font-mono-data text-[13px]">CERT_DOMAIN</span>: domain yang sama, contoh <span className="font-mono-data text-[13px]">umkm.example.com</span>.</li>
-                <li><span className="font-mono-data text-[13px]">CSQ_APP_IMAGE</span> dan <span className="font-mono-data text-[13px]">CSQ_NGINX_IMAGE</span>: nama image registry yang Anda dorong di langkah 02 (nama variabelnya tetap memakai prefiks CSQ).</li>
+                <li><span className="font-mono-data text-[13px]">ATTCOS_APP_IMAGE</span> dan <span className="font-mono-data text-[13px]">ATTCOS_NGINX_IMAGE</span>: nama image registry yang Anda dorong di langkah 02 (nama variabelnya tetap memakai prefiks ATTCos).</li>
                 <li><span className="font-mono-data text-[13px]">LLM_API_KEY</span>, <span className="font-mono-data text-[13px]">LLM_BASE_URL</span>, <span className="font-mono-data text-[13px]">LLM_CHAT_MODEL</span>: penyedia LLM apa pun yang kompatibel dengan OpenAI, untuk loop agent, skenario, dan embeddings.</li>
               </ul>
               <p className="text-sm">

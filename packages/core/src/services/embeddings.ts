@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { recordLlmUsage } from "@csq/core/lib/llm-usage";
+import { recordLlmUsage } from "@attcos/core/lib/llm-usage";
 
 // Embeddings for knowledge semantic retrieval (closes Gap G3). Any
 // OpenAI-compatible provider (LLM_BASE_URL + LLM_API_KEY + a provider-specific

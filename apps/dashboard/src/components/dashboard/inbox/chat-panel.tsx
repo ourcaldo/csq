@@ -23,10 +23,10 @@ import {
   WhatsappLogo,
   X,
 } from "@phosphor-icons/react";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 import { apiFetch, apiSend } from "@/lib/api-client";
-import type { Message } from "@csq/core/types/inbox";
-import type { MessageTemplate } from "@csq/core/lib/message-templates";
+import type { Message } from "@attcos/core/types/inbox";
+import type { MessageTemplate } from "@attcos/core/lib/message-templates";
 import { useSession } from "next-auth/react";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
 import { EmptyState } from "@/components/dashboard/empty-state";
@@ -562,7 +562,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
 
   // Slash-command autocomplete: active when the draft starts with "/" (reply
   // mode only). The query is the text after the slash; matching is
-  // case-insensitive over label + key. CSQ templates fill the input; META
+  // case-insensitive over label + key. ATTCos templates fill the input; META
   // templates are sent via the template endpoint (they cannot go as free
   // text). Templates load once on mount.
   useEffect(() => {
@@ -587,7 +587,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
 
   function chooseTemplate(t: MessageTemplate) {
     setTemplateError(null);
-    if (t.kind === "CSQ") {
+    if (t.kind === "ATTCos") {
       // Free-text template: drop the body into the input for editing, then
       // send with Enter as usual.
       setDraft(t.body);
@@ -606,11 +606,11 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
     setTemplateSending(true);
     setTemplateError(null);
     try {
-      // CSQ: the saved body is sent as a normal reply (24h window applies,
+      // ATTCos: the saved body is sent as a normal reply (24h window applies,
       // same as typing it by hand). META: the pre-approved template name goes
       // to Meta - the only compliant path outside the 24h window.
       const created =
-        selectedTemplate.kind === "CSQ"
+        selectedTemplate.kind === "ATTCos"
           ? await apiSend<Message>(
               `/api/dashboard/inbox/conversations/${conversationId}/messages`,
               "POST",
@@ -765,10 +765,10 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
                           t.kind === "META" ? "bg-blue-50 text-blue-700" : "bg-green-100 text-green-700"
                         )}
                       >
-                        {t.kind === "META" ? "Meta" : "CSQ"}
+                        {t.kind === "META" ? "Meta" : "ATTCos"}
                       </span>
                     </div>
-                    {t.kind === "CSQ" ? (
+                    {t.kind === "ATTCos" ? (
                       <p className="mt-0.5 truncate text-xs text-slate-500">{t.body}</p>
                     ) : (
                       <p className="mt-0.5 truncate font-mono text-xs text-slate-500">

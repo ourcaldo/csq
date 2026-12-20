@@ -1,13 +1,13 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { assignRequestId } from "@csq/core/lib/request-id";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { HttpError, respondError, strQuery } from "@csq/core/lib/queries";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import { assignRequestId } from "@attcos/core/lib/request-id";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { HttpError, respondError, strQuery } from "@attcos/core/lib/queries";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import {
   dealPatchRequestSchema,
   type DealPatchResult,
-} from "@csq/core/lib/api-contract";
-import { setConversationStage, setDealValue } from "@csq/core/lib/pipeline";
+} from "@attcos/core/lib/api-contract";
+import { setConversationStage, setDealValue } from "@attcos/core/lib/pipeline";
 import { requireTenantFeature } from "../_guard";
 
 // PATCH /api/v1/pipeline/deals/[conversationId] (PRD 25) - move a deal's

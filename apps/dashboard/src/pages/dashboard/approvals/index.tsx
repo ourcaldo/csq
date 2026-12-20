@@ -7,11 +7,11 @@ import { useState } from "react";
 import type { GetServerSideProps } from "next";
 import { useSession } from "next-auth/react";
 import { SealCheck, CheckCircle, XCircle, Clock } from "@phosphor-icons/react";
-import { cn } from "@csq/ui/lib/utils";
-import { withAuth } from "@csq/core/lib/auth";
+import { cn } from "@attcos/ui/lib/utils";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import type { ListResult } from "@csq/core/types/dashboard";
+import type { ListResult } from "@attcos/core/types/dashboard";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { StateNotice } from "@/components/dashboard/state-notice";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -19,8 +19,8 @@ import { EmptyState } from "@/components/dashboard/empty-state";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
 import { BadgeStatus } from "@/components/dashboard/badge-status";
-import { Button } from "@csq/ui/components/ui/button";
-import { Separator } from "@csq/ui/components/ui/separator";
+import { Button } from "@attcos/ui/components/ui/button";
+import { Separator } from "@attcos/ui/components/ui/separator";
 
 // Local type for an approval row. Mirrors the Prisma-serialized shape from
 // /api/dashboard/approvals. The richer fields (agent, params, resolvedAt…)

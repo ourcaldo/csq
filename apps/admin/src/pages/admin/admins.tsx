@@ -96,7 +96,7 @@ export default function AdminsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-900">Platform Operators</h1>
           <p className="mt-1 text-xs text-slate-500">
-            Manage root-level administrators authorized to access the CSQ Control Plane.
+            Manage root-level administrators authorized to access the ATTCos Control Plane.
           </p>
         </div>
         <button type="button" onClick={() => setShowAdd(!showAdd)} className={btnPrimary()}>
@@ -136,7 +136,7 @@ export default function AdminsPage() {
                 name="na-email"
                 type="email"
                 required
-                placeholder="name@csq.id"
+                placeholder="name@attcos.com"
                 className="mt-1 h-8 w-full rounded-md border border-slate-300 bg-card px-2.5 text-xs"
               />
             </div>

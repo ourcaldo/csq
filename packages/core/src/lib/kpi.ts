@@ -1,11 +1,11 @@
 import { Prisma } from "@prisma/client";
 import type { KpiMetric, KpiPeriod, KpiTarget } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 import {
   tenantRaw,
   withSystemContext,
   withTenantContext,
-} from "@csq/core/lib/tenant-context";
+} from "@attcos/core/lib/tenant-context";
 
 // PRD 17 (staff KPI): period math, metric computation, and the snapshot
 // closer. Shared by the dashboard report API (current period, computed live)

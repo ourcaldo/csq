@@ -8,7 +8,7 @@ import {
   POST_FLAG_GROUNDED_MAX,
   POST_FLAG_ON_TOPIC_MAX,
   POST_FLAG_REVEALS_MIN,
-} from "@csq/core/lib/guardrail";
+} from "@attcos/core/lib/guardrail";
 
 // Guardrail self-check (PRD 03 amendment 2026-11-13). Asserts the pure
 // threshold logic against the measured 2026-11-13 pilot values; the Decisions

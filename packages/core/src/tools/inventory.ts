@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
-import { withTenantTransaction } from "@csq/core/lib/tenant-context";
-import type { ToolDefinition, ToolResult } from "@csq/core/types/tools";
-import { resolveInventory } from "@csq/core/lib/source-priority";
+import { withTenantTransaction } from "@attcos/core/lib/tenant-context";
+import type { ToolDefinition, ToolResult } from "@attcos/core/types/tools";
+import { resolveInventory } from "@attcos/core/lib/source-priority";
 
 // inventory.* tools. inventory.read is allowed by default; inventory.update is
 // a write (denied + approval by default). Stock is set absolutely (not a delta)

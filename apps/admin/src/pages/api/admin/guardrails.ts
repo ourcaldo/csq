@@ -1,9 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { Prisma } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
-import { apiOk, apiError, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { apiOk, apiError, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin } from "@/lib/admin-auth";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
 
 // Guardrail monitor (PRD 03 amendment 2026-11-13): the decision-model guard
 // writes guard.pre_block / guard.post_flag rows into the tenant AuditLog.

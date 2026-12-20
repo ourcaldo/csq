@@ -9,14 +9,14 @@ import type {
   SendTextResult,
   WhatsAppProvider,
   InboundKind,
-} from "@csq/core/types/whatsapp";
+} from "@attcos/core/types/whatsapp";
 import {
   messageSchema,
   metaMessageTemplateListSchema,
   sendTextResponseSchema,
   webhookPayloadSchema,
-} from "@csq/core/types/whatsapp";
-import { recordWebhookDiag } from "@csq/core/lib/webhook-diagnostics";
+} from "@attcos/core/types/whatsapp";
+import { recordWebhookDiag } from "@attcos/core/lib/webhook-diagnostics";
 import { z } from "zod";
 import type { z as zType } from "zod";
 

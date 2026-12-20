@@ -1,5 +1,5 @@
 import { signOut } from "next-auth/react";
-import { Button } from "@csq/ui/components/ui/button";
+import { Button } from "@attcos/ui/components/ui/button";
 import { AuthShell } from "@/components/auth/auth-shell";
 
 // SEC-4 (PRD 16): the suspended-tenant landing page. Every dashboard page
@@ -15,7 +15,7 @@ export default function SuspendedPage() {
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           Tenant Anda sedang dinonaktifkan oleh operator platform. Pesan pelanggan
           tetap kami simpan dan tidak hilang, tetapi agent tidak membalas selama
-          masa ini. Silakan hubungi operator CSQ untuk aktivasi kembali.
+          masa ini. Silakan hubungi operator ATTCos untuk aktivasi kembali.
         </p>
         <Button
           variant="outline"

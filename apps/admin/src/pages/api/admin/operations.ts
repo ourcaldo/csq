@@ -1,9 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin, auditAdminAction, getAuditWriteFailures } from "@/lib/admin-auth";
 import { z } from "zod";
-import { withSystemContext, systemRaw } from "@csq/core/lib/tenant-context";
+import { withSystemContext, systemRaw } from "@attcos/core/lib/tenant-context";
 
 // Operations (PRD 13 Phase 3; refocused 2026-11-13, owner request): system
 // health first - live reachability and latency of every service and the

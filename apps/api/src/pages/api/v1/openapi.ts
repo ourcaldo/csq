@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { buildOpenApiDocument } from "@csq/core/lib/openapi-doc";
+import { buildOpenApiDocument } from "@attcos/core/lib/openapi-doc";
 
 // GET /api/v1/openapi - generated from packages/core/src/lib/api-contract.ts.
 // The route handlers import the same request schemas, so adding or changing a

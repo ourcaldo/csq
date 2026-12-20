@@ -4,7 +4,7 @@ import { Btn, PageHead, headFor, TableCard } from "@/components/console";
 import { admins } from "@/lib/data";
 
 export const Route = createFileRoute("/admins")({
-  head: () => headFor("Admin", "Kelola operator platform CSQ."),
+  head: () => headFor("Admin", "Kelola operator platform ATTCos."),
   component: Admins,
 });
 

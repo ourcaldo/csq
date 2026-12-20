@@ -1,24 +1,24 @@
 ﻿import type { NextApiRequest, NextApiResponse } from "next";
 import type { Channel } from "@prisma/client";
 import crypto from "crypto";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 import {
   withSystemContext,
   withTenantContext,
-} from "@csq/core/lib/tenant-context";
-import { ingestInboundMessage } from "@csq/core/lib/inbox";
-import { processInboundWithAgent } from "@csq/core/lib/agent-loop";
-import { replyToNonText } from "@csq/core/lib/agent-outbox";
-import { isVisionImage } from "@csq/core/lib/vision";
-import { cloudApiConfigSchema } from "@csq/core/types/whatsapp";
-import type { ParsedInbound } from "@csq/core/types/whatsapp";
-import { parseCloudApiInbound, downloadCloudMedia } from "@csq/core/services/whatsapp";
+} from "@attcos/core/lib/tenant-context";
+import { ingestInboundMessage } from "@attcos/core/lib/inbox";
+import { processInboundWithAgent } from "@attcos/core/lib/agent-loop";
+import { replyToNonText } from "@attcos/core/lib/agent-outbox";
+import { isVisionImage } from "@attcos/core/lib/vision";
+import { cloudApiConfigSchema } from "@attcos/core/types/whatsapp";
+import type { ParsedInbound } from "@attcos/core/types/whatsapp";
+import { parseCloudApiInbound, downloadCloudMedia } from "@attcos/core/services/whatsapp";
 import {
   recordWebhookDiag,
   getWebhookDiags,
-} from "@csq/core/lib/webhook-diagnostics";
-import { checkRateLimit } from "@csq/core/lib/rate-limit";
-import { clientIp } from "@csq/core/lib/client-ip";
+} from "@attcos/core/lib/webhook-diagnostics";
+import { checkRateLimit } from "@attcos/core/lib/rate-limit";
+import { clientIp } from "@attcos/core/lib/client-ip";
 
 // WhatsApp Cloud API webhook. UNAUTHENTICATED - Meta calls it directly, so
 // tenantId is resolved from the channel config (looked up by phone_number_id),

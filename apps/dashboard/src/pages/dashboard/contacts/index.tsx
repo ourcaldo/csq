@@ -20,19 +20,19 @@ import {
   WhatsappLogo,
   X,
 } from "@phosphor-icons/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend, ApiError } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import type { Category, Contact, ListResult, Tag } from "@csq/core/types/dashboard";
+import type { Category, Contact, ListResult, Tag } from "@attcos/core/types/dashboard";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 import { readableTextColor } from "@/lib/tag-color";
 
 const PAGE_SIZE = 10;
 
-// Contacts page - redesign 2026-11-18 (docs/demo/new/kontak_csq_crm_dashboard
+// Contacts page - redesign 2026-11-18 (docs/demo/new/kontak_attcos_crm_dashboard
 // .html): 4 metric cards, unified table (live search + category/tag dropdown
 // filters + pagination), and slide-over drawers for Edit / Tambah / Impor.
 // Export CSV stays a header action. All wired to the existing BFF routes.

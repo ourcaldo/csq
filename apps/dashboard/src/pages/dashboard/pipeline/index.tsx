@@ -2,17 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import type { GetServerSideProps } from "next";
 import { useRouter } from "next/router";
 import { CheckCircle, Plus } from "@phosphor-icons/react";
-import { withFeature } from "@csq/core/lib/auth";
+import { withFeature } from "@attcos/core/lib/auth";
 import { apiFetch, apiSend, ApiError } from "@/lib/api-client";
 import { usePolledApi } from "@/hooks/use-polled-api";
-import type { Stage, StageKind, Tag } from "@csq/core/types/inbox";
-import type { PipelineBoardResult, PipelineDeal } from "@csq/core/types/pipeline";
+import type { Stage, StageKind, Tag } from "@attcos/core/types/inbox";
+import type { PipelineBoardResult, PipelineDeal } from "@attcos/core/types/pipeline";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
-import { Button } from "@csq/ui/components/ui/button";
-import { Select } from "@csq/ui/components/ui/select";
-import { Input } from "@csq/ui/components/ui/input";
-import { Label } from "@csq/ui/components/ui/label";
-import { Dialog } from "@csq/ui/components/ui/dialog";
+import { Button } from "@attcos/ui/components/ui/button";
+import { Select } from "@attcos/ui/components/ui/select";
+import { Input } from "@attcos/ui/components/ui/input";
+import { Label } from "@attcos/ui/components/ui/label";
+import { Dialog } from "@attcos/ui/components/ui/dialog";
 import { StateNotice } from "@/components/dashboard/state-notice";
 import { StageManager } from "@/components/dashboard/pipeline/stage-manager";
 import { LeadDrawer } from "@/components/dashboard/pipeline/lead-drawer";
@@ -23,7 +23,7 @@ import {
 } from "@/components/dashboard/pipeline/format";
 
 // Manajemen Pipeline (revamp 2026-11-16, reference
-// docs/assets/csq_pipeline_management_revamp.html). Kanban columns per stage
+// docs/assets/attcos_pipeline_management_revamp.html). Kanban columns per stage
 // with rich lead cards (last message, unread, tag, value, PIC), a slide-over
 // detail drawer with quick reply, manual lead entry, and the funnel view.
 //

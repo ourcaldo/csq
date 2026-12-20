@@ -1,4 +1,4 @@
-import { scheduleConfigSchema, type ScheduleKind } from "@csq/core/types/campaign";
+import { scheduleConfigSchema, type ScheduleKind } from "@attcos/core/types/campaign";
 import type { z } from "zod";
 
 // Pure schedule math for campaigns (feature plan 2026-11-01, section 3.4).

@@ -1,10 +1,10 @@
-# Production stack for CSQ on the VPS (4 vCPU / 4GB RAM / 20GB SSD Ubuntu).
+# Production stack for ATTCos on the VPS (4 vCPU / 4GB RAM / 20GB SSD Ubuntu).
 # Run from the docker/ directory:
 #   docker compose --env-file ../.env.production up -d
 #
 # Do NOT run `up -d --build` on the 4GB VPS - the Next.js build will OOM.
-# Prebuild the images elsewhere/CI, push to a registry, set CSQ_APP_IMAGE,
-# CSQ_API_IMAGE, CSQ_WORKER_IMAGE and CSQ_NGINX_IMAGE in .env.production,
+# Prebuild the images elsewhere/CI, push to a registry, set ATTCOS_APP_IMAGE,
+# ATTCOS_API_IMAGE, ATTCOS_WORKER_IMAGE and ATTCOS_NGINX_IMAGE in .env.production,
 # then `docker compose pull && docker compose up -d`.
 #
 # Topology (PRD 23C): dashboard (UI + BFF), api (token realm, Tool Gateway,
@@ -17,7 +17,7 @@
 
 services:
   app:
-    image: ${CSQ_APP_IMAGE:-csq/app:latest}
+    image: ${ATTCOS_APP_IMAGE:-attcos/app:latest}
     build:
       context: ..
       dockerfile: docker/Dockerfile
@@ -58,7 +58,7 @@ services:
       start_period: 30s
 
   api:
-    image: ${CSQ_API_IMAGE:-csq/api:latest}
+    image: ${ATTCOS_API_IMAGE:-attcos/api:latest}
     build:
       context: ..
       dockerfile: docker/Dockerfile
@@ -97,7 +97,7 @@ services:
       start_period: 30s
 
   worker:
-    image: ${CSQ_WORKER_IMAGE:-csq/worker:latest}
+    image: ${ATTCOS_WORKER_IMAGE:-attcos/worker:latest}
     build:
       context: ..
       dockerfile: docker/Dockerfile
@@ -161,7 +161,7 @@ services:
       - "127.0.0.1:5432:5432"
 
   nginx:
-    image: ${CSQ_NGINX_IMAGE:-csq/nginx:latest}
+    image: ${ATTCOS_NGINX_IMAGE:-attcos/nginx:latest}
     build: ./nginx
     mem_limit: 64m
     cpus: 0.25

@@ -1,15 +1,15 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Campaign } from "@prisma/client";
-import { getAuthSession } from "@csq/core/lib/auth";
-import { requireFeatureApi } from "@csq/core/lib/feature-guard";
-import prisma from "@csq/core/lib/db";
-import { logHuman } from "@csq/core/lib/audit";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { canRunCampaigns } from "@csq/core/lib/campaign-access";
-import { nextCampaignOccurrence, scheduleTz, type ScheduleConfig } from "@csq/core/lib/campaign-schedule";
-import { parseStoredScheduleConfig, type CampaignRow } from "@csq/core/types/campaign";
+import { getAuthSession } from "@attcos/core/lib/auth";
+import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
+import prisma from "@attcos/core/lib/db";
+import { logHuman } from "@attcos/core/lib/audit";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { canRunCampaigns } from "@attcos/core/lib/campaign-access";
+import { nextCampaignOccurrence, scheduleTz, type ScheduleConfig } from "@attcos/core/lib/campaign-schedule";
+import { parseStoredScheduleConfig, type CampaignRow } from "@attcos/core/types/campaign";
 
 // Activate (DRAFT/PAUSED → ACTIVE) and pause (ACTIVE → PAUSED).
 // Activation computes the first nextRunAt from the schedule; ONCE requires a

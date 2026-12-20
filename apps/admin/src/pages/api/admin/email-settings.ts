@@ -1,16 +1,16 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import prisma from "@csq/core/lib/db";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
 import {
   emailProviderSchema,
   getPlatformEmailProvider,
   savePlatformEmailProvider,
   clearPlatformEmailProvider,
   maskEmailProvider,
-} from "@csq/core/lib/email-config";
+} from "@attcos/core/lib/email-config";
 
 // Platform email provider (owner request 2026-11-10): the admin console's
 // SMTP, used as the DEFAULT sender for every email (staff invites, scenario

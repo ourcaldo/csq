@@ -4,12 +4,12 @@
 import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import type { GetServerSideProps } from "next";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
 import { SettingsShell } from "@/components/dashboard/settings/settings-shell";
 import { ReadOnlyBanner, useCanEdit } from "@/components/dashboard/settings/settings-access";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 type AutoCloseStatus = { enabled: boolean; idleMinutes: number };
 

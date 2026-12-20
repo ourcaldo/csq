@@ -1,10 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
-import { getPlatformEmailProvider, maskEmailProvider } from "@csq/core/lib/email-config";
-import { sendEmailWithProvider } from "@csq/core/services/email";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { getPlatformEmailProvider, maskEmailProvider } from "@attcos/core/lib/email-config";
+import { sendEmailWithProvider } from "@attcos/core/services/email";
 
 // Test-send through the SAVED platform SMTP (owner request 2026-11-10): the
 // admin supplies the destination address, one plain-text email goes out
@@ -44,9 +44,9 @@ export default async function handler(
     try {
       const info = await sendEmailWithProvider(provider, {
         to: parsed.data.to,
-        subject: "CSQ - platform SMTP test",
+        subject: "ATTCos - platform SMTP test",
         text:
-          "This is a test email from CSQ via the platform SMTP. If you received this, " +
+          "This is a test email from ATTCos via the platform SMTP. If you received this, " +
           "the platform SMTP configuration is correct and ready as the fallback for all tenants.",
       });
       await auditAdminAction({

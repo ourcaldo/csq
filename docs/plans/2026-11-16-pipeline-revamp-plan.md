@@ -1,7 +1,7 @@
 # Pipeline Management Revamp - Plan (2026-11-16)
 
 Owner request: "revamp the Manajemen Pipeline as it's quite bad for me", reference
-`docs/assets/csq_pipeline_management_revamp.html` (static mockup). The page keeps its
+`docs/assets/attcos_pipeline_management_revamp.html` (static mockup). The page keeps its
 existing capabilities (kanban drag, funnel, filters, stage management) and gains the
 reference's sales-board affordances.
 

@@ -4,9 +4,9 @@
 @tailwind components;
 @tailwind utilities;
 
-/* CSQ Admin Console - "Enterprise Control Plane" direction (2026-11-22,
-   owner-approved template docs/demo/csq_admin_console_enterprise_control_plane.html).
-   Sits on the shared @csq/ui slate+green token theme; this file only adds
+/* ATTCos Admin Console - "Enterprise Control Plane" direction (2026-11-22,
+   owner-approved template docs/demo/attcos_admin_console_enterprise_control_plane.html).
+   Sits on the shared @attcos/ui slate+green token theme; this file only adds
    the semantic state tokens the tailwind config maps (ok/warn/bad/panel/
    signal) and the template's component CSS. */
 

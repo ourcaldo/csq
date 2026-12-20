@@ -11,7 +11,7 @@
     "resolveJsonModule": true,
     "types": ["node"],
     "paths": {
-      "@csq/core/*": ["../../packages/core/src/*"]
+      "@attcos/core/*": ["../../packages/core/src/*"]
     }
   },
   "include": ["src/**/*.ts"],

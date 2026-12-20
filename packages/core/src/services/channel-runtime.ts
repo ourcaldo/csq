@@ -1,17 +1,17 @@
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 import type { ChannelCommand } from "@prisma/client";
-import { withSystemLock } from "@csq/core/lib/system-lock";
+import { withSystemLock } from "@attcos/core/lib/system-lock";
 import {
   withSystemContext,
   withTenantContext,
-} from "@csq/core/lib/tenant-context";
-import { drainOutbox } from "@csq/core/lib/outbox";
+} from "@attcos/core/lib/tenant-context";
+import { drainOutbox } from "@attcos/core/lib/outbox";
 import {
   connectBaileysChannel,
   disconnectBaileysChannel,
   getBaileysState,
-} from "@csq/core/services/baileys";
-import { channelCommandRequestSchema } from "@csq/core/types/channel-queue";
+} from "@attcos/core/services/baileys";
+import { channelCommandRequestSchema } from "@attcos/core/types/channel-queue";
 
 // Worker-only runtime loop (PRD 23C Phase 6). Executes channel commands
 // (connect pairing / disconnect) enqueued by dashboard routes and drains the

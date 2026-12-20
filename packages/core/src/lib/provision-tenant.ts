@@ -1,7 +1,7 @@
-import prisma from "@csq/core/lib/db";
-import { hashPassword } from "@csq/core/lib/password";
-import { AKSES_PENUH_KEYS, ADMIN_CHAT_KEYS } from "@csq/core/lib/permissions-catalog";
-import { generateWebhookVerifyToken } from "@csq/core/lib/webhook-token";
+import prisma from "@attcos/core/lib/db";
+import { hashPassword } from "@attcos/core/lib/password";
+import { AKSES_PENUH_KEYS, ADMIN_CHAT_KEYS } from "@attcos/core/lib/permissions-catalog";
+import { generateWebhookVerifyToken } from "@attcos/core/lib/webhook-token";
 
 // Shared tenant provisioning (PRD 16 ADM-8): dashboard register and admin
 // tenant-create both go through this helper so every tenant starts with

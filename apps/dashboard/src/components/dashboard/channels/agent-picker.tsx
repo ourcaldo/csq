@@ -1,5 +1,5 @@
-import { Select } from "@csq/ui/components/ui/select";
-import { cn } from "@csq/ui/lib/utils";
+import { Select } from "@attcos/ui/components/ui/select";
+import { cn } from "@attcos/ui/lib/utils";
 import { inputCls } from "./field";
 import type { AgentItem } from "./types";
 

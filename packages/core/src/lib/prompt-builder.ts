@@ -1,7 +1,7 @@
 import type { Agent, Tenant } from "@prisma/client";
 import { MemoryImportance } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
-import { getOrCreatePipeline } from "@csq/core/lib/pipeline";
+import prisma from "@attcos/core/lib/db";
+import { getOrCreatePipeline } from "@attcos/core/lib/pipeline";
 
 // Per-conversation pipeline context passed in by the agent loop so the AI is
 // aware of the customer's current stage. Structural - avoids importing the

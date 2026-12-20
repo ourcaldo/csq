@@ -1,6 +1,6 @@
 import type { Session } from "next-auth";
-import prisma from "@csq/core/lib/db";
-import { ROLE_AKSES_PENUH } from "@csq/core/lib/permissions-catalog";
+import prisma from "@attcos/core/lib/db";
+import { ROLE_AKSES_PENUH } from "@attcos/core/lib/permissions-catalog";
 
 // PRD 29 section 6: per-channel access resolution. Three independent
 // grants per ChannelAccess row: canView (LIHAT), canCompose (KIRIM),

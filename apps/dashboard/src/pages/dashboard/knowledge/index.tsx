@@ -19,28 +19,28 @@ import {
   Trash,
   UploadSimple,
 } from "@phosphor-icons/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import { KNOWLEDGE_CATEGORIES } from "@csq/core/types/knowledge";
-import type { KnowledgeCategory } from "@csq/core/types/knowledge";
+import { KNOWLEDGE_CATEGORIES } from "@attcos/core/types/knowledge";
+import type { KnowledgeCategory } from "@attcos/core/types/knowledge";
 import type {
   KnowledgeGroup,
   KnowledgeStats,
   KnowledgeType,
   ListResult,
-} from "@csq/core/types/dashboard";
+} from "@attcos/core/types/dashboard";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { StateNotice } from "@/components/dashboard/state-notice";
 import { Pagination } from "@/components/dashboard/pagination";
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
-import { Button } from "@csq/ui/components/ui/button";
-import { Input } from "@csq/ui/components/ui/input";
-import { Label } from "@csq/ui/components/ui/label";
-import { Textarea } from "@csq/ui/components/ui/textarea";
-import { Select } from "@csq/ui/components/ui/select";
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@csq/ui/components/ui/table";
-import { cn } from "@csq/ui/lib/utils";
+import { Button } from "@attcos/ui/components/ui/button";
+import { Input } from "@attcos/ui/components/ui/input";
+import { Label } from "@attcos/ui/components/ui/label";
+import { Textarea } from "@attcos/ui/components/ui/textarea";
+import { Select } from "@attcos/ui/components/ui/select";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@attcos/ui/components/ui/table";
+import { cn } from "@attcos/ui/lib/utils";
 
 const PAGE_SIZE = 10;
 

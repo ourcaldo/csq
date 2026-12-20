@@ -1,8 +1,8 @@
 import { Prisma, StageKind } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
-import { logAction } from "@csq/core/lib/audit";
-import { HttpError } from "@csq/core/lib/queries";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
+import prisma from "@attcos/core/lib/db";
+import { logAction } from "@attcos/core/lib/audit";
+import { HttpError } from "@attcos/core/lib/queries";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
 
 // Pipeline / deal-stage core logic (SDD §4.4 pattern). One pipeline per tenant,
 // lazily seeded from the default template. The AI agent and humans both move a

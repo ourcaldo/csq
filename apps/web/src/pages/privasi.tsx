@@ -1,4 +1,4 @@
-// Kebijakan Privasi for Attcos. Drafted with the privacy-policy-generator
+// Kebijakan Privasi for ATTCos. Drafted with the privacy-policy-generator
 // skill (lawve-ai: GDPR/CNIL structure) and localized to UU PDP No. 27/2022,
 // grounded in the real stack: hosted multi-tenant Postgres (Neon, Singapore),
 // WhatsApp via Meta Cloud API or Baileys, an OpenAI-compatible LLM provider,
@@ -9,7 +9,7 @@ import { LegalPage } from "@/components/legal";
 import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 
 const DESCRIPTION =
-  "Kebijakan Privasi Attcos: kategori data yang diproses, dasar hukum, pemrosesan oleh AI, pihak ketiga, transfer internasional, retensi, keamanan, dan hak Anda menurut UU PDP No. 27/2022.";
+  "Kebijakan Privasi ATTCos: kategori data yang diproses, dasar hukum, pemrosesan oleh AI, pihak ketiga, transfer internasional, retensi, keamanan, dan hak Anda menurut UU PDP No. 27/2022.";
 
 function paras(list: string[]): ReactNode {
   return <>{list.map((t, i) => <p key={i}>{t}</p>)}</>;
@@ -20,14 +20,14 @@ export default function PrivacyPage() {
     <LegalPage
       kicker="Legal"
       title="Kebijakan Privasi"
-      lede="Kebijakan ini menjelaskan data pribadi apa yang kami proses saat Anda menggunakan situs dan layanan Attcos, untuk apa data tersebut diproses, dengan siapa dibagikan, berapa lama disimpan, dan hak apa yang Anda miliki menurut UU Perlindungan Data Pribadi No. 27 Tahun 2022."
+      lede="Kebijakan ini menjelaskan data pribadi apa yang kami proses saat Anda menggunakan situs dan layanan ATTCos, untuk apa data tersebut diproses, dengan siapa dibagikan, berapa lama disimpan, dan hak apa yang Anda miliki menurut UU Perlindungan Data Pribadi No. 27 Tahun 2022."
       description={DESCRIPTION}
       path="/privasi"
       sections={[
         {
           title: "1. Pengendali data dan cakupan",
           body: paras([
-            "Pengendali data pribadi untuk situs dan layanan Attcos adalah " + OPERATOR_NAME + " (\"kami\"). Kebijakan ini berlaku untuk situs marketing attcos.com, dashboard, API, dan seluruh fitur Layanan.",
+            "Pengendali data pribadi untuk situs dan layanan ATTCos adalah " + OPERATOR_NAME + " (\"kami\"). Kebijakan ini berlaku untuk situs marketing attcos.com, dashboard, API, dan seluruh fitur Layanan.",
             "Untuk Data Pelanggan yang masuk melalui kanal yang Anda sambungkan, Anda bertindak sebagai pengendali data dan kami bertindak sebagai pemroses. Kami memproses Data Pelanggan hanya berdasarkan instruksi Anda dan untuk menjalankan Layanan, sebagaimana diatur pada bagian 6 dan 7.",
             "Kebijakan ini tidak berlaku untuk situs atau layanan pihak ketiga yang Anda akses melalui tautan dari Layanan. Kebijakan privasi pihak ketiga tersebut berlaku atas data yang mereka proses.",
           ]),

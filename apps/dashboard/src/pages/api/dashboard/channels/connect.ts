@@ -1,22 +1,22 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { canManageChannel } from "@csq/core/lib/channel-access";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext, withSystemContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { canManageChannel } from "@attcos/core/lib/channel-access";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext, withSystemContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import {
   cloudApiConfigSchema,
   baileysConfigSchema,
   type CloudApiConfig,
   type BaileysConfig,
-} from "@csq/core/types/whatsapp";
-import { isFatalDisconnect } from "@csq/core/services/baileys";
-import { createChannelCommand, awaitChannelCommand } from "@csq/core/lib/channel-commands";
-import { normalizePhone } from "@csq/core/lib/contacts";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
-import { syncMetaTemplates } from "@csq/core/lib/message-templates";
+} from "@attcos/core/types/whatsapp";
+import { isFatalDisconnect } from "@attcos/core/services/baileys";
+import { createChannelCommand, awaitChannelCommand } from "@attcos/core/lib/channel-commands";
+import { normalizePhone } from "@attcos/core/lib/contacts";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
+import { syncMetaTemplates } from "@attcos/core/lib/message-templates";
 
 // Connect a WhatsApp channel (PRD 15, multi-channel). Each call connects ONE
 // channel: reconfiguring an existing channel (channelId given) keeps its
@@ -388,7 +388,7 @@ export default async function handler(
           return respondError(
             res,
             "VALIDATION_ERROR",
-            "WhatsApp menolak koneksi (401). Di telepon: hapus perangkat lama CSQ dari WhatsApp > Setelan > Perangkat Tertaut, tunggu sekitar 1 jam tanpa mencoba lagi, lalu klik Tampilkan QR sekali lagi."
+            "WhatsApp menolak koneksi (401). Di telepon: hapus perangkat lama ATTCos dari WhatsApp > Setelan > Perangkat Tertaut, tunggu sekitar 1 jam tanpa mencoba lagi, lalu klik Tampilkan QR sekali lagi."
           );
         }
         if (!result.done && !result.failed) {

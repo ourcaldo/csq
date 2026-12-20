@@ -1,19 +1,19 @@
 import { Prisma } from "@prisma/client";
 import type { Conversation, Message } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
-import { HttpError } from "@csq/core/lib/queries";
-import { logAction } from "@csq/core/lib/audit";
-import { checkMediaQuota } from "@csq/core/lib/media-quota";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { sendInboundPush } from "@csq/core/lib/push-notify";
-import { enqueueOutbound, awaitOutbound } from "@csq/core/lib/outbox";
+import prisma from "@attcos/core/lib/db";
+import { HttpError } from "@attcos/core/lib/queries";
+import { logAction } from "@attcos/core/lib/audit";
+import { checkMediaQuota } from "@attcos/core/lib/media-quota";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { sendInboundPush } from "@attcos/core/lib/push-notify";
+import { enqueueOutbound, awaitOutbound } from "@attcos/core/lib/outbox";
 import {
   ensureInitialDeal,
   setConversationStage,
   setDealValue,
-} from "@csq/core/lib/pipeline";
-import type { InboundMessage, InboundKind } from "@csq/core/types/whatsapp";
-import { events } from "@csq/core/lib/events";
+} from "@attcos/core/lib/pipeline";
+import type { InboundMessage, InboundKind } from "@attcos/core/types/whatsapp";
+import { events } from "@attcos/core/lib/events";
 
 // Inbox domain logic shared by the dashboard routes and the webhook ingest
 // path (SDD §4.9). Tenant is always passed explicitly - never inferred from

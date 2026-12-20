@@ -1,12 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { kpiTargetCreateSchema } from "@csq/core/types/kpi";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { kpiTargetCreateSchema } from "@attcos/core/types/kpi";
 
 // KPI targets (PRD 17): OWNER-only management. GET lists all targets with
 // the staff name; POST creates one. Editing lives in targets/[id].ts.

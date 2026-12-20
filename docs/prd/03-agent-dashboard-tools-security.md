@@ -272,7 +272,7 @@ handle customer conversations alongside the AI agent.
     send - and idempotent (moving to the same stage is a no-op).
     Amendment 2026-11-16 (owner request, pipeline revamp): the Manajemen
     Pipeline board was rebuilt to the reference in
-    `docs/assets/csq_pipeline_management_revamp.html`. Deals carry an
+    `docs/assets/attcos_pipeline_management_revamp.html`. Deals carry an
     estimated value (`Deal.value`, whole rupiah, migration
     `20261116100000_deal_value`) shown on cards and editable in the drawer;
     the per-stage "Total" line and the board-level "Potensi Nilai Pipeline"

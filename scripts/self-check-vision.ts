@@ -4,7 +4,7 @@ import {
   buildUserContent,
   resolveUserText,
   VISION_MAX_IMAGE_BYTES,
-} from "@csq/core/lib/vision";
+} from "@attcos/core/lib/vision";
 
 // Vision self-check (PRD 03 amendment 2026-11-12). Pure helpers only, no DB:
 //   npm run check:vision

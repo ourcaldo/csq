@@ -1,16 +1,16 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Prisma, Product } from "@prisma/client";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { logHuman } from "@csq/core/lib/audit";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { paginate, requireTenant, respondError, strQuery } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { logHuman } from "@attcos/core/lib/audit";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { paginate, requireTenant, respondError, strQuery } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import {
   isStockTracked,
   productCreateSchema,
   type ProductTypeValue,
-} from "@csq/core/types/product";
+} from "@attcos/core/types/product";
 
 // FEA-7 (PRD 16): list rows carry the one-to-one Inventory quantity so the
 // products table can show stock; create/update return the bare Product.

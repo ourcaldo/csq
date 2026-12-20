@@ -7,8 +7,8 @@ import {
   Trash,
   WhatsappLogo,
 } from "@phosphor-icons/react";
-import type { CampaignRow } from "@csq/core/types/campaign";
-import { Button } from "@csq/ui/components/ui/button";
+import type { CampaignRow } from "@attcos/core/types/campaign";
+import { Button } from "@attcos/ui/components/ui/button";
 import {
   Table,
   TableBody,
@@ -16,10 +16,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@csq/ui/components/ui/table";
+} from "@attcos/ui/components/ui/table";
 import { StateNotice } from "@/components/dashboard/state-notice";
 import { audienceLabel, formatDateTime, scheduleLabel } from "./format";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { cls: string; label: string; dot: string }> = {

@@ -1,11 +1,11 @@
 import assert from "assert";
-import prisma from "@csq/core/lib/db";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
+import prisma from "@attcos/core/lib/db";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import {
   closeDueSnapshots,
   periodWindow,
   periodEndingAt,
-} from "@csq/core/lib/kpi";
+} from "@attcos/core/lib/kpi";
 
 // KPI self-check (PRD 17). The period math is pure and always runs; the
 // metric/snapshot checks need DATABASE_URL (the csq_app connection string)

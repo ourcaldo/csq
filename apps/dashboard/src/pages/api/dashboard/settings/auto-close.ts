@@ -1,14 +1,14 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { logHuman } from "@csq/core/lib/audit";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { logHuman } from "@attcos/core/lib/audit";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import {
   autoCloseSchema,
   getAutoCloseConfig,
   saveAutoCloseConfig,
-} from "@csq/core/lib/auto-close";
+} from "@attcos/core/lib/auto-close";
 
 // Auto session close setting (PRD 03 amendment 2026-11-11): OWNER-only.
 // Stored in Tenant.settings.autoClose; the worker's closeIdleSessions

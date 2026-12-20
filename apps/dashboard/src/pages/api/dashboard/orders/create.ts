@@ -1,13 +1,13 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { Decimal } from "@prisma/client/runtime/library";
 import type { Prisma } from "@prisma/client";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { withTenantContext, withTenantTransaction } from "@csq/core/lib/tenant-context";
-import { logHuman } from "@csq/core/lib/audit";
-import { HttpError, requireTenant, respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { orderCreateSchema } from "@csq/core/types/order";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { withTenantContext, withTenantTransaction } from "@attcos/core/lib/tenant-context";
+import { logHuman } from "@attcos/core/lib/audit";
+import { HttpError, requireTenant, respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { orderCreateSchema } from "@attcos/core/types/order";
 
 type CreatedOrder = Prisma.OrderGetPayload<{ include: { items: true } }>;
 

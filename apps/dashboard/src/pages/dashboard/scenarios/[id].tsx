@@ -19,19 +19,19 @@ import {
 } from "@xyflow/react";
 import type { Node, Edge, Connection, NodeChange, EdgeChange } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { withFeature } from "@csq/core/lib/auth";
+import { withFeature } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import type { Scenario, ScenarioStatus, ScenarioTriggerType } from "@csq/core/types/scenario";
-import type { ListResult } from "@csq/core/types/dashboard";
+import type { Scenario, ScenarioStatus, ScenarioTriggerType } from "@attcos/core/types/scenario";
+import type { ListResult } from "@attcos/core/types/dashboard";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { StateNotice } from "@/components/dashboard/state-notice";
 import { BadgeStatus } from "@/components/dashboard/badge-status";
-import { Button } from "@csq/ui/components/ui/button";
-import { Input } from "@csq/ui/components/ui/input";
-import { Label } from "@csq/ui/components/ui/label";
-import { Textarea } from "@csq/ui/components/ui/textarea";
-import { Select } from "@csq/ui/components/ui/select";
+import { Button } from "@attcos/ui/components/ui/button";
+import { Input } from "@attcos/ui/components/ui/input";
+import { Label } from "@attcos/ui/components/ui/label";
+import { Textarea } from "@attcos/ui/components/ui/textarea";
+import { Select } from "@attcos/ui/components/ui/select";
 import { nodeTypes } from "@/components/dashboard/scenario/nodes";
 import { edgeTypes } from "@/components/dashboard/scenario/edge";
 

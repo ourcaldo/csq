@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { recordLlmUsage } from "@csq/core/lib/llm-usage";
+import { recordLlmUsage } from "@attcos/core/lib/llm-usage";
 
 // One-shot text generation for the scenario `ai` node. A plain, tool-less
 // chat completion against any OpenAI-compatible provider (LLM_BASE_URL +

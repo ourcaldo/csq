@@ -6,12 +6,12 @@
 import { useState } from "react";
 import type { GetServerSideProps } from "next";
 import { TrashSimple, WarningCircle } from "@phosphor-icons/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
 import { SettingsShell } from "@/components/dashboard/settings/settings-shell";
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
-import { Button } from "@csq/ui/components/ui/button";
+import { Button } from "@attcos/ui/components/ui/button";
 
 type MediaItem = {
   id: string;

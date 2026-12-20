@@ -1,5 +1,5 @@
 {
-  "name": "@csq/dashboard",
+  "name": "@attcos/dashboard",
   "version": "4.1.0",
   "description": "Self-hosted, multi-tenant AI agent platform for Indonesian UMKM - a Customer Service Agent on WhatsApp that reads the business's own data and performs controlled writes under per-tool permissions.",
   "private": true,
@@ -13,8 +13,8 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@csq/core": "*",
-    "@csq/ui": "*",
+    "@attcos/core": "*",
+    "@attcos/ui": "*",
     "@phosphor-icons/react": "^2.1.10",
     "@prisma/client": "^5.22.0",
     "@xyflow/react": "^12.11.3",

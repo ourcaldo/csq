@@ -72,7 +72,7 @@ process.env.LLM_API_KEY = "test-key";
 process.env.LLM_CHAT_MODEL = "test-model";
 process.env.DATABASE_URL = "postgresql://user:pass@127.0.0.1:5432/none";
 
-const { runConversation } = await import("@csq/core/services/llm-runtime");
+const { runConversation } = await import("@attcos/core/services/llm-runtime");
 const result = await runConversation({
   tenantId: "tenant",
   agentId: "agent",

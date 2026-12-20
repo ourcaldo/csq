@@ -24,7 +24,7 @@ of docs/plans/2026-11-08-monorepo-migration-plan.md.
 ## 2. Target layout
 
 ```text
-csq/
+attcos/
   apps/
     web/         public site (done - no server surface)
     dashboard/   operator console: UI + BFF. Session auth (NextAuth), SSE

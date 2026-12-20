@@ -7,7 +7,7 @@
 // we never emit broken absolute URLs in dev. Set it in production.
 import Head from "next/head";
 
-export const SITE_NAME = "CSQ";
+export const SITE_NAME = "ATTCos";
 export const SITE_TAGLINE = "Agen AI WhatsApp untuk UMKM Indonesia";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 export const DEFAULT_DESCRIPTION =
@@ -36,8 +36,8 @@ type SeoProps = {
   noindex?: boolean;
   /** Structured data; rendered as application/ld+json. */
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
-  /** Brand override for apps that carry their own name (e.g. apps/web = Attcos).
-   *  Defaults keep the legacy CSQ brand for the dashboard and admin. */
+  /** Brand override for apps that carry their own name (e.g. apps/web = ATTCos).
+   *  Defaults use the ATTCos brand for the dashboard and admin. */
   siteName?: string;
   siteTagline?: string;
 };

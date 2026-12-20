@@ -14,22 +14,22 @@ import { Prisma } from "@prisma/client";
 import { pino } from "pino";
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import prisma from "@csq/core/lib/db";
-import { withSystemContext, withTenantContext } from "@csq/core/lib/tenant-context";
+import prisma from "@attcos/core/lib/db";
+import { withSystemContext, withTenantContext } from "@attcos/core/lib/tenant-context";
 import {
   findOrCreateConversation,
   ingestInboundMessage,
   recordOutboundMessage,
-} from "@csq/core/lib/inbox";
-import { processInboundWithAgent } from "@csq/core/lib/agent-loop";
-import { replyToNonText } from "@csq/core/lib/agent-outbox";
-import { isVisionImage } from "@csq/core/lib/vision";
-import { loadDbAuthState, getPnForLid, getLidForPn, storeLidPnMapping } from "@csq/core/lib/baileys-auth-db";
-import { reconcileLidConversation } from "@csq/core/lib/inbox";
-import { acquireSystemLease, releaseSystemLease } from "@csq/core/lib/system-lock";
-import { checkMediaQuota } from "@csq/core/lib/media-quota";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
-import { logAction } from "@csq/core/lib/audit";
+} from "@attcos/core/lib/inbox";
+import { processInboundWithAgent } from "@attcos/core/lib/agent-loop";
+import { replyToNonText } from "@attcos/core/lib/agent-outbox";
+import { isVisionImage } from "@attcos/core/lib/vision";
+import { loadDbAuthState, getPnForLid, getLidForPn, storeLidPnMapping } from "@attcos/core/lib/baileys-auth-db";
+import { reconcileLidConversation } from "@attcos/core/lib/inbox";
+import { acquireSystemLease, releaseSystemLease } from "@attcos/core/lib/system-lock";
+import { checkMediaQuota } from "@attcos/core/lib/media-quota";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
+import { logAction } from "@attcos/core/lib/audit";
 import type { Channel } from "@prisma/client";
 import type {
   BaileysConfig,
@@ -41,7 +41,7 @@ import type {
   SendTextInput,
   SendTextResult,
   WhatsAppProvider,
-} from "@csq/core/types/whatsapp";
+} from "@attcos/core/types/whatsapp";
 
 // Baileys bring-your-own-number provider (QR / pair-code login, full parity,
 // no template/24h-window restriction). ToS/ban risk: the owner MUST acknowledge

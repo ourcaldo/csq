@@ -1,13 +1,13 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { createHash, randomBytes } from "crypto";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { withTenantContext, withSystemTransaction } from "@csq/core/lib/tenant-context";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { logHuman } from "@csq/core/lib/audit";
-import { resolveEmailProvider } from "@csq/core/lib/email-config";
-import { sendEmailWithProvider } from "@csq/core/services/email";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { withTenantContext, withSystemTransaction } from "@attcos/core/lib/tenant-context";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { logHuman } from "@attcos/core/lib/audit";
+import { resolveEmailProvider } from "@attcos/core/lib/email-config";
+import { sendEmailWithProvider } from "@attcos/core/services/email";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
 // Pending-invitation management (PRD 28 Part F.2, owner request 2026-11-21).
 // OWNER-only. GET lists the tenant's invites with computed status;
@@ -122,9 +122,9 @@ export default async function handler(
         try {
           await sendEmailWithProvider(provider, {
             to: invite.email,
-            subject: "Undangan tim CSQ",
+            subject: "Undangan tim ATTCos",
             text:
-              "Anda diundang bergabung ke tim CSQ. Buka tautan berikut untuk membuat password dan mengaktifkan akun Anda:\n\n" +
+              "Anda diundang bergabung ke tim ATTCos. Buka tautan berikut untuk membuat password dan mengaktifkan akun Anda:\n\n" +
               `${inviteLink}\n\n` +
               "Tautan berlaku 7 hari dan hanya dapat dipakai sekali. Jika Anda tidak merasa diundang, abaikan email ini.",
           });

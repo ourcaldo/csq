@@ -15,7 +15,7 @@ realm that was built although no mobile app was planned.
 
 ## 1. Where things stand
 
-The CSQ product exists as TWO parallel stacks:
+The ATTCos product exists as TWO parallel stacks:
 
 - **Monolith (PRODUCTION)** - the original single Next.js app on `main`,
   serving real customers at https://csq-xmhq.onrender.com, holding the one
@@ -34,7 +34,7 @@ and retiring the monolith). That decision is deliberately frozen.
 ## 2. Repository structure
 
 ```text
-csq/
+attcos/
   apps/
     dashboard/   Operator console: UI + BFF. Session auth (NextAuth),
                  SSE inbox streams, thin session-scoped routes. No sockets,
@@ -68,7 +68,7 @@ WhatsApp socket; Postgres is the only infrastructure (queues are tables).
 |---|---|---|
 | Code | `main` (frozen) | `monorepo` branch |
 | Services | `csq` / srv-dbjlj2p42hec73dcu53g / csq-xmhq.onrender.com | `csq-dashboard` / srv-dbo02jbrjlhs73a2375g, `csq-worker` / srv-dbo3kn7f3r2c73a3g8l0, `csq-api` / srv-dbo418jm8hqs73fgdl0g |
-| Database | Neon project `CSQ` (winter-flower-03790042), default branch br-billowing-base-b3cv56yi | same project, branch `monorepo` (br-still-queen-b3mydc3y) - a clone with channels DISCONNECTED and Baileys creds deleted, so the two stacks can never fight over the one WhatsApp session |
+| Database | Neon project `ATTCos` (winter-flower-03790042), default branch br-billowing-base-b3cv56yi | same project, branch `monorepo` (br-still-queen-b3mydc3y) - a clone with channels DISCONNECTED and Baileys creds deleted, so the two stacks can never fight over the one WhatsApp session |
 | WhatsApp session | the real one | none by design |
 
 All services are Singapore, standard plan, auto-deploy on branch pushes.
@@ -88,7 +88,7 @@ doubled `/v1/chat/completions` path - diagnosed and fixed on 2026-11-08).
 - **Phase 1** (9cbab42) - npm workspaces skeleton; app moved to
   `apps/dashboard` unchanged.
 - **Phase 2** (3a1dc5e) - `packages/core` extracted; 652 imports rewritten
-  to `@csq/core`.
+  to `@attcos/core`.
 - **Phase 3** (354d6bd) - the public landing moved to `apps/web`; the
   dashboard root redirects to `/dashboard`.
 - **Enterprise escalation** (8c49183) - PRD 23C + the enterprise
@@ -112,7 +112,7 @@ Each phase passed the full gate before shipping: `npm run build`,
 |---|---|---|---|
 | Session | NextAuth cookie (httpOnly) | humans in the browser | dashboard routes |
 | Service token | env secret (`API_SERVICE_TOKENS`) | our own services (e.g. the dashboard's webhook-diag proxy) | non-tenant /api/v1 endpoints |
-| API key | `csq_...` sha256-hashed, soft-revoked | machines: integrations, tenants' programmatic access | tenant-scoped /api/v1 (tools) |
+| API key | `attcos_...` sha256-hashed, soft-revoked | machines: integrations, tenants' programmatic access | tenant-scoped /api/v1 (tools) |
 | User JWT | 15-min HS256 access + 30-day rotated refresh token | humans WITHOUT a browser (integrations, future admin console, and - hypothetically - a mobile app) | /api/v1 (tools today, more endpoints later) |
 
 Multi-tenant scoping is unchanged everywhere: tenantId is resolved

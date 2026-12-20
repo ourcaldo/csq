@@ -1,10 +1,10 @@
-import prisma from "@csq/core/lib/db";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
+import prisma from "@attcos/core/lib/db";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
 import {
   ALL_KEYS,
   expandPermissions,
   type PermissionKey,
-} from "@csq/core/lib/permissions-catalog";
+} from "@attcos/core/lib/permissions-catalog";
 
 // PRD 29 section 8 amendment (owner decision 2026-11-23, option A): the
 // /api/v1 user-token realm enforces the same catalog permissions as the

@@ -28,7 +28,7 @@ These facts drive every design choice below — nothing is assumed.
 | `Tag` | Tenant-scoped taxonomy (`name`, auto-color) with a **conversation** join (`ConversationTag`) — tags exist but only attach to conversations (`src/pages/api/dashboard/tags/*`) |
 | Contacts API | `GET /api/dashboard/contacts` (search by name/phone/email), `PUT [id]` (name/email/notes, OWNER-only, audited) |
 | Contacts UI | `src/pages/dashboard/contacts/index.tsx` — list + search + edit dialog. Inbox has `src/components/dashboard/inbox/contact-details.tsx` (info + Riwayat timeline) |
-| Templates | `Tenant.settings.messageTemplates` with two kinds: **CSQ** (free-form body, no Meta approval needed) and **META** (the name of a pre-approved Meta template, for sends outside the 24h window) — `src/lib/message-templates.ts` |
+| Templates | `Tenant.settings.messageTemplates` with two kinds: **ATTCos** (free-form body, no Meta approval needed) and **META** (the name of a pre-approved Meta template, for sends outside the 24h window) — `src/lib/message-templates.ts` |
 | 24h window | Cloud API: free-form text only within 24h of the customer's last inbound; outside it, only a pre-approved META template. Enforced in `agent-outbox.ts` and `scenario-engine.ts`. **Baileys bypasses the window but `sendTemplate` literally sends the template NAME as text** (`services/baileys.ts`) |
 | Scheduling | Every-minute cron tick (`scheduler.ts`) drives scenario resumes and ON_SCHEDULE fires; **`SystemLock` lease** makes ticks single-instance (D10d); schedules interpret in `SCENARIO_SCHEDULE_TZ` (default `Asia/Jakarta`); ticks are bounded per pass (scenario engine caps at 50) |
 | Outbound records | Every send creates an `OUTBOUND` `Message` row on the conversation (`senderType` AGENT/HUMAN/SCENARIO) + audit; conversations are find-or-created per (channel, phone) |
@@ -163,7 +163,7 @@ message to every recipient over WhatsApp, spread over time, with a per-recipient
 
 Two different things are both called "template":
 
-- **Internal templates** (the "Template Pesan" page, kind `CSQ`): saved text the owner writes.
+- **Internal templates** (the "Template Pesan" page, kind `ATTCos`): saved text the owner writes.
   Meta knows nothing about them; they are sendable as free text **wherever free text is allowed**.
 - **Meta templates** (kind `META`): messages created and submitted for approval in Meta Business
   Manager. Needed **only when free text is not allowed**.
@@ -314,7 +314,7 @@ in Meta Manager) — no burst.
 enum CampaignStatus    { DRAFT ACTIVE PAUSED COMPLETED ARCHIVED }
 enum CampaignAudience  { ALL CATEGORY TAGS MANUAL }
 enum CampaignScheduleKind { ONCE DAILY WEEKLY MONTHLY INTERVAL }
-enum CampaignSendKind  { BODY META_TEMPLATE }   // BODY = free-form/CSQ; META = pre-approved template
+enum CampaignSendKind  { BODY META_TEMPLATE }   // BODY = free-form/ATTCos; META = pre-approved template
 enum CampaignMessageStatus { PENDING SENT FAILED SKIPPED }
 // MessageSenderType gains: CAMPAIGN
 
@@ -332,7 +332,7 @@ model Campaign {
   // Content snapshot (resolved at save time — later template edits never
   // silently change a scheduled campaign)
   sendKind     CampaignSendKind
-  body         String                        // free-form / CSQ body; also the Baileys text
+  body         String                        // free-form / ATTCos body; also the Baileys text
   imageIds     String[]                      // ordered MediaAsset ids, 0-4 (round 2, 3.2.1)
   metaName     String?                       // META: approved template name
   metaLanguage String? @default("id")
@@ -440,7 +440,7 @@ All Zod-validated (media route validates bytes/mime/size), tenant-scoped, audite
   1. **Nama & saluran** — name + channel picker (CONNECTED channels only).
   2. **Penerima** — audience: Semua / Kategori (multi-select, OR) / Tag (multi) / Pilih manual
      (contact picker); live preview count from `/preview`, the Meta tier warning.
-  3. **Pesan** — from the tenant template library (CSQ or META) or write fresh; an **image upload
+  3. **Pesan** — from the tenant template library (ATTCos or META) or write fresh; an **image upload
      widget** (select files, POST to `/api/dashboard/media`, thumbnails from `/api/media/[id]`,
      max 4, 5 MB each); body preview with the 24h-window warning when the message is free-form on
      a Cloud API channel; when a META template is chosen, a note that the template's own image and

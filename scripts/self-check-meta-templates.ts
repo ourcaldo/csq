@@ -1,13 +1,13 @@
 import assert from "assert";
 import { z } from "zod";
-import { createCloudApiTemplate, listCloudApiTemplates } from "@csq/core/services/whatsapp";
+import { createCloudApiTemplate, listCloudApiTemplates } from "@attcos/core/services/whatsapp";
 import {
   createMetaTemplateInputSchema,
   extractTemplateBody,
   mergeSyncedMetaTemplates,
   type MessageTemplate,
-} from "@csq/core/lib/message-templates";
-import type { CloudApiConfig } from "@csq/core/types/whatsapp";
+} from "@attcos/core/lib/message-templates";
+import type { CloudApiConfig } from "@attcos/core/types/whatsapp";
 
 // Meta template sync self-check: pagination, field parsing, body extraction.
 // Uses a stubbed fetch so no Meta credentials or network are needed:
@@ -99,7 +99,7 @@ try {
       id: "00000000-0000-4000-8000-000000000001",
       key: "session_end",
       label: "Tutup",
-      kind: "CSQ",
+      kind: "ATTCos",
       body: "Terima kasih",
     },
     {
@@ -144,9 +144,9 @@ try {
     new Map([["WABA_999", templates]]),
     new Set(["WABA_FAIL"])
   );
-  const csq = merged.filter((t) => t.kind === "CSQ");
+  const attcos = merged.filter((t) => t.kind === "ATTCos");
   const meta = merged.filter((t) => t.kind === "META");
-  assert.strictEqual(csq.length, 1, "CSQ quick message preserved");
+  assert.strictEqual(attcos.length, 1, "ATTCos quick message preserved");
   assert.strictEqual(meta.length, 3, "two synced + one failed-WABA entry");
   const updated = meta.find((t) => t.metaTemplateId === "1001");
   assert.ok(updated, "existing META matched by template id");

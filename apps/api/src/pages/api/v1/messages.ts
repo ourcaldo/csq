@@ -1,27 +1,27 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import prisma from "@csq/core/lib/db";
-import { requireApiAuth } from "@csq/core/lib/api-auth";
-import { hasPermission } from "@csq/core/lib/permissions-catalog";
-import { assignRequestId } from "@csq/core/lib/request-id";
-import { checkRateLimit } from "@csq/core/lib/rate-limit";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
+import prisma from "@attcos/core/lib/db";
+import { requireApiAuth } from "@attcos/core/lib/api-auth";
+import { hasPermission } from "@attcos/core/lib/permissions-catalog";
+import { assignRequestId } from "@attcos/core/lib/request-id";
+import { checkRateLimit } from "@attcos/core/lib/rate-limit";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import {
   findOrCreateConversation,
   recordOutboundMessage,
   setContactSource,
   CLOUD_API_WINDOW_MS,
-} from "@csq/core/lib/inbox";
-import { enqueueOutbound, awaitOutbound } from "@csq/core/lib/outbox";
-import { checkMediaQuota } from "@csq/core/lib/media-quota";
-import { logAction } from "@csq/core/lib/audit";
-import { safeFetch } from "@csq/core/lib/ssrf-guard";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+} from "@attcos/core/lib/inbox";
+import { enqueueOutbound, awaitOutbound } from "@attcos/core/lib/outbox";
+import { checkMediaQuota } from "@attcos/core/lib/media-quota";
+import { logAction } from "@attcos/core/lib/audit";
+import { safeFetch } from "@attcos/core/lib/ssrf-guard";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import {
   sendMessageRequestSchema,
   type SendMessageResult,
-} from "@csq/core/lib/api-contract";
+} from "@attcos/core/lib/api-contract";
 
 // POST /api/v1/messages (PRD 24) - send a WhatsApp message from a tenant's
 // connected channel: text, an image, an image with a caption, or a document

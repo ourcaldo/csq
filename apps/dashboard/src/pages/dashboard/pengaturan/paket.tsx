@@ -1,5 +1,5 @@
 // /dashboard/pengaturan/paket - Paket & Kuota (reference: docs/demo/
-// paket_kuota_csq_enterprise_split_pane_ledger.html). Split pane: left =
+// paket_kuota_attcos_enterprise_split_pane_ledger.html). Split pane: left =
 // usage ledger + invoices tab; right = subscription/billing rail.
 // All wired to the existing /api/dashboard/billing API.
 import { useEffect, useMemo, useState } from "react";
@@ -7,11 +7,11 @@ import type { FormEvent, ReactNode } from "react";
 import type { GetServerSideProps } from "next";
 import { useSession } from "next-auth/react";
 import { ArrowsOutSimple, CheckCircle, LockSimple, PlusCircle, Receipt, X } from "@phosphor-icons/react";
-import { withAuth, getSSRSession, requirePermission } from "@csq/core/lib/auth";
+import { withAuth, getSSRSession, requirePermission } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
 import { SettingsShell } from "@/components/dashboard/settings/settings-shell";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 type BillingData = {
   entitlements: {
@@ -241,7 +241,7 @@ export default function PengaturanPaketPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
             <div>
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-900">
-                Katalog Paket Langganan CSQ
+                Katalog Paket Langganan ATTCos
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
                 Perubahan paket diproses oleh admin platform setelah pengajuan.

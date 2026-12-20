@@ -6,7 +6,7 @@ export default function NotFound() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 text-center">
       <Head>
-        <title>Page Not Found - CSQ Admin Console</title>
+        <title>Page Not Found - ATTCos Admin Console</title>
         <meta name="robots" content="noindex,nofollow" />
       </Head>
       <p className="font-mono text-xs font-semibold uppercase tracking-widest text-emerald-600">404</p>

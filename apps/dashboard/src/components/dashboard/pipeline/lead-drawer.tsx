@@ -7,13 +7,13 @@ import {
   User,
   X,
 } from "@phosphor-icons/react";
-import { Button } from "@csq/ui/components/ui/button";
-import { Input } from "@csq/ui/components/ui/input";
-import { Select } from "@csq/ui/components/ui/select";
-import { Textarea } from "@csq/ui/components/ui/textarea";
+import { Button } from "@attcos/ui/components/ui/button";
+import { Input } from "@attcos/ui/components/ui/input";
+import { Select } from "@attcos/ui/components/ui/select";
+import { Textarea } from "@attcos/ui/components/ui/textarea";
 import { apiFetch, apiSend, ApiError } from "@/lib/api-client";
-import type { Message, Stage } from "@csq/core/types/inbox";
-import type { PipelineDeal } from "@csq/core/types/pipeline";
+import type { Message, Stage } from "@attcos/core/types/inbox";
+import type { PipelineDeal } from "@attcos/core/types/pipeline";
 import {
   formatRupiah,
   initialOf,

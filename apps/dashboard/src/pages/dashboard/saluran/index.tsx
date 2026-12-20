@@ -29,8 +29,8 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { QRCodeSVG } from "qrcode.react";
-import { withAuth, getSSRSession } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
+import { withAuth, getSSRSession } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
 import { useEntitlements } from "@/components/dashboard/entitlements-context";
 import { apiFetch, apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
@@ -49,7 +49,7 @@ import {
   type Provider,
   type ToastState,
 } from "@/components/dashboard/channels/types";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 // Channels page - redesign 2026-11-18 (docs/demo/new/gemini-code-...html):
 // breadcrumb header with seat counter, collapsible global webhook config,

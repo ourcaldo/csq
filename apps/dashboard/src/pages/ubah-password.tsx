@@ -8,8 +8,8 @@ import type { FormEvent } from "react";
 import type { GetServerSideProps } from "next";
 import { useRouter } from "next/router";
 import { signOut, useSession } from "next-auth/react";
-import { withAuth } from "@csq/core/lib/auth";
-import { Seo } from "@csq/ui/components/seo";
+import { withAuth } from "@attcos/core/lib/auth";
+import { Seo } from "@attcos/ui/components/seo";
 import { apiSend } from "@/lib/api-client";
 
 export default function ChangePasswordPage() {

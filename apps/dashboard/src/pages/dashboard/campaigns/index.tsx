@@ -1,23 +1,23 @@
 // /dashboard/campaigns - the list page. The create/edit wizard moved to its
 // own pages (/dashboard/campaigns/baru and /dashboard/campaigns/[id]) at the
 // owner's request (2026-11-10): no more popup. Redesign 2026-11-18
-// (docs/demo/new/kampanye_csq_campaign_manager.html): status filter tabs +
+// (docs/demo/new/kampanye_attcos_campaign_manager.html): status filter tabs +
 // search, metric cards, template-styled table.
 import { useMemo, useState } from "react";
 import type { GetServerSideProps } from "next";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import { ArrowLeft, MagnifyingGlass, Megaphone, PaperPlaneTilt } from "@phosphor-icons/react";
-import { withFeature } from "@csq/core/lib/auth";
+import { withFeature } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
 import type {
   CampaignRow,
-} from "@csq/core/types/campaign";
+} from "@attcos/core/types/campaign";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
-import { Button } from "@csq/ui/components/ui/button";
-import { cn } from "@csq/ui/lib/utils";
+import { Button } from "@attcos/ui/components/ui/button";
+import { cn } from "@attcos/ui/lib/utils";
 import { CampaignTable } from "@/components/dashboard/campaigns/campaign-table";
 import { CampaignRunsView } from "@/components/dashboard/campaigns/campaign-runs-view";
 

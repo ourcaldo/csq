@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { ToolDefinition, ToolResult } from "@csq/core/types/tools";
-import { setConversationStage } from "@csq/core/lib/pipeline";
-import { HttpError } from "@csq/core/lib/queries";
+import type { ToolDefinition, ToolResult } from "@attcos/core/types/tools";
+import { setConversationStage } from "@attcos/core/lib/pipeline";
+import { HttpError } from "@attcos/core/lib/queries";
 
 // deal.* tools. deal.setStage lets the CS agent move the current conversation's
 // deal to a new stage as the conversation flows (customer asks for price →

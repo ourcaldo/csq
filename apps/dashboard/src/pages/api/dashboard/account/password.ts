@@ -1,11 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { verifyPassword, hashPassword } from "@csq/core/lib/password";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { verifyPassword, hashPassword } from "@attcos/core/lib/password";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
 // Audit run-3 (admin.tenant-owner-takeover): the single endpoint a
 // mustChangePassword-flagged user may call. Verifies the current password,

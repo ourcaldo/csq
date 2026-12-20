@@ -4,7 +4,7 @@ import { Btn, PageHead, Status, headFor, TableCard } from "@/components/console"
 import { tenants } from "@/lib/data";
 
 export const Route = createFileRoute("/tenants")({
-  head: () => headFor("Tenant", "Kelola semua tenant di platform CSQ."),
+  head: () => headFor("Tenant", "Kelola semua tenant di platform ATTCos."),
   component: Tenants,
 });
 

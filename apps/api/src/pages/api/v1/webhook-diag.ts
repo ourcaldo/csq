@@ -1,8 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { requireApiAuth } from "@csq/core/lib/api-auth";
-import { assignRequestId } from "@csq/core/lib/request-id";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
-import { getWebhookDiags } from "@csq/core/lib/webhook-diagnostics";
+import { requireApiAuth } from "@attcos/core/lib/api-auth";
+import { assignRequestId } from "@attcos/core/lib/request-id";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { getWebhookDiags } from "@attcos/core/lib/webhook-diagnostics";
 
 // GET /api/v1/webhook-diag - service-token only. The Meta webhook runs in
 // THIS process (PRD 23C Phase 7), so its in-memory diagnostics live here;

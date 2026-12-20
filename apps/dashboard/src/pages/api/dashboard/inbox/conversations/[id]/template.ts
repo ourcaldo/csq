@@ -1,19 +1,19 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Message } from "@prisma/client";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { visibleChannelIds, composeChannelIds } from "@csq/core/lib/channel-access";
-import prisma from "@csq/core/lib/db";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { visibleChannelIds, composeChannelIds } from "@attcos/core/lib/channel-access";
+import prisma from "@attcos/core/lib/db";
 import {
   HttpError,
   requireTenant,
   respondError,
-} from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { recordOutboundMessage } from "@csq/core/lib/inbox";
-import { enqueueOutbound, awaitOutbound } from "@csq/core/lib/outbox";
-import { logAction } from "@csq/core/lib/audit";
+} from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { recordOutboundMessage } from "@attcos/core/lib/inbox";
+import { enqueueOutbound, awaitOutbound } from "@attcos/core/lib/outbox";
+import { logAction } from "@attcos/core/lib/audit";
 
 // Human-initiated template send. Templates are pre-approved in Meta Business
 // Manager and are the only way to reach a customer outside the 24h Cloud API

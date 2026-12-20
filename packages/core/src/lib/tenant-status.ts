@@ -1,4 +1,4 @@
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 
 // SEC-4 (PRD 16): suspension guard for every scheduled customer-facing path.
 // The dashboard login gate handles humans; this guards the worker loops

@@ -1,8 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
-import { checkRateLimit } from "@csq/core/lib/rate-limit";
-import { clientIp } from "@csq/core/lib/client-ip";
+import prisma from "@attcos/core/lib/db";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { checkRateLimit } from "@attcos/core/lib/rate-limit";
+import { clientIp } from "@attcos/core/lib/client-ip";
 
 // Public media serving (plan 3.2.1). UNAUTHENTICATED by design: Meta's Cloud
 // API fetcher must reach the image over HTTPS, so this route carries the same

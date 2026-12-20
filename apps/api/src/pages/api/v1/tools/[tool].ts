@@ -1,14 +1,14 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { executeTool } from "@csq/core/tools/execute";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { requireApiAuth } from "@csq/core/lib/api-auth";
-import { hasPermission, TOOL_PERMISSIONS } from "@csq/core/lib/permissions-catalog";
-import { assignRequestId } from "@csq/core/lib/request-id";
-import { checkRateLimit } from "@csq/core/lib/rate-limit";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
-import type { ApprovalPayload } from "@csq/core/types/tools";
-import { toolCallRequestSchema } from "@csq/core/lib/api-contract";
+import prisma from "@attcos/core/lib/db";
+import { executeTool } from "@attcos/core/tools/execute";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { requireApiAuth } from "@attcos/core/lib/api-auth";
+import { hasPermission, TOOL_PERMISSIONS } from "@attcos/core/lib/permissions-catalog";
+import { assignRequestId } from "@attcos/core/lib/request-id";
+import { checkRateLimit } from "@attcos/core/lib/rate-limit";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
+import type { ApprovalPayload } from "@attcos/core/types/tools";
+import { toolCallRequestSchema } from "@attcos/core/lib/api-contract";
 
 // POST /api/v1/tools/[tool] - the agent-facing tool endpoint over the token
 // realm (PRD 23C Phase 7). Body: { agentId, params }. Auth: a tenant API key

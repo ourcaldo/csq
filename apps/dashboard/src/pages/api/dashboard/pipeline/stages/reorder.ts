@@ -1,11 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { requireFeatureApi } from "@csq/core/lib/feature-guard";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import prisma from "@csq/core/lib/db";
-import { withTenantContext, withTenantTransaction } from "@csq/core/lib/tenant-context";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { withTenantContext, withTenantTransaction } from "@attcos/core/lib/tenant-context";
 
 // PUT /api/dashboard/pipeline/stages/reorder - OWNER/STAFF. Body:
 // { order: string[] } - the stage ids in the desired order. Reassigns the

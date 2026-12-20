@@ -1,10 +1,10 @@
 // Shared auth layout (login + signup). A split screen: a green brand panel on
-// the left that says what CSQ is, and a white form card on the right. On small
+// the left that says what ATTCos is, and a white form card on the right. On small
 // screens the brand panel hides and only the form shows. Grounded in the
 // product: AI customer service for Indonesian UMKM, on WhatsApp.
 import type { ReactNode } from "react";
 import { ChatCircleDots, Sparkle, ShieldCheck, WhatsappLogo } from "@phosphor-icons/react";
-import { Seo } from "@csq/ui/components/seo";
+import { Seo } from "@attcos/ui/components/seo";
 
 type AuthShellProps = {
   title: string;
@@ -23,7 +23,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15">
             <ChatCircleDots size={22} weight="fill" />
           </div>
-          CSQ
+          ATTCos
         </div>
 
         <div className="max-w-sm">
@@ -47,7 +47,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
           </ul>
         </div>
 
-        <p className="text-xs text-green-200">© {new Date().getFullYear()} CSQ</p>
+        <p className="text-xs text-green-200">© {new Date().getFullYear()} ATTCos</p>
       </div>
 
       {/* Form panel */}
@@ -57,7 +57,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-green-600 text-white">
               <ChatCircleDots size={22} weight="fill" />
             </div>
-            CSQ
+            ATTCos
           </div>
           <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
           {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}

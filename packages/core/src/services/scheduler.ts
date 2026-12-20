@@ -1,27 +1,27 @@
 import cron from "node-cron";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 import {
   withSystemContext,
   withTenantContext,
-} from "@csq/core/lib/tenant-context";
-import { tenantActive } from "@csq/core/lib/tenant-status";
-import { computeCostUsd } from "@csq/core/lib/llm-usage";
-import { startBaileysChannels, startBaileysHeartbeat, fetchContactAvatar } from "@csq/core/services/baileys";
+} from "@attcos/core/lib/tenant-context";
+import { tenantActive } from "@attcos/core/lib/tenant-status";
+import { computeCostUsd } from "@attcos/core/lib/llm-usage";
+import { startBaileysChannels, startBaileysHeartbeat, fetchContactAvatar } from "@attcos/core/services/baileys";
 import {
   registerScenarioEngine,
   resumePausedRuns,
   runScheduledTriggers,
-} from "@csq/core/lib/scenario-engine";
-import { sendAgentMessage } from "@csq/core/lib/agent-outbox";
-import { getTemplateBody } from "@csq/core/lib/message-templates";
-import { withSystemLock } from "@csq/core/lib/system-lock";
-import { processCampaigns } from "@csq/core/lib/campaign-engine";
-import { closeDueSnapshots } from "@csq/core/lib/kpi";
-import { parseAutoCloseConfig } from "@csq/core/lib/auto-close";
-import { logAction, toJsonValue } from "@csq/core/lib/audit";
-import { OVERDUE_GRACE_DAYS, overdueCutoff } from "@csq/core/lib/billing-overdue";
+} from "@attcos/core/lib/scenario-engine";
+import { sendAgentMessage } from "@attcos/core/lib/agent-outbox";
+import { getTemplateBody } from "@attcos/core/lib/message-templates";
+import { withSystemLock } from "@attcos/core/lib/system-lock";
+import { processCampaigns } from "@attcos/core/lib/campaign-engine";
+import { closeDueSnapshots } from "@attcos/core/lib/kpi";
+import { parseAutoCloseConfig } from "@attcos/core/lib/auto-close";
+import { logAction, toJsonValue } from "@attcos/core/lib/audit";
+import { OVERDUE_GRACE_DAYS, overdueCutoff } from "@attcos/core/lib/billing-overdue";
 
 // In-process periodic jobs (PRD 23A - no Redis/queue; node-cron runs inside
 // the worker process). Server-only: callers must invoke startScheduler() from

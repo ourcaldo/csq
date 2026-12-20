@@ -1,11 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import prisma from "@csq/core/lib/db";
-import { monthStartUtc } from "@csq/core/lib/entitlements";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { monthStartUtc } from "@attcos/core/lib/entitlements";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
 
 // Manual invoices (PRD 14). GET also returns the tenants that have a plan but
 // no invoice for the current period, the operator's monthly checklist.

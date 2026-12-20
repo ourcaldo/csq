@@ -1,6 +1,6 @@
 // Client-side pipeline board types (serialized shapes from the deals API).
 // Prisma serializes DateTime -> ISO string and enums -> their string values.
-import type { Stage, Tag } from "@csq/core/types/inbox";
+import type { Stage, Tag } from "@attcos/core/types/inbox";
 
 export type PipelineDeal = {
   id: string;

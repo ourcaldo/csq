@@ -1,9 +1,9 @@
 ﻿import type { NextApiRequest, NextApiResponse } from "next";
-import { requireApiAuth } from "@csq/core/lib/api-auth";
-import { assignRequestId } from "@csq/core/lib/request-id";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
-import { listToolSummaries } from "@csq/core/tools";
-import type { ToolSummary } from "@csq/core/types/tools";
+import { requireApiAuth } from "@attcos/core/lib/api-auth";
+import { assignRequestId } from "@attcos/core/lib/request-id";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { listToolSummaries } from "@attcos/core/tools";
+import type { ToolSummary } from "@attcos/core/types/tools";
 
 // GET /api/v1/tools - list registered tools (name/description/category/
 // default permission) over the token realm (PRD 23C Phase 7). Any valid token

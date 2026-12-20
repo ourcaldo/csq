@@ -1,5 +1,5 @@
-import prisma from "@csq/core/lib/db";
-import { visibleChannelIdsForUser } from "@csq/core/lib/channel-access";
+import prisma from "@attcos/core/lib/db";
+import { visibleChannelIdsForUser } from "@attcos/core/lib/channel-access";
 
 // web-push is CommonJS: the worker runs pure ESM (tsx), where a static
 // default import fails ("does not provide an export named 'default'").
@@ -48,7 +48,7 @@ async function configureVapid(): Promise<WebPushModule | null> {
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return null;
   webpush.setVapidDetails(
-    `mailto:${process.env.VAPID_CONTACT ?? "admin@csq.local"}`,
+    `mailto:${process.env.VAPID_CONTACT ?? "admin@attcos.local"}`,
     publicKey,
     privateKey
   );

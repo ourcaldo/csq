@@ -7,7 +7,7 @@ tool can. A tenant's own software - e.g. the placement-test integration
 that already labels its leads with `source` (PRD 24) - has no door.
 
 This PRD adds pipeline endpoints under `/api/v1/pipeline/*`. They reuse
-the SAME `@csq/core` pipeline functions the dashboard's drawer and the
+the SAME `@attcos/core` pipeline functions the dashboard's drawer and the
 "Tambah Lead" dialog use, so behavior, history rows, and audit trails
 are identical - no duplicated logic.
 

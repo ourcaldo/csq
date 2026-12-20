@@ -28,7 +28,7 @@ are tick-drained tables). What changes is the service topology.
     a tenant key, Bearer usage, a first curl). The tenant Settings page
     gained the matching Kunci API section (see PRD 03 amendment
     2026-11-15) and links to it. Addendum 2026-11-15 (owner direction):
-    the documentation is its OWN app - `apps/docs` (`@csq/docs`), a
+    the documentation is its OWN app - `apps/docs` (`@attcos/docs`), a
     Mintlify-style site (top bar with search, left sidebar, content
     column, right "On this page" TOC) meant to move to docs.domain.com as
     a separate deployment. The api service no longer serves the page.

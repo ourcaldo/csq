@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import dns from "node:dns/promises";
 import net from "node:net";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 
 // Per-tenant email delivery config for the scenario Email module. Each store
 // owner sets this up on the Settings page (PRD: external integrations are the

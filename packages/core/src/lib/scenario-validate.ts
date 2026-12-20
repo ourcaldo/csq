@@ -1,5 +1,5 @@
-import type { ScenarioGraph, ScenarioNode } from "@csq/core/types/scenario";
-import { CLOUD_API_WINDOW_MS } from "@csq/core/lib/inbox";
+import type { ScenarioGraph, ScenarioNode } from "@attcos/core/types/scenario";
+import { CLOUD_API_WINDOW_MS } from "@attcos/core/lib/inbox";
 
 // Graph validation at activate/save time. A malformed graph must never reach the
 // runtime - the engine assumes a valid DAG. Returns errors (block activation)

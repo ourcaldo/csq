@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Manajemen Tim — CSQ Enterprise</title>
+<title>Manajemen Tim — ATTCos Enterprise</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
@@ -79,7 +79,7 @@
       <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white">
         <i class="ph-fill ph-chat-circle-dots text-base"></i>
       </div>
-      <span class="text-lg font-bold tracking-tight text-slate-900">CSQ</span>
+      <span class="text-lg font-bold tracking-tight text-slate-900">ATTCos</span>
     </div>
     <button onclick="toggleSidebar(false)" aria-label="Tutup menu" class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 md:hidden">
       <i class="ph ph-x text-base"></i>
@@ -321,7 +321,7 @@
       <section id="panel-roles" class="tab-panel hidden pt-6">
         <div class="mb-4">
           <h2 class="text-sm font-semibold text-slate-900">Matriks Hak Akses Bawaan</h2>
-          <p class="mt-0.5 text-xs text-slate-500">Perbandingan kapabilitas antara peran Owner dan Staff di seluruh modul CSQ.</p>
+          <p class="mt-0.5 text-xs text-slate-500">Perbandingan kapabilitas antara peran Owner dan Staff di seluruh modul ATTCos.</p>
         </div>
 
         <div class="overflow-x-auto">
@@ -384,7 +384,7 @@
 </div>
 
 <script>
-// ══════════ State Data (Sesuai domain data CSQ) ══════════
+// ══════════ State Data (Sesuai domain data ATTCos) ══════════
 let members = [
   {
     id: "m_1",
@@ -469,7 +469,7 @@ function showToast(message) {
 }
 
 function copyInviteLink(email) {
-  const link = `https://app.csq.id/invite/accept?email=${encodeURIComponent(email)}`;
+  const link = `https://app.attcos.com/invite/accept?email=${encodeURIComponent(email)}`;
   const ta = document.createElement("textarea");
   ta.value = link;
   ta.style.position = "fixed";

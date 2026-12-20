@@ -1,9 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import prisma from "@csq/core/lib/db";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
 
 // Plan requests (PRD 14): the tenant asks for a package, the operator works
 // the list here. Assignment stays on /admin/plans after payment.

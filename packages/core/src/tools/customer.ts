@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
-import type { ToolDefinition, ToolResult } from "@csq/core/types/tools";
-import { resolveScopedPhone } from "@csq/core/tools/scope";
+import type { ToolDefinition, ToolResult } from "@attcos/core/types/tools";
+import { resolveScopedPhone } from "@attcos/core/tools/scope";
 
 // customer.* tools. customer.read and customer.update are both allowed by
 // default without approval: capturing identity the customer volunteered

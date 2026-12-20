@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/router";
-import { PLAN_FEATURE_KEYS, PLAN_FEATURE_LABELS, type PlanFeature } from "@csq/core/types/entitlements";
+import { PLAN_FEATURE_KEYS, PLAN_FEATURE_LABELS, type PlanFeature } from "@attcos/core/types/entitlements";
 import { AdminShell } from "@/components/admin-shell";
 import { btnPrimary, btnOutline } from "@/components/console";
 import { showToast } from "@/components/toast";

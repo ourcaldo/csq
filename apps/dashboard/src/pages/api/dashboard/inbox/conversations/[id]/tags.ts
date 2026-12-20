@@ -1,13 +1,13 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { ConversationTag } from "@prisma/client";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { visibleChannelIds } from "@csq/core/lib/channel-access";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError, strQuery } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { events } from "@csq/core/lib/events";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { visibleChannelIds } from "@attcos/core/lib/channel-access";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError, strQuery } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { events } from "@attcos/core/lib/events";
 
 // Add a tag to a conversation. tagId must belong to the same tenant.
 const addTagSchema = z.object({ tagId: z.string().uuid() });

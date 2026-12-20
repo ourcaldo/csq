@@ -1,5 +1,5 @@
 {
-  "name": "@csq/admin",
+  "name": "@attcos/admin",
   "version": "4.1.0",
   "private": true,
   "engines": {
@@ -12,8 +12,8 @@
     "admin:create": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
-    "@csq/core": "*",
-    "@csq/ui": "*",
+    "@attcos/core": "*",
+    "@attcos/ui": "*",
     "@phosphor-icons/react": "^2.1.10",
     "bcryptjs": "^3.0.3",
     "next": "14.2",

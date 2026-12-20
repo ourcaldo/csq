@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Pengaturan — CSQ</title>
+<title>Pengaturan — ATTCos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
@@ -30,7 +30,7 @@
     <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-green-600 text-white">
       <i class="ph-fill ph-chat-circle-dots text-xl"></i>
     </div>
-    <span class="text-xl font-bold tracking-tight text-slate-900">CSQ</span>
+    <span class="text-xl font-bold tracking-tight text-slate-900">ATTCos</span>
     <button aria-label="Sempitkan sidebar" title="Sempitkan sidebar" class="ml-auto rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600">
       <i class="ph ph-sidebar-simple text-base"></i>
     </button>
@@ -337,7 +337,7 @@
             </span>
             <div>
               <p class="text-sm font-semibold text-slate-900">Kunci API</p>
-              <p class="text-sm text-slate-500">Kunci untuk akses programatik ke API CSQ, dipakai sebagai Bearer token.</p>
+              <p class="text-sm text-slate-500">Kunci untuk akses programatik ke API ATTCos, dipakai sebagai Bearer token.</p>
             </div>
           </div>
           <a href="https://csq-docs.onrender.com" target="_blank" rel="noreferrer" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900">
@@ -380,7 +380,7 @@
             <tbody>
               <tr class="border-b border-slate-100">
                 <td class="py-2 pr-4 font-medium text-slate-900">Integrasi Toko Online</td>
-                <td class="py-2 pr-4 font-mono text-xs text-slate-500">csq_a1b2…</td>
+                <td class="py-2 pr-4 font-mono text-xs text-slate-500">attcos_a1b2…</td>
                 <td class="py-2 pr-4 text-xs text-slate-500">18 Nov 2026</td>
                 <td class="py-2 pr-4 text-xs text-slate-500">20 Nov 2026</td>
                 <td class="py-2 pr-4">
@@ -392,7 +392,7 @@
               </tr>
               <tr class="border-b border-slate-100">
                 <td class="py-2 pr-4 font-medium text-slate-900">Webhook Lama</td>
-                <td class="py-2 pr-4 font-mono text-xs text-slate-500">csq_f9e8…</td>
+                <td class="py-2 pr-4 font-mono text-xs text-slate-500">attcos_f9e8…</td>
                 <td class="py-2 pr-4 text-xs text-slate-500">2 Nov 2026</td>
                 <td class="py-2 pr-4 text-xs text-slate-500">-</td>
                 <td class="py-2 pr-4">
@@ -532,7 +532,7 @@ function saveAutoClose(e) { e.preventDefault(); return false; }
 function mintKey() {
   const name = document.getElementById("apikey-name").value.trim();
   if (!name) return;
-  const token = "csq_" + Array.from({length: 56}, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
+  const token = "attcos_" + Array.from({length: 56}, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
   document.getElementById("minted-token").textContent = token;
   document.getElementById("minted-msg").innerHTML = `Token untuk <strong>${name}</strong> hanya ditampilkan sekali. Salin dan simpan sekarang - setelah ini tidak bisa dilihat lagi.`;
   document.getElementById("minted-banner").classList.remove("hidden");

@@ -1,4 +1,4 @@
-﻿// Attcos marketing landing page, public front door at /.
+﻿// ATTCos marketing landing page, public front door at /.
 //
 // Recreated from the four docs/demo specs (hero with coded dashboard preview,
 // triptych feature cards, cost calculator, parallax CTA) adapted to the real
@@ -7,11 +7,11 @@
 // Slider), CSS scroll-driven parallax (not useScroll). Plus Jakarta with
 // italic same-family emphasis (no serif injection). Content: inbox
 // dashboard preview, audit/permission, self-host cost estimator.
-// Brand (apps/web only): Attcos - Assist. Think. Transform.
+// Brand (apps/web only): ATTCos - Assist. Think. Transform.
 // Semiformal copy, one accent, zero em-dashes, reduced-motion safe.
 import Link from "next/link";
 import { Check, ArrowRight, ChatCircleDots } from "@phosphor-icons/react";
-import { Seo } from "@csq/ui/components/seo";
+import { Seo } from "@attcos/ui/components/seo";
 import {
   BRAND_NAME,
   BRAND_POSITIONING,
@@ -52,8 +52,8 @@ const TRIPTYCH = [
 ];
 
 const FAQS: { q: string; a: string }[] = [
-  { q: "Apakah saya butuh coding?", a: "Tidak. Attcos dibuat untuk owner UMKM. Sambungkan data, ajarkan aturan, atur izin dari dashboard, tanpa kode." },
-  { q: "Apakah datanya aman?", a: "Attcos self-host: dipasang di server sendiri dengan Docker Compose. Data usaha dan pelanggan tetap di tangan Anda, terpisah per tenant." },
+  { q: "Apakah saya butuh coding?", a: "Tidak. ATTCos dibuat untuk owner UMKM. Sambungkan data, ajarkan aturan, atur izin dari dashboard, tanpa kode." },
+  { q: "Apakah datanya aman?", a: "ATTCos self-host: dipasang di server sendiri dengan Docker Compose. Data usaha dan pelanggan tetap di tangan Anda, terpisah per tenant." },
   { q: "Bisa pakai nomor WhatsApp sendiri?", a: "Bisa. Pilih Cloud API resmi Meta atau Baileys menggunakan nomor sendiri lewat QR. Anda memilih saat onboarding, keduanya tersedia." },
   { q: "Kalau AI salah jawab atau melakukan hal di luar batas?", a: "Agent membaca secara default dan menulis hanya dengan izin per tool. Aksi sensitif butuh persetujuan owner. Tiap aksi tercatat untuk audit, dan Anda bisa mengambil alih kapan saja." },
   { q: "Berapa harganya?", a: "Ada paket gratis untuk mencoba, lalu paket berbayar bulanan sesuai kapasitas (kontak, saluran, staf, kredit AI). Semua paket bisa berhenti kapan saja. Rincian harga ada di bagian Harga di halaman ini." },
@@ -139,7 +139,7 @@ function Navbar() {
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-700 text-white">
             <ChatCircleDots size={18} weight="fill" />
           </span>
-          <span className="font-display text-lg font-extrabold tracking-tight">Attcos</span>
+          <span className="font-display text-lg font-extrabold tracking-tight">ATTCos</span>
         </Link>
         <div className="hidden items-center gap-8 text-sm text-slate-500 md:flex">
           <a href="#fitur" className="hover:text-slate-900">Fitur</a>
@@ -306,7 +306,7 @@ function TriptychVisual({ kind }: { kind: "inbox" | "agent" | "perms" }) {
             <ChatCircleDots size={20} weight="fill" />
           </span>
           <div>
-            <p className="text-xs font-semibold text-slate-900">Attcos Agent</p>
+            <p className="text-xs font-semibold text-slate-900">ATTCos Agent</p>
             <p className="text-[10px] font-medium text-green-700">AI menangani 24/7</p>
           </div>
         </div>
@@ -403,7 +403,7 @@ function Footer() {
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-700 text-white">
                 <ChatCircleDots size={18} weight="fill" />
               </span>
-              <span className="font-display text-lg font-extrabold tracking-tight">Attcos</span>
+              <span className="font-display text-lg font-extrabold tracking-tight">ATTCos</span>
             </Link>
             <p className="max-w-[220px] text-[0.85rem] leading-[1.6] text-[#6b7280]">
               {BRAND_POSITIONING} {BRAND_TAGLINE} untuk bisnis Indonesia.

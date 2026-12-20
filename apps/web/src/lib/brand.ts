@@ -1,12 +1,11 @@
-// Attcos brand constants for the marketing site (apps/web). The product
-// rename is being rolled out in stages (2026-11-24, owner): this file is
-// the single source for the web app only. The dashboard, admin and shared
-// ui defaults still carry the legacy CSQ brand until the full migration.
-export const BRAND_NAME = "Attcos";
+// ATTCos brand constants for the marketing site (apps/web). Single source
+// for the web app; the dashboard, admin and shared UI defaults now also use
+// the ATTCos brand (full migration 2026-12-21).
+export const BRAND_NAME = "ATTCos";
 export const BRAND_POSITIONING = "Assist. Think. Transform.";
 export const BRAND_TAGLINE = "AI-Powered Customer Operations System";
 export const BRAND_DESCRIPTION =
-  "Attcos - AI-Powered Customer Operations System untuk UMKM Indonesia. Attcos membantu melayani pelanggan di WhatsApp: memahami data bisnis Anda, menjawab 24/7, dan menindak dengan izin Anda.";
+  "ATTCos - AI-Powered Customer Operations System untuk UMKM Indonesia. ATTCos membantu melayani pelanggan di WhatsApp: memahami data bisnis Anda, menjawab 24/7, dan menindak dengan izin Anda.";
 
 // Legal pages (ToS, privacy, refund, contact) name the operator entity and the
 // single support address; keep them here so a rename touches one file.

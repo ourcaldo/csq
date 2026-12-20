@@ -1,5 +1,5 @@
 import { z } from "zod";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 
 // Auto session close (owner decision 2026-11-11, PRD 03 amendment): a
 // per-tenant, OWNER-configured setting in Tenant.settings.autoClose. When

@@ -1,10 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
-import { hashPassword } from "@csq/core/lib/password";
+import { hashPassword } from "@attcos/core/lib/password";
 import { z } from "zod";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
 
 // Operator management (PRD 13 Phase 4).
 

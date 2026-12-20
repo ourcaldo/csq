@@ -7,7 +7,7 @@
 // is that bounded existential - it is a type parameter on the collection, not
 // a type assertion. No `as` is used anywhere in this module.
 
-import type { ToolDefinition, ToolSummary } from "@csq/core/types/tools";
+import type { ToolDefinition, ToolSummary } from "@attcos/core/types/tools";
 import { productTools } from "./product";
 import { inventoryTools } from "./inventory";
 import { orderTools } from "./order";

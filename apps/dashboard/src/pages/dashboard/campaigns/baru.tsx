@@ -2,7 +2,7 @@
 // request 2026-11-10: no more popup). All wizard state lives in
 // CampaignWizard; this page is the shell around it.
 import type { GetServerSideProps } from "next";
-import { withFeature } from "@csq/core/lib/auth";
+import { withFeature } from "@attcos/core/lib/auth";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { CampaignWizard } from "@/components/dashboard/campaigns/campaign-wizard";
 

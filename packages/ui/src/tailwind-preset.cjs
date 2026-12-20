@@ -1,7 +1,7 @@
-// @csq/ui shared Tailwind theme (PRD 12). Plain data, deliberately .cjs so
+// @attcos/ui shared Tailwind theme (PRD 12). Plain data, deliberately .cjs so
 // every app's tailwind config loads it without transpiling workspace TS.
 // App configs extend this preset and add their own content globs:
-//   presets: [require("@csq/ui/src/tailwind-preset.cjs")]
+//   presets: [require("@attcos/ui/src/tailwind-preset.cjs")]
 module.exports = {
   darkMode: ["class"],
   theme: {

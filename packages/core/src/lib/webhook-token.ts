@@ -6,5 +6,5 @@ import { randomBytes } from "crypto";
 // one-time webhook handshake; inbound authenticity is the per-channel
 // appSecret HMAC.
 export function generateWebhookVerifyToken(): string {
-  return `csq-${randomBytes(16).toString("hex")}`;
+  return `attcos-${randomBytes(16).toString("hex")}`;
 }

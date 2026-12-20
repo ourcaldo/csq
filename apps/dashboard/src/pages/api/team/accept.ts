@@ -2,13 +2,13 @@ import { createHash } from "crypto";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
-import { hashPassword } from "@csq/core/lib/password";
-import { logHuman } from "@csq/core/lib/audit";
-import { withSystemContext, withSystemTransaction } from "@csq/core/lib/tenant-context";
-import { HttpError, respondError, strQuery } from "@csq/core/lib/queries";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { hashPassword } from "@attcos/core/lib/password";
+import { logHuman } from "@attcos/core/lib/audit";
+import { withSystemContext, withSystemTransaction } from "@attcos/core/lib/tenant-context";
+import { HttpError, respondError, strQuery } from "@attcos/core/lib/queries";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
 // FEA-5 (PRD 16): public consumer of the one-time invite token. There is no
 // session yet - the invite is looked up by token hash across tenants, so the

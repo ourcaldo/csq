@@ -1,15 +1,15 @@
 // Riwayat Kirim - full-page view (owner request 2026-11-19, reference
-// docs/demo/kampanye_csq_demo_interaktif.html: "halaman penuh, tanpa pop-up
+// docs/demo/kampanye_attcos_demo_interaktif.html: "halaman penuh, tanpa pop-up
 // & tanpa collapse"). One card per run: Sesi #, started/finished, count
 // chips, and the per-recipient table (Nomor Tujuan, Kontak, Status,
 // Keterangan) ALWAYS VISIBLE - no expand, no collapse. Loads the run list
 // and every run's recipient log on mount.
 import { useEffect, useState } from "react";
 import { ClockCounterClockwise } from "@phosphor-icons/react";
-import type { CampaignRunRow } from "@csq/core/types/campaign";
+import type { CampaignRunRow } from "@attcos/core/types/campaign";
 import { apiFetch, apiSend } from "@/lib/api-client";
 import { formatDateTime } from "./format";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {

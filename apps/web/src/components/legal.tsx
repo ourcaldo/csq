@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChatCircleDots } from "@phosphor-icons/react";
-import { Seo } from "@csq/ui/components/seo";
+import { Seo } from "@attcos/ui/components/seo";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 
 export type LegalSection = { title: string; body: ReactNode };
@@ -40,7 +40,7 @@ export function LegalPage({
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-700 text-white">
                 <ChatCircleDots size={18} weight="fill" />
               </span>
-              <span className="font-display text-lg font-extrabold tracking-tight">Attcos</span>
+              <span className="font-display text-lg font-extrabold tracking-tight">ATTCos</span>
             </Link>
             <Link href="/" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900">
               <ArrowLeft size={14} weight="bold" /> Kembali ke beranda

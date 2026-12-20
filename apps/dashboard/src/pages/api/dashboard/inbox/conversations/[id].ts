@@ -1,19 +1,19 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { visibleChannelIds, composeChannelIds } from "@csq/core/lib/channel-access";
-import prisma from "@csq/core/lib/db";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { visibleChannelIds, composeChannelIds } from "@attcos/core/lib/channel-access";
+import prisma from "@attcos/core/lib/db";
 import {
   HttpError,
   paginate,
   requireTenant,
   respondError,
-} from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { assignConversation } from "@csq/core/lib/inbox";
-import { logHuman } from "@csq/core/lib/audit";
+} from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { assignConversation } from "@attcos/core/lib/inbox";
+import { logHuman } from "@attcos/core/lib/audit";
 
 type Detail = Prisma.ConversationGetPayload<{
   include: {

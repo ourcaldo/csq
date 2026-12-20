@@ -3,20 +3,20 @@
 // The dashboard (apps/dashboard) is a pure UI + BFF now - its deploys can
 // never restart these.
 //
-// No tsconfig of its own originally: tsx resolved @csq/core/* through the
+// No tsconfig of its own originally: tsx resolved @attcos/core/* through the
 // ROOT tsconfig's paths, the same mechanism the scripts/self-check-* tools
 // use. Audit 2026-11-29 M29 added apps/worker/tsconfig.json with the same
 // paths so the root check:all gate can type-check this app too. DATABASE_URL
 // points at the same Postgres as the dashboard.
 import http from "http";
-import prisma from "@csq/core/lib/db";
-import { startScheduler } from "@csq/core/services/scheduler";
+import prisma from "@attcos/core/lib/db";
+import { startScheduler } from "@attcos/core/services/scheduler";
 import {
   startChannelRuntime,
   stopChannelRuntime,
-} from "@csq/core/services/channel-runtime";
-import { shutdownBaileysChannels } from "@csq/core/services/baileys";
-import { registerScenarioEngine } from "@csq/core/lib/scenario-engine";
+} from "@attcos/core/services/channel-runtime";
+import { shutdownBaileysChannels } from "@attcos/core/services/baileys";
+import { registerScenarioEngine } from "@attcos/core/lib/scenario-engine";
 
 // Runtime heartbeat (PRD 09 alerting). The health listener proves the process
 // is up; this lock proves the scheduler/channel runtime loop is still

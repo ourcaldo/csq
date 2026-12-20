@@ -1,14 +1,14 @@
 ﻿import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { listToolSummaries } from "@csq/core/tools";
-import type { ToolSummary } from "@csq/core/types/tools";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { listToolSummaries } from "@attcos/core/tools";
+import type { ToolSummary } from "@attcos/core/types/tools";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
 // Prisma payload shape for an Agent with its AgentCapability overrides included.
 // Used on both the server (typed query input) and the client (typed response).

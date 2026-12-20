@@ -9,7 +9,7 @@ not billing - subscription/payment processing stays out of scope
 
 ## Who it is for
 
-The platform operator: the person running this CSQ installation. Admin
+The platform operator: the person running this ATTCos installation. Admin
 users are a SEPARATE realm from tenant users - a dedicated `AdminUser`
 table, its own login, its own session. A tenant credential can never
 reach an admin route and vice versa. The first admin is created by CLI
@@ -113,7 +113,7 @@ duplicate the commercial rules here.
 
 ## Architecture and standardization
 
-- `apps/admin`: Next.js Pages Router, UI + BFF - built on `@csq/ui` (the
+- `apps/admin`: Next.js Pages Router, UI + BFF - built on `@attcos/ui` (the
   shared package MUST be extracted first: the approved PRD 12 plan is
   Phase 0 of the admin plan - the admin console is its third consumer and
   must not clone a single component). **Amended 2026-11-08 (owner
@@ -124,7 +124,7 @@ duplicate the commercial rules here.
   card-heavy layout: the console is a dense operator ledger, the
   dashboard is a product UI.
 - Admin data access lives IN `apps/admin` (platform-scoped queries over
-  `@csq/core/lib/db`), deliberately NOT in core - tenant apps must never
+  `@attcos/core/lib/db`), deliberately NOT in core - tenant apps must never
   be able to import operator functions. Only cross-service domain rules
   (the suspension stand-down the worker must enforce) live in core.
 - Platform tables (`AdminUser`, `AdminActionLog`) carry NO tenantId and

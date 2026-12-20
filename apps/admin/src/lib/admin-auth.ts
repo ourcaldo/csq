@@ -5,13 +5,13 @@ import type { NextAuthOptions, Session } from "next-auth";
 import { getServerSession } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { z } from "zod";
-import prisma from "@csq/core/lib/db";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
-import { hashPassword, verifyPassword } from "@csq/core/lib/password";
-import { checkRateLimit } from "@csq/core/lib/rate-limit";
-import { isLocked, recordFailure, reset } from "@csq/core/lib/login-throttle";
-import { clientIp } from "@csq/core/lib/client-ip";
-import { apiError, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { hashPassword, verifyPassword } from "@attcos/core/lib/password";
+import { checkRateLimit } from "@attcos/core/lib/rate-limit";
+import { isLocked, recordFailure, reset } from "@attcos/core/lib/login-throttle";
+import { clientIp } from "@attcos/core/lib/client-ip";
+import { apiError, type ApiResponse } from "@attcos/core/types/api";
 
 // The admin auth realm (PRD 13). Everything mirrors the tenant realm's
 // pattern (core/lib/auth.ts) but against the AdminUser table with its own
@@ -30,8 +30,8 @@ export const adminAuthOptions: NextAuthOptions = {
     sessionToken: {
       name:
         process.env.NODE_ENV === "production"
-          ? "__Secure-csq.admin.session-token"
-          : "csq-admin-session-token",
+          ? "__Secure-attcos.admin.session-token"
+          : "attcos-admin-session-token",
       options: {
         httpOnly: true,
         sameSite: "lax",

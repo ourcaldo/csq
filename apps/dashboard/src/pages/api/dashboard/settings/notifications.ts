@@ -1,12 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { inboxNotifyScope, type InboxNotifyScope } from "@csq/core/lib/push-notify";
-import { toJsonValue } from "@csq/core/lib/audit";
+import { getAuthSession } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { inboxNotifyScope, type InboxNotifyScope } from "@attcos/core/lib/push-notify";
+import { toJsonValue } from "@attcos/core/lib/audit";
 
 // PRD 30: the user's own inbox notification preference + the VAPID public
 // key the client needs to subscribe to Web Push. Self-service only: a

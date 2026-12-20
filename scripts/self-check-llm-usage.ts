@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
-import { computeCostUsd, recordLlmUsage } from "@csq/core/lib/llm-usage";
+import prisma from "@attcos/core/lib/db";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { computeCostUsd, recordLlmUsage } from "@attcos/core/lib/llm-usage";
 
 // LLM usage + cost self-check (PRD 33). Assert-based, exits non-zero on any
 // failure. Verifies the pure cost math (Decimal, 8-decimal rounding) and

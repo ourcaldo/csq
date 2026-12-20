@@ -1,9 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin } from "@/lib/admin-auth";
-import { systemRaw, withSystemContext } from "@csq/core/lib/tenant-context";
-import { FREE_ENTITLEMENTS } from "@csq/core/lib/entitlements";
+import { systemRaw, withSystemContext } from "@attcos/core/lib/tenant-context";
+import { FREE_ENTITLEMENTS } from "@attcos/core/lib/entitlements";
 
 // Usage metering (PRD 14). Credits come from the AiCreditUsage ledger, MAU
 // from unique inbound senders this month, channels from CONNECTED rows only.

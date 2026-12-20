@@ -3,7 +3,7 @@
 // route now redirects there. The DATA route /api/dashboard/team stays - the
 // inbox assignment picker and staff filter read it.
 import type { GetServerSideProps } from "next";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 
 export const getServerSideProps: GetServerSideProps = withAuth<Record<string, unknown>>(
   async () => ({

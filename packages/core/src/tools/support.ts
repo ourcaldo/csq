@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ToolDefinition, ToolResult } from "@csq/core/types/tools";
+import type { ToolDefinition, ToolResult } from "@attcos/core/types/tools";
 
 // support.* tools. FEA-3 (PRD 16): support.create_ticket records a customer
 // issue that needs a human beyond the conversation itself (PRD 03 section 17).

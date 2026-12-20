@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { moneySchema } from "@csq/core/types/money";
+import { moneySchema } from "@attcos/core/types/money";
 
 // PRD 32: product type drives fields and stock behavior.
 // PHYSICAL and COURSE are quantity-tracked (Inventory row = stok / kuota);

@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
-import type { PlanFeature, TenantUsage } from "@csq/core/types/entitlements";
+import type { PlanFeature, TenantUsage } from "@attcos/core/types/entitlements";
 
 // One entitlements fetch per dashboard page, shared by the shell nav, the
 // plan banner, and feature-aware components (the inbox pipeline surfaces).

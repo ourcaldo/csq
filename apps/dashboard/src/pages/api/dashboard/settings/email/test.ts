@@ -1,11 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { logHuman } from "@csq/core/lib/audit";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { maskEmailProvider, resolveEmailProvider } from "@csq/core/lib/email-config";
-import { sendEmailWithProvider } from "@csq/core/services/email";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { logHuman } from "@attcos/core/lib/audit";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { maskEmailProvider, resolveEmailProvider } from "@attcos/core/lib/email-config";
+import { sendEmailWithProvider } from "@attcos/core/services/email";
 
 // Test-send for Settings → Email: sends one plain-text email through the
 // provider that would ACTUALLY send (the tenant's own, or the platform SMTP
@@ -54,9 +54,9 @@ export default async function handler(
     try {
       const info = await sendEmailWithProvider(provider, {
         to,
-        subject: "CSQ - tes integrasi email",
+        subject: "ATTCos - tes integrasi email",
         text:
-          "Ini adalah email percobaan dari CSQ. Jika Anda menerima ini, integrasi email usaha Anda sudah siap dipakai modul Email pada Skenario.",
+          "Ini adalah email percobaan dari ATTCos. Jika Anda menerima ini, integrasi email usaha Anda sudah siap dipakai modul Email pada Skenario.",
       });
       await logHuman({
         tenantId,

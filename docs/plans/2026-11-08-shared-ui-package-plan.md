@@ -3,13 +3,13 @@
 Date: 2026-11-08
 > Status 2026-11-09 (PRD 16 DOC-5): COMPLETE. Small numeric drift in the
 > text: the package ships 11 shadcn primitives (not 10), the tailwind
-> preset imports from `@csq/ui/src/tailwind-preset.cjs`, the shared css is
+> preset imports from `@attcos/ui/src/tailwind-preset.cjs`, the shared css is
 > `packages/ui/src/styles/theme.css` (`:root` variables only - the
 > `@tailwind` directives stay app-local), and the campaign schedule
 > self-check carries 12 asserts.
 
 Owner decision: extract the duplicated design-system layer into
-`packages/ui` (`@csq/ui`). PRD: `docs/prd/12-shared-ui-package.md` (which
+`packages/ui` (`@attcos/ui`). PRD: `docs/prd/12-shared-ui-package.md` (which
 also records the honest boundary - what is NOT shared and why). This
 activates deferred register item 7 early.
 
@@ -25,8 +25,8 @@ sections, public/static assets, `types/next-auth.d.ts`.
 ## Steps (one branch, each step leaves the build green)
 
 1. **Create `packages/ui`** as a workspace package:
-   - `package.json`: name `@csq/ui`, the four UI deps. No tsconfig of its
-     own - the root tsconfig paths mechanism (as with `@csq/core`) serves
+   - `package.json`: name `@attcos/ui`, the four UI deps. No tsconfig of its
+     own - the root tsconfig paths mechanism (as with `@attcos/core`) serves
      it.
    - `src/lib/utils.ts` (cn, moved from dashboard), `src/components/seo.tsx`
      (moved), `src/components/ui/*.tsx` (the 10 primitives, moved).
@@ -35,17 +35,17 @@ sections, public/static assets, `types/next-auth.d.ts`.
    - `src/tailwind-preset.cjs`: the shared theme (colors, borderRadius,
      keyframes, animation, plugins) as a plain data module - `.cjs` so
      Tailwind's config loader never has to transpile workspace TS.
-2. **Resolution wiring**: root tsconfig gains `"@csq/ui/*": ["./packages/ui/src/*"]`;
+2. **Resolution wiring**: root tsconfig gains `"@attcos/ui/*": ["./packages/ui/src/*"]`;
    dashboard and web tsconfigs gain the same mapping (relative form, as
-   they did for `@csq/core`); dashboard's `next.config.mjs` adds
-   `@csq/ui` to `transpilePackages` (web gets it too, for its eventual
+   they did for `@attcos/core`); dashboard's `next.config.mjs` adds
+   `@attcos/ui` to `transpilePackages` (web gets it too, for its eventual
    deploy).
-3. **Dashboard swap**: imports `@/components/ui/*` -> `@csq/ui/components/ui/*`,
-   `@/lib/utils` -> `@csq/ui/lib/utils`, `@/components/seo` ->
-   `@csq/ui/components/seo`; `globals.css` keeps ONLY the app layers
+3. **Dashboard swap**: imports `@/components/ui/*` -> `@attcos/ui/components/ui/*`,
+   `@/lib/utils` -> `@attcos/ui/lib/utils`, `@/components/seo` ->
+   `@attcos/ui/components/seo`; `globals.css` keeps ONLY the app layers
    (components/utilities/scenario css) and imports the shared base;
    `tailwind.config.ts` becomes content globs + `presets:
-   [require("@csq/ui/tailwind-preset.cjs")]`; the UI deps leave
+   [require("@attcos/ui/tailwind-preset.cjs")]`; the UI deps leave
    dashboard's package.json.
 4. **Web swap**: same import swaps for cn/Seo; tailwind preset adoption;
    and the css cleanup the register flagged - web's `globals.css` is
@@ -65,7 +65,7 @@ sections, public/static assets, `types/next-auth.d.ts`.
 - Web's compiled css no longer contains inbox styles (diff the built css
   classes).
 - Boundary greps clean: no app still imports the moved local paths;
-  `@csq/ui` imports nothing from any app and nothing from `@csq/core`.
+  `@attcos/ui` imports nothing from any app and nothing from `@attcos/core`.
 - Register item 7 closes; changelog entry added.
 
 ## Risks and mitigations

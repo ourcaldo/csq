@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import type { GetServerSideProps } from "next";
 import { ArrowUpRight, Plus, X } from "@phosphor-icons/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
 import { SettingsShell } from "@/components/dashboard/settings/settings-shell";
@@ -84,14 +84,14 @@ export default function PengaturanApiPage({ apiBaseUrl }: { apiBaseUrl: string }
   }
 
   const curlExample = `curl -X GET "${apiBaseUrl}/v1/contacts" \\
-  -H "Authorization: Bearer csq_YOUR_TOKEN" \\
+  -H "Authorization: Bearer attcos_YOUR_TOKEN" \\
   -H "Accept: application/json"`;
 
   return (
     <SettingsShell
       section="api"
       title="Kunci Akses API"
-      description="Kelola token autentikasi Bearer untuk integrasi sistem eksternal (ERP, POS, atau webhook kustom) dengan REST API CSQ."
+      description="Kelola token autentikasi Bearer untuk integrasi sistem eksternal (ERP, POS, atau webhook kustom) dengan REST API ATTCos."
       headerExtra={
         <a
           href="https://csq-docs.onrender.com"

@@ -1,9 +1,9 @@
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 import type { ChannelCommandKind } from "@prisma/client";
 import {
   channelCommandRequestSchema,
   channelCommandResultSchema,
-} from "@csq/core/types/channel-queue";
+} from "@attcos/core/types/channel-queue";
 
 // Channel command queue (PRD 23C Phase 6). Connect/QR/disconnect used to be
 // in-process calls into the Baileys socket map; the socket now lives in the

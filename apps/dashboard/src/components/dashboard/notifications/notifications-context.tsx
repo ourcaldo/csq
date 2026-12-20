@@ -192,8 +192,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     function onPing() {
       refresh();
     }
-    window.addEventListener("csq-notifications-refresh", onPing);
-    return () => window.removeEventListener("csq-notifications-refresh", onPing);
+    window.addEventListener("attcos-notifications-refresh", onPing);
+    return () => window.removeEventListener("attcos-notifications-refresh", onPing);
   }, [refresh]);
 
   const setScope = useCallback((next: InboxNotifyScope) => {

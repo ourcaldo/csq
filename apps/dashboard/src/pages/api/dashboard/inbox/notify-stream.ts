@@ -1,10 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { visibleChannelIds } from "@csq/core/lib/channel-access";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { inboxNotifyScope } from "@csq/core/lib/push-notify";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { visibleChannelIds } from "@attcos/core/lib/channel-access";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { inboxNotifyScope } from "@attcos/core/lib/push-notify";
 import { acquireStreamSlot } from "@/lib/sse-limit";
 
 // PRD 30: tenant-wide SSE stream of new INBOUND customer messages for the

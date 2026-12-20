@@ -1,16 +1,16 @@
 import { Prisma } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
+import prisma from "@attcos/core/lib/db";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
 import {
   FREE_ENTITLEMENTS,
   getTenantEntitlements,
   getTenantUsage,
   monthStartUtc,
-} from "@csq/core/lib/entitlements";
-import { chargeCredits, getCreditStatus } from "@csq/core/lib/credits";
-import { checkMediaQuota, getMediaBytesUsed } from "@csq/core/lib/media-quota";
-import { isInvoiceOverdue } from "@csq/core/lib/billing-overdue";
-import { createTenantWithOwner } from "@csq/core/lib/provision-tenant";
+} from "@attcos/core/lib/entitlements";
+import { chargeCredits, getCreditStatus } from "@attcos/core/lib/credits";
+import { checkMediaQuota, getMediaBytesUsed } from "@attcos/core/lib/media-quota";
+import { isInvoiceOverdue } from "@attcos/core/lib/billing-overdue";
+import { createTenantWithOwner } from "@attcos/core/lib/provision-tenant";
 
 // Billing + quota self-check (PRD 16 BIL-4; also proves COR-5, COR-7 and
 // ADM-8). Assert-based, exits non-zero on any failure. Scratch rows are
@@ -63,7 +63,7 @@ async function main(): Promise<void> {
     const { tenantId, userId } = await createTenantWithOwner({
       name: `${stamp}`,
       slug: stamp,
-      ownerEmail: `${stamp}@csq.local`,
+      ownerEmail: `${stamp}@attcos.local`,
       ownerName: "Billing Check",
       ownerPassword: "billing-check-password",
     });

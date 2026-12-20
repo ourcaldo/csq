@@ -1,9 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
-import { respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
 // Owner-only diagnostic read-out for the WhatsApp webhook: the recent
 // reasons inbound POSTs were rejected (SIG_MISMATCH / NO_SECRET /

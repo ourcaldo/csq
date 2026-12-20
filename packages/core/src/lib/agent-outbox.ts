@@ -1,18 +1,18 @@
 import type { Channel } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import prisma from "@csq/core/lib/db";
-import { getProvider } from "@csq/core/lib/whatsapp-provider";
-import { hasBaileysSocket } from "@csq/core/services/baileys";
-import { enqueueOutbound, awaitOutbound } from "@csq/core/lib/outbox";
-import { logAction } from "@csq/core/lib/audit";
-import { tenantActive } from "@csq/core/lib/tenant-status";
-import { CLOUD_API_WINDOW_MS } from "@csq/core/lib/inbox";
+import prisma from "@attcos/core/lib/db";
+import { getProvider } from "@attcos/core/lib/whatsapp-provider";
+import { hasBaileysSocket } from "@attcos/core/services/baileys";
+import { enqueueOutbound, awaitOutbound } from "@attcos/core/lib/outbox";
+import { logAction } from "@attcos/core/lib/audit";
+import { tenantActive } from "@attcos/core/lib/tenant-status";
+import { CLOUD_API_WINDOW_MS } from "@attcos/core/lib/inbox";
 import {
   withSystemContext,
   withTenantContext,
-} from "@csq/core/lib/tenant-context";
-import type { SendTextResult } from "@csq/core/types/whatsapp";
+} from "@attcos/core/lib/tenant-context";
+import type { SendTextResult } from "@attcos/core/types/whatsapp";
 
 // Conversation.settings is a Json column; read it as a plain record so
 // debounce keys can be merged without a type assertion (same pattern as the

@@ -2,8 +2,8 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import Head from "next/head";
 import { signIn } from "next-auth/react";
-import { Input } from "@csq/ui/components/ui/input";
-import { Label } from "@csq/ui/components/ui/label";
+import { Input } from "@attcos/ui/components/ui/input";
+import { Label } from "@attcos/ui/components/ui/label";
 
 // Admin login - the operator realm's only public page (PRD 13). A tenant
 // credential never validates here: this form posts to the admin auth
@@ -35,8 +35,8 @@ export default function AdminLogin() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4">
       <Head>
-        <title>Sign In - CSQ Admin Console</title>
-        <meta name="description" content="CSQ platform operator console login." />
+        <title>Sign In - ATTCos Admin Console</title>
+        <meta name="description" content="ATTCos platform operator console login." />
         <meta name="robots" content="noindex,nofollow" />
       </Head>
 
@@ -46,7 +46,7 @@ export default function AdminLogin() {
             C
           </span>
           <span className="text-[15px] font-semibold tracking-tight">
-            CSQ <span className="font-normal text-muted-foreground">Console</span>
+            ATTCos <span className="font-normal text-muted-foreground">Console</span>
           </span>
         </div>
 
@@ -66,7 +66,7 @@ export default function AdminLogin() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="operator@csq.id"
+              placeholder="operator@attcos.com"
             />
           </div>
           <div className="space-y-1.5">

@@ -1,10 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession } from "@csq/core/lib/auth";
-import { getTenantEntitlements, getTenantUsage, monthStartUtc } from "@csq/core/lib/entitlements";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession } from "@attcos/core/lib/auth";
+import { getTenantEntitlements, getTenantUsage, monthStartUtc } from "@attcos/core/lib/entitlements";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
 // The tenant's plan entitlements + this month's usage. Drives the dashboard
 // nav (feature visibility) and the usage counters. Read-only.

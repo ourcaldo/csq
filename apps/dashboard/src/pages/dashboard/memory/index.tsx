@@ -1,18 +1,18 @@
 import { useMemo, useState } from "react";
 import type { ChangeEvent } from "react";
 import type { GetServerSideProps } from "next";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import type { ListResult, Memory, MemoryImportance, MemorySource } from "@csq/core/types/dashboard";
+import type { ListResult, Memory, MemoryImportance, MemorySource } from "@attcos/core/types/dashboard";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { StateNotice } from "@/components/dashboard/state-notice";
 import { Pagination } from "@/components/dashboard/pagination";
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
-import { Button } from "@csq/ui/components/ui/button";
-import { Select } from "@csq/ui/components/ui/select";
-import { cn } from "@csq/ui/lib/utils";
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@csq/ui/components/ui/table";
+import { Button } from "@attcos/ui/components/ui/button";
+import { Select } from "@attcos/ui/components/ui/select";
+import { cn } from "@attcos/ui/lib/utils";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@attcos/ui/components/ui/table";
 
 const PAGE_SIZE = 20;
 

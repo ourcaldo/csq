@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { InventorySource } from "@prisma/client";
 import { z } from "zod";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 
 // G8: source-priority resolution (PRD 13). Owner request 2026-12-20: the
 // Excel/Google Sheets sources are gone, so MANUAL is the only source and

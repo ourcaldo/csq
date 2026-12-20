@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Multi-target build for the CSQ monorepo. Build on a machine with enough
+# Multi-target build for the ATTCos monorepo. Build on a machine with enough
 # memory (never on the 4GB VPS): docker build --target dashboard|api|worker.
 #
 # The dashboard and api targets use Next standalone output. The worker runs
@@ -72,7 +72,7 @@ CMD ["sh", "-c", "DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" node 
 FROM runner AS worker
 ENV PORT=10000
 
-# The worker executes TypeScript with tsx and resolves @csq/core through the
+# The worker executes TypeScript with tsx and resolves @attcos/core through the
 # root tsconfig paths, so it needs the workspace sources and dev deps.
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/packages ./packages

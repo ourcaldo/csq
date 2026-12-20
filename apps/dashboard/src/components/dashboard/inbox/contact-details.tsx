@@ -24,11 +24,11 @@ import { useEffect, useState } from "react";import {
   ShoppingCart,
   ArrowsLeftRight,
 } from "@phosphor-icons/react";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 import { apiFetch, apiSend } from "@/lib/api-client";
 import { readableTextColor } from "@/lib/tag-color";
-import { Select } from "@csq/ui/components/ui/select";
-import type { ConversationListItem, Message, Stage, Tag, User } from "@csq/core/types/inbox";
+import { Select } from "@attcos/ui/components/ui/select";
+import type { ConversationListItem, Message, Stage, Tag, User } from "@attcos/core/types/inbox";
 import { useSession } from "next-auth/react";
 import { usePolledApi } from "@/hooks/use-polled-api";
 import {

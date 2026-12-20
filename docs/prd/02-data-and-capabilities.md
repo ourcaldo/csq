@@ -51,7 +51,7 @@ Dated note 2026-11-09 (PRD 16 OPS-4): step 7 "optionally writes back
 when write access is explicitly enabled" is REMOVED. No tenant has ever
 used Sheets write-back and no tool wires it; if a future round needs it,
 it gets its own PRD with a per-source opt-in flag. Google Sheets is
-read-only in CSQ.
+read-only in ATTCos.
 
 ------------------------------------------------------------------------
 
@@ -223,7 +223,7 @@ This creates an auditable action trail.
 # 12. External Data Write Strategy
 
 Dated note 2026-11-09 (PRD 16 OPS-4): this section describes a target that
-was never built. Google Sheets is read-only in CSQ today: external writes
+was never built. Google Sheets is read-only in ATTCos today: external writes
 were removed from the product scope because no tenant asked for them. The
 principle below (separate write capability, controlled tools, no raw
 credentials) still governs any future external write feature.

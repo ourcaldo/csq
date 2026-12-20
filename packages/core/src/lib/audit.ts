@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import type { ApprovalStatus } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 
 export type AuditLogInput = {
   tenantId: string;

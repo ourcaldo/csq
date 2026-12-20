@@ -1,11 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { logHuman } from "@csq/core/lib/audit";
-import { generateWebhookVerifyToken } from "@csq/core/lib/webhook-token";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { logHuman } from "@attcos/core/lib/audit";
+import { generateWebhookVerifyToken } from "@attcos/core/lib/webhook-token";
 
 // Rotate the tenant's Meta webhook verify token (PRD 15 amendment
 // 2026-11-24, tenant-own-WABA). The token lives on the Tenant row, so one

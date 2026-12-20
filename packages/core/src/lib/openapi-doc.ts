@@ -118,7 +118,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
   return {
     openapi: "3.0.3",
     info: {
-      title: "CSQ API",
+      title: "ATTCos API",
       version: "1.0.0",
       description:
         "Tenant-facing product API. Bearer auth: service tokens (internal) or tenant API keys / user access JWTs. Generated from the route contract.",

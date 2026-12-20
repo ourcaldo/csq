@@ -1,14 +1,14 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { randomBytes } from "crypto";
 import { Prisma } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
-import { createTenantWithOwner } from "@csq/core/lib/provision-tenant";
-import { resolveEmailProvider } from "@csq/core/lib/email-config";
-import { sendEmailWithProvider } from "@csq/core/services/email";
+import { createTenantWithOwner } from "@attcos/core/lib/provision-tenant";
+import { resolveEmailProvider } from "@attcos/core/lib/email-config";
+import { sendEmailWithProvider } from "@attcos/core/services/email";
 import { z } from "zod";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
 
 // Tenant list + create (PRD 13 Phase 2). Operator-only.
 
@@ -47,7 +47,7 @@ const SLUG_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
 function candidateSlug(): string {
   const bytes = randomBytes(8);
-  return "csq" + Array.from(bytes, (b) => SLUG_ALPHABET[b % SLUG_ALPHABET.length]).join("");
+  return "attcos" + Array.from(bytes, (b) => SLUG_ALPHABET[b % SLUG_ALPHABET.length]).join("");
 }
 
 async function generateUniqueSlug(): Promise<string> {
@@ -163,14 +163,14 @@ export default async function handler(
           const loginUrl = (process.env.DASHBOARD_URL ?? "https://csq-dashboard.onrender.com").replace(/\/$/, "");
           await sendEmailWithProvider(provider, {
             to: ownerEmail,
-            subject: "Selamat datang di CSQ",
+            subject: "Selamat datang di ATTCos",
             text:
               `Halo ${ownerName},\n\n` +
-              `Akun CSQ untuk usaha "${name}" sudah dibuat.\n\n` +
+              `Akun ATTCos untuk usaha "${name}" sudah dibuat.\n\n` +
               `Masuk di: ${loginUrl}\n` +
               `Email: ${ownerEmail}\n` +
               `Password: ${ownerPassword}\n\n` +
-              "Simpan email dan password ini baik-baik untuk masuk ke dashboard CSQ.\n\n" +
+              "Simpan email dan password ini baik-baik untuk masuk ke dashboard ATTCos.\n\n" +
               "Jika Anda tidak merasa mendaftar, abaikan email ini.",
           });
           welcomeEmailSent = true;

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { API_OPERATIONS, type ApiOperation } from "@csq/core/lib/api-contract";
-import { buildOpenApiDocument } from "@csq/core/lib/openapi-doc";
+import { API_OPERATIONS, type ApiOperation } from "@attcos/core/lib/api-contract";
+import { buildOpenApiDocument } from "@attcos/core/lib/openapi-doc";
 
 // Server-side data for the docs app (imported from getStaticProps only).
 // Nav and reference pages derive from the SAME API contract and OpenAPI
@@ -273,7 +273,7 @@ export function buildCurl(page: ReferencePageData): string {
   );
   const lines = [`curl -X ${page.method.toUpperCase()} "${API_BASE_URL}${path}"`];
   if (page.auth !== "none") {
-    lines.push(`  -H "Authorization: Bearer $CSQ_API_KEY"`);
+    lines.push(`  -H "Authorization: Bearer $ATTCOS_API_KEY"`);
   }
   if (page.request) {
     lines.push(`  -H "Content-Type: application/json"`);

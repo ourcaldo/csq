@@ -1,11 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { ScenarioRun } from "@prisma/client";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { requireFeatureApi } from "@csq/core/lib/feature-guard";
-import prisma from "@csq/core/lib/db";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { paginate, requireTenant, respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
+import prisma from "@attcos/core/lib/db";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { paginate, requireTenant, respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
 // Run history for a scenario (OWNER + STAFF). Tenant-scoped. Returns the runs
 // newest-first; the builder/UI renders status + last activity per run.

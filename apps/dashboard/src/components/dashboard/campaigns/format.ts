@@ -1,4 +1,4 @@
-import type { CampaignRow } from "@csq/core/types/campaign";
+import type { CampaignRow } from "@attcos/core/types/campaign";
 
 export const WEEKDAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 

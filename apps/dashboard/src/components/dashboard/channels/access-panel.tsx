@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Plus, Trash, Warning } from "@phosphor-icons/react";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 type Grant = {
   id: string;

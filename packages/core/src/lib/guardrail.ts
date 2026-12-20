@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { recordLlmUsage } from "@csq/core/lib/llm-usage";
+import { recordLlmUsage } from "@attcos/core/lib/llm-usage";
 
 // Guardrail layer (PRD 03 amendment 2026-11-13, owner decision): Google's
 // Decisions API (gemini-decision-1) judges every agent turn on both sides -

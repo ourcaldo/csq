@@ -7,9 +7,9 @@
 // map to ApiResponse + HTTP status without string-to-code casts.
 
 import type { Prisma } from "@prisma/client";
-import type prismaClient from "@csq/core/lib/db";
+import type prismaClient from "@attcos/core/lib/db";
 import type { ZodType } from "zod";
-import type { ErrorCode } from "@csq/core/types/api";
+import type { ErrorCode } from "@attcos/core/types/api";
 
 export type ToolPermission = {
   allowed: boolean;

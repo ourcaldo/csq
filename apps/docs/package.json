@@ -1,5 +1,5 @@
 {
-  "name": "@csq/docs",
+  "name": "@attcos/docs",
   "version": "4.5.0",
   "private": true,
   "scripts": {
@@ -8,7 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
-    "@csq/core": "*",
+    "@attcos/core": "*",
     "@phosphor-icons/react": "^2.1.10",
     "next": "14.2",
     "react": "18.3.1",

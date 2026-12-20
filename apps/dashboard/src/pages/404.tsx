@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Seo } from "@csq/ui/components/seo";
+import { Seo } from "@attcos/ui/components/seo";
 
 // Branded 404 - the only dashboard route that renders without a session.
 export default function NotFound() {

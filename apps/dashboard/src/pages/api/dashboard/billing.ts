@@ -1,14 +1,14 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { getTenantEntitlements, getTenantUsage, monthStartUtc } from "@csq/core/lib/entitlements";
-import { getMediaBytesUsed } from "@csq/core/lib/media-quota";
-import { logAction } from "@csq/core/lib/audit";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, apiError, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { getTenantEntitlements, getTenantUsage, monthStartUtc } from "@attcos/core/lib/entitlements";
+import { getMediaBytesUsed } from "@attcos/core/lib/media-quota";
+import { logAction } from "@attcos/core/lib/audit";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, apiError, type ApiResponse } from "@attcos/core/types/api";
 
 // Tenant billing surface (PRD 14): current plan, usage, invoices, catalog,
 // open request, and the bank instructions the operator configured. OWNER only:

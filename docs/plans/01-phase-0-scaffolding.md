@@ -11,7 +11,7 @@ Everything after this phase builds on top of these files.
 
 ### 0.1 Create Next.js project
 
-- [ ] Run `npx create-next-app@latest csq` with:
+- [ ] Run `npx create-next-app@latest attcos` with:
   - TypeScript: Yes
   - ESLint: Yes
   - Tailwind CSS: Yes
@@ -118,7 +118,7 @@ PRD 23B.1 layout:
 ## Files Created/Modified
 
 ```
-csq/          (entire project)
+attcos/          (entire project)
 ├── docker/
 │   └── docker-compose.dev.yml
 ├── .env.example

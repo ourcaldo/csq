@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // @csq/core and @csq/ui ship raw TypeScript through workspace junctions.
-  transpilePackages: ["@csq/core", "@csq/ui"],
+  // @attcos/core and @attcos/ui ship raw TypeScript through workspace junctions.
+  transpilePackages: ["@attcos/core", "@attcos/ui"],
   // Audit 2026-11-29 M27: baseline security headers - the operator console
   // must not be framable (clickjacking on suspend/delete/disconnect).
   async headers() {

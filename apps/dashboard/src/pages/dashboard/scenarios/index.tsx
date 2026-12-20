@@ -3,19 +3,19 @@ import type { GetServerSideProps } from "next";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
-import { withFeature } from "@csq/core/lib/auth";
+import { withFeature } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import type { ListResult } from "@csq/core/types/dashboard";
-import type { Scenario, ScenarioStatus, ScenarioTriggerType } from "@csq/core/types/scenario";
+import type { ListResult } from "@attcos/core/types/dashboard";
+import type { Scenario, ScenarioStatus, ScenarioTriggerType } from "@attcos/core/types/scenario";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { StateNotice } from "@/components/dashboard/state-notice";
 import { Pagination } from "@/components/dashboard/pagination";
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
 import { BadgeStatus } from "@/components/dashboard/badge-status";
-import { Button } from "@csq/ui/components/ui/button";
-import { Badge } from "@csq/ui/components/ui/badge";
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@csq/ui/components/ui/table";
+import { Button } from "@attcos/ui/components/ui/button";
+import { Badge } from "@attcos/ui/components/ui/badge";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@attcos/ui/components/ui/table";
 
 const PAGE_SIZE = 20;
 

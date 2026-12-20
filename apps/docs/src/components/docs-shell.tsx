@@ -120,7 +120,7 @@ export function DocsShell({
       <header className="topbar">
         <Link href="/" className="brand">
           <span className="brand-mark">C</span>
-          <span className="brand-name">CSQ</span>
+          <span className="brand-name">ATTCos</span>
           <span className="brand-chip">API v1</span>
         </Link>
 
@@ -194,7 +194,7 @@ export function DocsShell({
             {children}
 
             <footer className="footer">
-              CSQ API documentation. The reference is generated from the API
+              ATTCos API documentation. The reference is generated from the API
               contract and always matches <code>/api/v1/openapi</code>.
             </footer>
           </div>

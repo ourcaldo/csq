@@ -1,4 +1,4 @@
-# AGENTS.md - CSQ
+# AGENTS.md - ATTCos
 
 ## Project Status
 Active project (HackFest origin is historical). Scaffolding through the agent runtime,
@@ -12,7 +12,7 @@ decisions must follow that plan, not the older single-app statements in the
 historical PRD sections.
 **Phases 1-3 landed on branch `monorepo`: the app lives at `apps/dashboard/`, the public
 landing at `apps/web/` (built, not yet deployed as its own service), shared domain
-code (prisma, lib, services, tools, types) lives in `packages/core` imported as `@csq/core`,
+code (prisma, lib, services, tools, types) lives in `packages/core` imported as `@attcos/core`,
 and the repo root is an npm-workspaces manifest with proxy scripts. Production runs the
 monorepo branch on the `csq-dashboard` Render service; merging to main still requires the
 Render command cutover (see the migration plan).**
@@ -40,7 +40,7 @@ mean the testing stack.
 |---|---|---|
 | Code | `main` (frozen) | `monorepo` branch (active development) |
 | Render service | `csq` / `srv-dbjlj2p42hec73dcu53g` / https://csq-xmhq.onrender.com | `csq-dashboard` / `srv-dbo02jbrjlhs73a2375g` / https://csq-dashboard.onrender.com (UI + BFF) + `csq-worker` / `srv-dbo3kn7f3r2c73a3g8l0` / https://csq-worker.onrender.com (channel runtime: sockets, all ticks, outbox drain, connect/QR commands) + `csq-api` / `srv-dbo418jm8hqs73fgdl0g` / https://csq-api.onrender.com (product API: /api/v1 token realm, Tool Gateway, Meta webhook, media; API_SERVICE_TOKENS lives here, API_URL + API_SERVICE_TOKEN on the dashboard, API_URL on the worker) + `csq-admin` / `srv-dbo5a2lg1s2s73e8a53g` / https://csq-admin.onrender.com (platform console: its own AdminUser realm, tenant lifecycle, fleet, audit, plans) + `csq-web` / `srv-dcb6qh59el5s73bmpksg` / https://csq-web.onrender.com (public landing `apps/web`, no DB, added 2026-12-07) |
-| Database | Neon project `CSQ` (`winter-flower-03790042`), default branch `br-billowing-base-b3cv56yi` (`ep-misty-boat-b3tteij7`) | same project, branch `monorepo` `br-still-queen-b3mydc3y` (`ep-lucky-paper-b35a5at7`) |
+| Database | Neon project `ATTCos` (`winter-flower-03790042`), default branch `br-billowing-base-b3cv56yi` (`ep-misty-boat-b3tteij7`) | same project, branch `monorepo` `br-still-queen-b3mydc3y` (`ep-lucky-paper-b35a5at7`) |
 | WhatsApp session | the real one; lives here and ONLY here | none: clone channels are DISCONNECTED and cloned creds are deleted - keep it that way |
 
 Rules:

@@ -1,11 +1,11 @@
-/* @csq/ui shared theme variables (PRD 12). Deliberately ONLY custom
+/* @attcos/ui shared theme variables (PRD 12). Deliberately ONLY custom
    properties: they carry no cascade-order risk, so apps can @import this
    at the top of their globals.css regardless of what Tailwind's layers
    emit. Element-level base styling lives in the preset (fontFamily.sans)
    and each app's <body> classes. */
 
 :root {
-  /* CSQ light theme - clean CRM look (slate surfaces, green brand). */
+  /* ATTCos light theme - clean CRM look (slate surfaces, green brand). */
   --background: 0 0% 100%;            /* white */
   --foreground: 222 47% 11%;           /* slate-900 */
   --card: 0 0% 100%;

@@ -1,4 +1,4 @@
-# CSQ — Deep Implementation Gap Review
+# ATTCos — Deep Implementation Gap Review
 
 **Date:** 2026-08-22
 **Scope:** Breadth-first audit of the *current* implementation on `main` (commit `ba1abe9`) against the PRD, `AGENTS.md`, and the master plan. Six areas audited in parallel by reading the actual code — every finding below cites a `file:line` verified by inspection, not assumption.
@@ -202,7 +202,7 @@ All findings in this report were fixed in parallel (7 agents, partitioned by fil
 | **H5** Unguarded `JSON.parse` | ✅ fixed | `openclaw.ts` wraps `JSON.parse(tc.function.arguments)` in try/catch; on failure pushes a `role:"tool"` error message and `continue`s so the model self-corrects within the iteration budget. |
 | **H6** Unbounded parse memory | ✅ fixed | `excel.ts` + `sheets.ts` enforce `MAX_IMPORT_ROWS = 10_000` and throw `ImportTooLargeError` (owner-facing Bahasa message) before materializing rows. Oversized sheets are rejected with a clear message instead of OOMing the 4GB VPS. |
 | **H7** No container resource limits | ✅ fixed | `docker-compose.yml`: `mem_limit`/`cpus` on app (1.28GB/2), postgres (1GB/1.5, `shared_buffers=256MB`, `shm_size=256mb`), nginx (64MB), certbot (64MB). Total ~2.4GB, ~1.6GB headroom for OS + OpenClaw cells. |
-| **H8** setup-vps.sh builds on VPS | ✅ fixed | Now `docker compose pull` + `up -d` (no `--build`), with `CSQ_APP_IMAGE`/`CSQ_NGINX_IMAGE` env vars and a pre-build prerequisite echo; TLS gate enforces `init-certbot.sh` runs before compose up. |
+| **H8** setup-vps.sh builds on VPS | ✅ fixed | Now `docker compose pull` + `up -d` (no `--build`), with `ATTCOS_APP_IMAGE`/`ATTCOS_NGINX_IMAGE` env vars and a pre-build prerequisite echo; TLS gate enforces `init-certbot.sh` runs before compose up. |
 | **M1** checkPermission tenantId | ✅ fixed | `permissions.ts` uses `findFirst({ where: { agentId, tool, tenantId } })`. |
 | **M2** memory.create beforeValue | ✅ fixed | `memory.ts` reads existing row before upsert; audit carries `beforeValue` on the update branch. |
 | **M3** handoff history drops staff msgs | ✅ fixed | `prompt-builder.ts` includes OUTBOUND/HUMAN + OUTBOUND/STAFF mapped to `role:"assistant"`; full thread visible after handoff-back. |

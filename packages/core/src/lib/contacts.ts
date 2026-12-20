@@ -1,7 +1,7 @@
-import prisma from "@csq/core/lib/db";
-import { HttpError } from "@csq/core/lib/queries";
-import { parseFile, MAX_IMPORT_ROWS } from "@csq/core/services/excel";
-import { contactCreateSchema } from "@csq/core/types/contact";
+import prisma from "@attcos/core/lib/db";
+import { HttpError } from "@attcos/core/lib/queries";
+import { parseFile, MAX_IMPORT_ROWS } from "@attcos/core/services/excel";
+import { contactCreateSchema } from "@attcos/core/types/contact";
 import type { Prisma } from "@prisma/client";
 import type { z } from "zod";
 

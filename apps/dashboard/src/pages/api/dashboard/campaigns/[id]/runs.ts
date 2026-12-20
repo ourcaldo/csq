@@ -1,12 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { requireFeatureApi } from "@csq/core/lib/feature-guard";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError, paginate } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import type { CampaignMessageRow, CampaignRunRow } from "@csq/core/types/campaign";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError, paginate } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import type { CampaignMessageRow, CampaignRunRow } from "@attcos/core/types/campaign";
 
 // Run history for a campaign (plan 3.6): GET without a runId lists the runs
 // with their counts; GET ?runId= returns that run's per-recipient log, paged.

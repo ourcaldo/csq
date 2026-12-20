@@ -1,10 +1,10 @@
 import { randomBytes } from "crypto";
-import prisma from "@csq/core/lib/db";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
-import { hashPassword } from "@csq/core/lib/password";
+import prisma from "@attcos/core/lib/db";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { hashPassword } from "@attcos/core/lib/password";
 
 // Bootstrap the first operator (PRD 13). Run from apps/admin:
-//   npm run admin:create -- --email ops@csq.id --name "Operator"
+//   npm run admin:create -- --email ops@attcos.com --name "Operator"
 // SEC-5 (PRD 16): the password is GENERATED and printed exactly once.
 // Node's readline cannot hide stdin echo, so a prompted password would be
 // visible on the terminal and in scrollback - a one-time generated

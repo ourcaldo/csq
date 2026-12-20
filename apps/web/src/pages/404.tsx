@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Seo } from "@csq/ui/components/seo";
+import { Seo } from "@attcos/ui/components/seo";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 
 // Branded 404 for the landing site - indexable pages elsewhere, but an

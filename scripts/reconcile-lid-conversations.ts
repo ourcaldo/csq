@@ -6,8 +6,8 @@
 //
 // Run against the clone branch:
 //   DATABASE_URL=<clone> npx tsx scripts/reconcile-lid-conversations.ts
-import prisma from "@csq/core/lib/db";
-import { reconcileLidConversation } from "@csq/core/lib/inbox";
+import prisma from "@attcos/core/lib/db";
+import { reconcileLidConversation } from "@attcos/core/lib/inbox";
 
 async function main() {
   const mappings = await prisma.lidMapping.findMany();

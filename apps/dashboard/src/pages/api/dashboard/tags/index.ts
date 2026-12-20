@@ -1,12 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Tag } from "@prisma/client";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { logHuman } from "@csq/core/lib/audit";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { paginate, requireTenant, respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { tagCreateSchema } from "@csq/core/types/tag";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { logHuman } from "@attcos/core/lib/audit";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { paginate, requireTenant, respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { tagCreateSchema } from "@attcos/core/types/tag";
 import { normalizeHex, randomHex } from "@/lib/tag-color";
 
 type ListResult = { items: Tag[]; total: number; page: number; pageSize: number };

@@ -1,4 +1,4 @@
-// Kebijakan Refund for Attcos. Drafted with the terms-of-service-generator
+// Kebijakan Refund for ATTCos. Drafted with the terms-of-service-generator
 // skill's subscription/refund module and audited against the consumer-fairness
 // scanner (R3: auto-renewal disclosed, cancellation as easy as subscribing,
 // R1: no blanket exclusions). Monthly Polar subscriptions.
@@ -8,7 +8,7 @@ import { LegalPage } from "@/components/legal";
 import { SUPPORT_EMAIL } from "@/lib/brand";
 
 const DESCRIPTION =
-  "Kebijakan pengembalian dana Attcos: siklus langganan bulanan, perpanjangan otomatis, cara pembatalan satu klik dari dashboard, kelayakan refund, proses dan waktu pencairan, serta penanganan chargeback.";
+  "Kebijakan pengembalian dana ATTCos: siklus langganan bulanan, perpanjangan otomatis, cara pembatalan satu klik dari dashboard, kelayakan refund, proses dan waktu pencairan, serta penanganan chargeback.";
 
 function paras(list: string[]): ReactNode {
   return <>{list.map((t, i) => <p key={i}>{t}</p>)}</>;
@@ -19,7 +19,7 @@ export default function RefundPage() {
     <LegalPage
       kicker="Legal"
       title="Kebijakan Refund"
-      lede="Langganan Attcos bersifat bulanan, dapat dibatalkan kapan saja dari dashboard, dan diperpanjang otomatis hanya sampai Anda memutuskan untuk berhenti. Kebijakan ini menjelaskan kapan pembayaran dapat dikembalikan dan bagaimana prosesnya."
+      lede="Langganan ATTCos bersifat bulanan, dapat dibatalkan kapan saja dari dashboard, dan diperpanjang otomatis hanya sampai Anda memutuskan untuk berhenti. Kebijakan ini menjelaskan kapan pembayaran dapat dikembalikan dan bagaimana prosesnya."
       description={DESCRIPTION}
       path="/refund"
       sections={[
@@ -27,7 +27,7 @@ export default function RefundPage() {
           title: "1. Ringkasan",
           body: paras([
             "Kami ingin Anda membayar hanya untuk layanan yang benar-benar dapat Anda gunakan. Karena itu: pembatalan dilakukan sendiri dari dashboard tanpa perlu menghubungi siapa pun, akses tetap berjalan sampai akhir periode yang sudah dibayar, dan pengembalian dian diberikan untuk kesalahan penagihan atau kegagalan layanan yang merupakan tanggung jawab kami.",
-            "Kebijakan ini adalah bagian dari Syarat dan Ketentuan dan berlaku untuk semua pengguna berbayar Attcos. Pengguna paket gratis tidak melakukan pembayaran, sehingga tidak ada dana yang dapat diminta kembali.",
+            "Kebijakan ini adalah bagian dari Syarat dan Ketentuan dan berlaku untuk semua pengguna berbayar ATTCos. Pengguna paket gratis tidak melakukan pembayaran, sehingga tidak ada dana yang dapat diminta kembali.",
           ]),
         },
         {

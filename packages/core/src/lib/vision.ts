@@ -1,4 +1,4 @@
-import type { ChatMessagePart } from "@csq/core/types/chat";
+import type { ChatMessagePart } from "@attcos/core/types/chat";
 
 // Vision input (PRD 03 amendment 2026-11-12, owner decision): the agent reads
 // customer PHOTOS. Only the triggering message's image rides along - replayed

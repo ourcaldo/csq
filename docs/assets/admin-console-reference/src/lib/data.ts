@@ -1,4 +1,4 @@
-// Sample data mirroring the existing CSQ admin. Replace with real API calls.
+// Sample data mirroring the existing ATTCos admin. Replace with real API calls.
 export const tenants = [
   { name: "Toko Kopi Nusantara", slug: "toko-kopi-nusantara", status: "active" as const, users: 1, channels: 2, conversations: 20, messages30d: 90, plan: null as string | null },
 ];
@@ -30,4 +30,4 @@ export const audit = [
 
 export const usage = [{ tenant: "Toko Kopi Nusantara", plan: null as string | null, ai: 4, out: 14, in: 3, media: "383.8 KB" }];
 
-export const admins = [{ name: "Platform Operator", email: "admin@csq.id", you: true, since: "2026-10-02" }];
+export const admins = [{ name: "Platform Operator", email: "admin@attcos.com", you: true, since: "2026-10-02" }];

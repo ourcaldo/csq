@@ -1,7 +1,7 @@
 # 12. Shared UI Package (owner decision 2026-11-08)
 
 The duplicated design-system layer becomes a workspace package,
-`packages/ui` (`@csq/ui`). This fires deferred register item 7 (file 09)
+`packages/ui` (`@attcos/ui`). This fires deferred register item 7 (file 09)
 early by owner direction - its "third app" trigger had not technically
 fired, but the divergence cost is already real (web's globals.css ships
 landing/inbox styles it never renders) and the admin console approaches.
@@ -35,18 +35,18 @@ and stays:
 
 ## Rules
 
-- Apps import `@csq/ui/...`. `@csq/ui` never imports from an app, never
-  imports `@csq/core` (presentation only), and never talks to the
+- Apps import `@attcos/ui/...`. `@attcos/ui` never imports from an app, never
+  imports `@attcos/core` (presentation only), and never talks to the
   database.
 - App-specific components stay app-local. A NEW component is copy-pasted
-  once and extracted into `@csq/ui` on the third app or second real
+  once and extracted into `@attcos/ui` on the third app or second real
   caller - the existing repo rule continues to govern new code.
 - The encoding guard covers `packages/ui`.
 
 ## Audit 2026-11-09 (post-extraction)
 
 The extraction is complete as scoped: `cn`, all 11 primitives, `Seo`, the
-preset and the theme live in `@csq/ui`; the dashboard imports them; web uses
+preset and the theme live in `@attcos/ui`; the dashboard imports them; web uses
 `cn`, `Seo`, the preset and the theme; no app imports cross the boundary and
 there are no local `seo` or `utils` copies left.
 

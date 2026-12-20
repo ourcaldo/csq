@@ -4,7 +4,7 @@ import { Btn, Card, Group, PageHead, Stat, Status, headFor, pad } from "@/compon
 import { audit, channels, messages30, outbox, tenants, usage } from "@/lib/data";
 
 export const Route = createFileRoute("/")({
-  head: () => headFor("Ringkasan", "Ringkasan kesehatan platform CSQ: tenant, saluran, pesan, dan antrean."),
+  head: () => headFor("Ringkasan", "Ringkasan kesehatan platform ATTCos: tenant, saluran, pesan, dan antrean."),
   component: Overview,
 });
 
@@ -54,7 +54,7 @@ function Overview() {
     <>
       <PageHead
         eyebrow="Selamat malam"
-        title="Platform Operator, ini kondisi CSQ"
+        title="Platform Operator, ini kondisi ATTCos"
         sub="Sekilas hari ini, dan bagaimana 30 hari terakhir berjalan."
         action={<><Btn variant="line"><Download className="h-3.5 w-3.5" />Ekspor</Btn><Btn>Tenant baru</Btn></>}
       />

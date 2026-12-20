@@ -8,21 +8,21 @@ import type { NextAuthOptions, Session } from "next-auth";
 import { getServerSession } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { z } from "zod";
-import prisma from "@csq/core/lib/db";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
-import { verifyPassword, hashPassword } from "@csq/core/lib/password";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
-import { checkRateLimit } from "@csq/core/lib/rate-limit";
-import { isLocked, recordFailure, reset } from "@csq/core/lib/login-throttle";
-import { clientIp } from "@csq/core/lib/client-ip";
-import type { PlanFeature } from "@csq/core/types/entitlements";
+import prisma from "@attcos/core/lib/db";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { verifyPassword, hashPassword } from "@attcos/core/lib/password";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
+import { checkRateLimit } from "@attcos/core/lib/rate-limit";
+import { isLocked, recordFailure, reset } from "@attcos/core/lib/login-throttle";
+import { clientIp } from "@attcos/core/lib/client-ip";
+import type { PlanFeature } from "@attcos/core/types/entitlements";
 import {
   ALL_KEYS,
   OWNER_ONLY_KEYS,
   expandPermissions,
   hasPermission,
   type PermissionKey,
-} from "@csq/core/lib/permissions-catalog";
+} from "@attcos/core/lib/permissions-catalog";
 
 // Sign-in input validation (matches the register schema's shape). Applied at
 // the authorize() boundary so untrusted credentials are Zod-validated, not

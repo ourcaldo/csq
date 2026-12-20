@@ -1,12 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { generateApiToken } from "@csq/core/lib/api-tokens";
-import { logAction } from "@csq/core/lib/audit";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { generateApiToken } from "@attcos/core/lib/api-tokens";
+import { logAction } from "@attcos/core/lib/audit";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
 
 // Tenant API-key management for the /api/v1 token realm (PRD 23C Phase 7).
 // OWNER-only, tenant-scoped. The plaintext token is returned exactly ONCE,

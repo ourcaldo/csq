@@ -1,13 +1,13 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { canRunCampaigns } from "@csq/core/lib/campaign-access";
-import { checkMediaQuota, getMediaBytesUsed } from "@csq/core/lib/media-quota";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
-import { logAction } from "@csq/core/lib/audit";
+import { getAuthSession } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { canRunCampaigns } from "@attcos/core/lib/campaign-access";
+import { checkMediaQuota, getMediaBytesUsed } from "@attcos/core/lib/media-quota";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
+import { logAction } from "@attcos/core/lib/audit";
 
 // Campaign image upload (plan 3.2.1). Raw-bytes body - the same streaming
 // pattern the WhatsApp webhook uses, so no multipart parser and no new

@@ -1,9 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { executeApprovedAction } from "@csq/core/tools/execute";
-import { sendApprovalFollowUp } from "@csq/core/lib/agent-outbox";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { executeApprovedAction } from "@attcos/core/tools/execute";
+import { sendApprovalFollowUp } from "@attcos/core/lib/agent-outbox";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 
 // POST /api/dashboard/approvals/[id]/approve - owner approves a pending action.
 // Executes the original tool handler (audit stamped APPROVED) and marks the

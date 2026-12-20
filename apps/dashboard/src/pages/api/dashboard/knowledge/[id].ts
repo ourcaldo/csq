@@ -1,14 +1,14 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Knowledge } from "@prisma/client";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { logHuman } from "@csq/core/lib/audit";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { knowledgeUpdateAnySchema } from "@csq/core/types/knowledge";
-import { deleteEmbedding } from "@csq/core/lib/vector";
-import { embedKnowledgeRow } from "@csq/core/lib/knowledge-embed";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { logHuman } from "@attcos/core/lib/audit";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { knowledgeUpdateAnySchema } from "@attcos/core/types/knowledge";
+import { deleteEmbedding } from "@attcos/core/lib/vector";
+import { embedKnowledgeRow } from "@attcos/core/lib/knowledge-embed";
 
 // PRD 31: id addresses any row of an entry; PUT and DELETE operate on the
 // whole group (rows sharing groupId). Explicit vector cleanup via

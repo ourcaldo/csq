@@ -1,10 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { requireApiAuth, type ApiAuth } from "@csq/core/lib/api-auth";
-import { hasPermission, type PermissionKey } from "@csq/core/lib/permissions-catalog";
-import { checkRateLimit } from "@csq/core/lib/rate-limit";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
-import { apiError } from "@csq/core/types/api";
-import type { PlanFeature } from "@csq/core/types/entitlements";
+import { requireApiAuth, type ApiAuth } from "@attcos/core/lib/api-auth";
+import { hasPermission, type PermissionKey } from "@attcos/core/lib/permissions-catalog";
+import { checkRateLimit } from "@attcos/core/lib/rate-limit";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
+import { apiError } from "@attcos/core/types/api";
+import type { PlanFeature } from "@attcos/core/types/entitlements";
 
 // Shared guard for /api/v1 pipeline routes (PRD 25): bearer auth, service
 // tokens rejected, pipeline feature gate. PRD 29 section 8 amendment: a

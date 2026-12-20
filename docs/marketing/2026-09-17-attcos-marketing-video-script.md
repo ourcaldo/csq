@@ -1,6 +1,6 @@
-# CSQ — Marketing Video Script (60s)
+# ATTCos — Marketing Video Script (60s)
 
-**Project:** CSQ — AI Agent Platform untuk UMKM Indonesia
+**Project:** ATTCos — AI Agent Platform untuk UMKM Indonesia
 **Deliverable:** Naskah video pemasaran, 55–60 detik (versi 30s cut-down disertakan di bawah)
 **Language/Tone:** Bahasa Indonesia, semi-formal, friendly — "kamu", sapaan hangat, kalimat pendek.
 **Channel targets:** Landing page hero, YouTube, demo HackFest. Master 16:9; lihat catatan 9:16.
@@ -13,12 +13,12 @@
 ### Voice Over direction
 - **Pace:** ~3 kata/detik. Total naskah VO ≈ 170 kata → ~57 detik. Jangan buru-buru di scene 2 (problem) dan 7 (CTA).
 - **Karakter suara:** Ramah, peduli, seperti teman yang paham bisnis. Scene 1–2: nada empati/kenalan. Scene 3–6: nada antusias meyakinkan. Scene 7: ajakan hangat, senyum terdengar.
-- **Pengucapan:** "CSQ" dibaca per huruf "C-S-Q". "AI" dibaca "é-ai".
+- **Pengucapan:** "ATTCos" dibaca per huruf "C-S-Q". "AI" dibaca "é-ai".
 - Sisakan **jeda napas 0,3–0,5s** antar scene; jangan overlap dengan SFX transisi.
 
 ### Visual system
-- **Frame:** Mock UI gaya WhatsApp (scene 1–2) → transisi ke **screen recording / mockup dashboard CSQ asli** (scene 3–6). Prioritaskan UI asli CSQ (repositori: `src/pages/dashboard/*`) supaya klaim terbukti, bukan janji.
-- **Warna brand:** Hijau CSQ (mengikuti landing `src/pages/index.tsx` — hijau cover hero) + putih. Chat bubble WhatsApp: hijau WA untuk inbound, biru untuk AI agent (konsisten dengan inbox CSQ: AGENT = biru + badge robot).
+- **Frame:** Mock UI gaya WhatsApp (scene 1–2) → transisi ke **screen recording / mockup dashboard ATTCos asli** (scene 3–6). Prioritaskan UI asli ATTCos (repositori: `src/pages/dashboard/*`) supaya klaim terbukti, bukan janji.
+- **Warna brand:** Hijau ATTCos (mengikuti landing `src/pages/index.tsx` — hijau cover hero) + putih. Chat bubble WhatsApp: hijau WA untuk inbound, biru untuk AI agent (konsisten dengan inbox ATTCos: AGENT = biru + badge robot).
 - **Text-on-screen (super/kinetic):** Max 6 kata per super, muncul 1–2 kata sinkron dengan VO. Font sans-serif bold, kontras tinggi.
 - **Aspect ratio:** Master 16:9. Untuk 9:16 (Reels/TikTok/Shorts): komposisikan semua elemen penting di safe area tengah; label "100+ chat/hari" dan CTA harus tetap terbaca setelah crop.
 
@@ -34,10 +34,10 @@
 
 | | |
 |---|---|
-| **VO** | "Di Indonesia, WhatsApp bukan cuma buat chat pribadi — tapi juga buat bisnis. Kalau kamu pemilik online shop atau toko kecil-menengah, CSQ paham tantangannya." |
-| **On-screen text** | "WhatsApp = alat bisnis" → "CSQ paham." |
+| **VO** | "Di Indonesia, WhatsApp bukan cuma buat chat pribadi — tapi juga buat bisnis. Kalau kamu pemilik online shop atau toko kecil-menengah, ATTCos paham tantangannya." |
+| **On-screen text** | "WhatsApp = alat bisnis" → "ATTCos paham." |
 | **Visual** | Open shot: mock chat WhatsApp pribadi (chat keluarga, stiker) → kamera pull-back, chat list berubah jadi chat bisnis: "Kak, masih ada?" (toko baju), "Bisa cod?" (toko kopi), "Harga grosir?" (distro). Teks bubble khas pelanggan UMKM Indonesia. |
-| **Animasi** | Chat list slide-up satu per satu (pop-in 150ms stagger), lalu freeze saat VO "CSQ paham tantangannya" → super text muncul. |
+| **Animasi** | Chat list slide-up satu per satu (pop-in 150ms stagger), lalu freeze saat VO "ATTCos paham tantangannya" → super text muncul. |
 | **SFX** | Notif chat masuk (2×), halus. |
 | **Transisi keluar** | Whoosh + kamera zoom ke satu chat — lanjut Scene 2. |
 
@@ -61,9 +61,9 @@
 
 | | |
 |---|---|
-| **VO** | "Tenang — CSQ jawabannya. AI Agent CSQ otomatis menjawab klien sesuai informasi toko kamu — mulai produk, retur dan refund, sampai handle order." |
-| **On-screen text** | "CSQ" (logo reveal) → "Tahu bisnismu: Produk · Retur & Refund · Order" |
-| **Visual** | Logo CSQ muncul di tengah layar bersih. Lalu split-screen: kiri = dashboard knowledge CSQ (entri FAQ/POLICY), kanan = bubble chat klien "Bisa return kalau nggak cocok?" → AI agent jawab akurat mengutip kebijakan retur. Overlay 3 kartu kecil bergambar: produk (katalog), retur/refund (dokumen), order (keranjang). |
+| **VO** | "Tenang — ATTCos jawabannya. AI Agent ATTCos otomatis menjawab klien sesuai informasi toko kamu — mulai produk, retur dan refund, sampai handle order." |
+| **On-screen text** | "ATTCos" (logo reveal) → "Tahu bisnismu: Produk · Retur & Refund · Order" |
+| **Visual** | Logo ATTCos muncul di tengah layar bersih. Lalu split-screen: kiri = dashboard knowledge ATTCos (entri FAQ/POLICY), kanan = bubble chat klien "Bisa return kalau nggak cocok?" → AI agent jawab akurat mengutip kebijakan retur. Overlay 3 kartu kecil bergambar: produk (katalog), retur/refund (dokumen), order (keranjang). |
 | **Animasi** | Entri knowledge "masuk" ke otak AI (garis mengalir dari kartu knowledge ke bubble jawaban) — pesan visual: "AI menjawab dari data toko kamu, bukan ngarang". Bubble AI ketik → kirim, badge robot biru. |
 | **SFX** | Build-up musik dimulai. "Ding" saat AI menjawab. |
 | **Transisi keluar** | Kartu knowledge fly-out, bubble chat tetap → Scene 4. |
@@ -76,7 +76,7 @@
 |---|---|
 | **VO** | "Kalau klien butuh bantuan lebih lanjut? AI agent tinggal transfer ke CS kamu. CS fokus di kasus spesifik — AI lanjut melayani klien lainnya." |
 | **On-screen text** | "Transfer ke CS manusia" → "CS fokus, AI jalan terus" |
-| **Visual** | Inbox CSQ asli (3-pane dari `src/pages/dashboard/inbox`): bubble klien "Saya mau komplain pesanan" → tombol "Serahkan/Handoff" → bubble berpindah ke panel CS manusia (avatar CS). Di sampingnya secara paralel: tab conversation lain tetap bergerak, AI terus menjawab klien lain (2 bubble AI terkirim berurutan). |
+| **Visual** | Inbox ATTCos asli (3-pane dari `src/pages/dashboard/inbox`): bubble klien "Saya mau komplain pesanan" → tombol "Serahkan/Handoff" → bubble berpindah ke panel CS manusia (avatar CS). Di sampingnya secara paralel: tab conversation lain tetap bergerak, AI terus menjawab klien lain (2 bubble AI terkirim berurutan). |
 | **Animasi** | Panah lembut dari bubble chat ke avatar CS ("ting" transfer). Untuk memperlihatkan paralel: panel kanan tetap hidup (bubble AI pop-in berkelanjutan) sementara CS membuka satu chat — kontras "satu CS = satu kasus, AI = semua sisanya". |
 | **SFX** | "Ting" transfer. Pop bubble AI di background. |
 | **Transisi keluar** | Whoosh, layar inbox shrink → Scene 5. |
@@ -87,12 +87,12 @@
 
 | | |
 |---|---|
-| **VO** | "Nggak perlu pusing soal device. Lewat WhatsApp Business API, semua CS bisa melayani dari dashboard CSQ di device apa pun. Belum punya API? Scan QR sekali — dan tara… CSQ siap dipakai." |
+| **VO** | "Nggak perlu pusing soal device. Lewat WhatsApp Business API, semua CS bisa melayani dari dashboard ATTCos di device apa pun. Belum punya API? Scan QR sekali — dan tara… ATTCos siap dipakai." |
 | **On-screen text** | "WhatsApp Business API" → "atau" → "Scan QR — selesai" |
-| **Visual** | Halaman **Saluran** CSQ (`/dashboard/saluran`): dua kartu pilihan — "WhatsApp Resmi" dan "Bawa Nomor Sendiri". Path A: form Cloud API terisi → dashboard terbuka di 3 device sekaligus (laptop CS 1, tablet CS 2, HP owner) dengan chat yang sama. Path B: tampilkan QR besar, kursor/hands memindai dengan HP → status berubah "Terhubung". |
+| **Visual** | Halaman **Saluran** ATTCos (`/dashboard/saluran`): dua kartu pilihan — "WhatsApp Resmi" dan "Bawa Nomor Sendiri". Path A: form Cloud API terisi → dashboard terbuka di 3 device sekaligus (laptop CS 1, tablet CS 2, HP owner) dengan chat yang sama. Path B: tampilkan QR besar, kursor/hands memindai dengan HP → status berubah "Terhubung". |
 | **Animasi** | Split sequential: kartu API dulu (0:32–0:38), lalu kartu QR (0:38–0:43). Saat QR discan: efek scan-line hijau melintasi QR → checklist hijau → confetti mini "tara". Penekanan: **satu scan, semua CS akses via browser** — tampilkan 3 device dengan badge chat yang sama tersinkron. |
 | **SFX** | Whoosh antar path. "Beep" scan QR → chime sukses. |
-| **Catatan akurasi** | Jangan klaim "tanpa batas device" untuk jalur QR — QR pairing memakai slot perangkat tertaut WhatsApp. Frasa yang benar dan tetap menjual: "Scan QR sekali — semua CS melayani lewat dashboard CSQ." (Owner scan sekali; staf akses via browser.) |
+| **Catatan akurasi** | Jangan klaim "tanpa batas device" untuk jalur QR — QR pairing memakai slot perangkat tertaut WhatsApp. Frasa yang benar dan tetap menjual: "Scan QR sekali — semua CS melayani lewat dashboard ATTCos." (Owner scan sekali; staf akses via browser.) |
 | **Transisi keluar** | Dashboard di 3 device morph menjadi 1 layar utama → Scene 6. |
 
 ---
@@ -101,9 +101,9 @@
 
 | | |
 |---|---|
-| **VO** | "Oh ya, CSQ juga bisa atur produk, varian, dan stok. Ada yang order? Stok berkurang otomatis. Ada pipeline buat lihat perjalanan klien — dari baru kenal sampai deal." |
+| **VO** | "Oh ya, ATTCos juga bisa atur produk, varian, dan stok. Ada yang order? Stok berkurang otomatis. Ada pipeline buat lihat perjalanan klien — dari baru kenal sampai deal." |
 | **On-screen text** | "Stok: 12 → 10 otomatis" → "Pipeline: Baru → Deal" |
-| **Visual** | Dua shot berurutan: (1) Halaman Products/Inventory CSQ — kartu produk "Kopi Arabica", stok **12**; bubble order masuk "Order 2 ya kak" → angka stok tick turun ke **10** dengan animasi counter. (2) Halaman Pipeline CSQ — kanban 6 kolom (Baru → Menang), kartu deal berpindah kolom per kolom hingga kolom Menang (hijau). |
+| **Visual** | Dua shot berurutan: (1) Halaman Products/Inventory ATTCos — kartu produk "Kopi Arabica", stok **12**; bubble order masuk "Order 2 ya kak" → angka stok tick turun ke **10** dengan animasi counter. (2) Halaman Pipeline ATTCos — kanban 6 kolom (Baru → Menang), kartu deal berpindah kolom per kolom hingga kolom Menang (hijau). |
 | **Animasi** | Counter stok: angka flip ke bawah saat order terkonfirmasi (sync VO "berkurang otomatis"). Kartu pipeline: drag lewat tiap kolom dengan trail lembut; saat masuk "Menang" → kilau hijau + badge "Deal". |
 | **SFX** | Tick-turun counter. Swish per pindah kolom, chime di "Deal". Musim full-energy. |
 | **Transisi keluar** | Seluruh UI panels fly-out ke tengah → Scene 7. |
@@ -114,10 +114,10 @@
 
 | | |
 |---|---|
-| **VO** | "Jadi… sudah yakin kamu butuh CSQ? Yuk — pelajari dan coba CSQ sekarang!" |
-| **On-screen text** | "CSQ — AI Agent untuk bisnismu" → tombol "Coba Sekarang" → URL |
-| **Visual** | Background hijau CSQ bersih. Logo CSQ besar di tengah, di bawahnya 3 micro-icon yang sudah muncul sepanjang video (chat AI, handoff, pipeline) sebagai ringkasan visual. Tombol CTA "Coba Sekarang" muncul dengan spring pop. URL/QR kecil di pojok untuk versi offline demo. |
-| **Animasi** | VO "Jadi…" → logo scale-in. "Coba CSQ sekarang" → tombol spring + micro-glow pulse 2× (ajakan klik). Music soft-out di detik terakhir. |
+| **VO** | "Jadi… sudah yakin kamu butuh ATTCos? Yuk — pelajari dan coba ATTCos sekarang!" |
+| **On-screen text** | "ATTCos — AI Agent untuk bisnismu" → tombol "Coba Sekarang" → URL |
+| **Visual** | Background hijau ATTCos bersih. Logo ATTCos besar di tengah, di bawahnya 3 micro-icon yang sudah muncul sepanjang video (chat AI, handoff, pipeline) sebagai ringkasan visual. Tombol CTA "Coba Sekarang" muncul dengan spring pop. URL/QR kecil di pojok untuk versi offline demo. |
+| **Animasi** | VO "Jadi…" → logo scale-in. "Coba ATTCos sekarang" → tombol spring + micro-glow pulse 2× (ajakan klik). Music soft-out di detik terakhir. |
 | **SFX** | Chime akhir hangat. |
 | **Transisi keluar** | Fade to logo hold 0.5s → end. |
 
@@ -146,9 +146,9 @@ Scene yang dipertahankan: **2 → 3 → 5 → 7** (problem → solusi → device
 | Scene | VO (30s cut) |
 |---|---|
 | 2 (0–6s) | "CS kamu harus handle ratusan chat tiap hari — ribet. Satu nomor WhatsApp pun cuma bisa di satu HP plus empat perangkat." |
-| 3 (6–14s) | "CSQ jawabannya — AI Agent otomatis jawab klien sesuai data toko kamu: produk, refund, sampai order." |
-| 5 (14–24s) | "Semua CS bisa melayani dari device mana pun via dashboard CSQ. Belum punya API? Scan QR sekali — selesai." |
-| 7 (24–30s) | "Yuk, coba CSQ sekarang!" |
+| 3 (6–14s) | "ATTCos jawabannya — AI Agent otomatis jawab klien sesuai data toko kamu: produk, refund, sampai order." |
+| 5 (14–24s) | "Semua CS bisa melayani dari device mana pun via dashboard ATTCos. Belum punya API? Scan QR sekali — selesai." |
+| 7 (24–30s) | "Yuk, coba ATTCos sekarang!" |
 
 ≈ 65 kata ≈ 25–27s + jeda = **30s**. Scene 4 dan 6 cukup jadi flash montage 1s di akhir Scene 5 bila ingin fitur tetap terlihat.
 
@@ -159,12 +159,12 @@ Scene yang dipertahankan: **2 → 3 → 5 → 7** (problem → solusi → device
 | Asset | Sumber | Kondisi |
 |---|---|---|
 | Mock chat WhatsApp (bubble pelanggan UMKM) | Buat baru (HTML/CSS mock) | Copy chat: "Kak, masih ada?", "Bisa cod?", "Bisa return?", "Order 2 ya kak" |
-| Dashboard knowledge CSQ | Screen record `/dashboard/knowledge` | Seeding entri FAQ/POLICY demo |
-| Inbox CSQ (handoff) | Screen record `/dashboard/inbox` | Siapkan 2–3 conversation demo, 1 transaksi handoff |
+| Dashboard knowledge ATTCos | Screen record `/dashboard/knowledge` | Seeding entri FAQ/POLICY demo |
+| Inbox ATTCos (handoff) | Screen record `/dashboard/inbox` | Siapkan 2–3 conversation demo, 1 transaksi handoff |
 | Saluran wizard (2 kartu + QR) | Screen record `/dashboard/saluran` | QR dummy (jangan QR asli akun demo) |
 | Products/Inventory + counter stok | Screen record `/dashboard/inventory` | Produk Kopi Arabica stok 12 |
 | Pipeline kanban | Screen record `/dashboard/pipeline` | Deal dummy di beberapa kolom |
-| Logo CSQ + warna brand | `public/icon.svg`, styling landing `src/pages/index.tsx` | Ekstrak hex hijau utama |
+| Logo ATTCos + warna brand | `public/icon.svg`, styling landing `src/pages/index.tsx` | Ekstrak hex hijau utama |
 | Icon set (HP, device, lock, produk, keranjang) | Phosphor (sudah ada di repo: `@phosphor-icons/react`) | Konsisten stroke/besaran |
 
 ## Catatan Penulis (perubahan dari draft → alasan)

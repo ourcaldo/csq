@@ -1,21 +1,21 @@
 import type { Campaign, MediaAsset } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 import {
   withSystemContext,
   withTenantContext,
-} from "@csq/core/lib/tenant-context";
-import { tenantActive } from "@csq/core/lib/tenant-status";
-import { findOrCreateConversation, CLOUD_API_WINDOW_MS } from "@csq/core/lib/inbox";
-import { getProvider } from "@csq/core/lib/whatsapp-provider";
-import { publicMediaUrl } from "@csq/core/lib/media-url";
-import { logAction } from "@csq/core/lib/audit";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
+} from "@attcos/core/lib/tenant-context";
+import { tenantActive } from "@attcos/core/lib/tenant-status";
+import { findOrCreateConversation, CLOUD_API_WINDOW_MS } from "@attcos/core/lib/inbox";
+import { getProvider } from "@attcos/core/lib/whatsapp-provider";
+import { publicMediaUrl } from "@attcos/core/lib/media-url";
+import { logAction } from "@attcos/core/lib/audit";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
 import {
   nextCampaignOccurrence,
   nextIntervalOccurrence,
   scheduleTz,
   type ScheduleConfig,
-} from "@csq/core/lib/campaign-schedule";
+} from "@attcos/core/lib/campaign-schedule";
 
 // Campaign engine (feature plan 2026-11-01, section 3.5). Called every minute
 // by the scheduler under withSystemLock("campaign-tick", 300, ...) - the same

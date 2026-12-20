@@ -1,10 +1,10 @@
 import type { Channel } from "@prisma/client";
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import prisma from "@csq/core/lib/db";
-import { buildSystemPrompt } from "@csq/core/lib/prompt-builder";
-import { runConversation } from "@csq/core/services/llm-runtime";
-import { isVisionImage, resolveUserText } from "@csq/core/lib/vision";
+import prisma from "@attcos/core/lib/db";
+import { buildSystemPrompt } from "@attcos/core/lib/prompt-builder";
+import { runConversation } from "@attcos/core/services/llm-runtime";
+import { isVisionImage, resolveUserText } from "@attcos/core/lib/vision";
 import {
   checkInboundMessage,
   checkAgentReply,
@@ -12,16 +12,16 @@ import {
   GUARD_DECLINE_REPLY,
   GUARD_FALLBACK_REPLY,
   GUARD_CORRECTIVE_NOTE,
-} from "@csq/core/lib/guardrail";
-import { sendAgentMessage } from "@csq/core/lib/agent-outbox";
-import { acquireTurnLease, releaseTurnLease, renewTurnLease } from "@csq/core/lib/turn-lock";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { tenantActive } from "@csq/core/lib/tenant-status";
-import { chargeCredits, getCreditStatus } from "@csq/core/lib/credits";
-import { getMauStatus } from "@csq/core/lib/entitlements";
-import { logAction } from "@csq/core/lib/audit";
-import { events } from "@csq/core/lib/events";
-import type { ChatMessage, ToolCallRecord } from "@csq/core/types/chat";
+} from "@attcos/core/lib/guardrail";
+import { sendAgentMessage } from "@attcos/core/lib/agent-outbox";
+import { acquireTurnLease, releaseTurnLease, renewTurnLease } from "@attcos/core/lib/turn-lock";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { tenantActive } from "@attcos/core/lib/tenant-status";
+import { chargeCredits, getCreditStatus } from "@attcos/core/lib/credits";
+import { getMauStatus } from "@attcos/core/lib/entitlements";
+import { logAction } from "@attcos/core/lib/audit";
+import { events } from "@attcos/core/lib/events";
+import type { ChatMessage, ToolCallRecord } from "@attcos/core/types/chat";
 
 // OPS-2 (PRD 16) superseded 2026-11-30 (owner direction): when no agent is
 // ACTIVE for the conversation (paused, never deployed, or unassigned) the
@@ -270,7 +270,7 @@ export async function runAgentReply(args: {
   // bounded. The trigger message is excluded here (D4) because it is appended
   // once as the user message below - without the exclusion the model saw the
   // customer's last message twice. Continuity beyond the window lives in the
-  // CSQ layer the agent pulls via tools on every fresh window: customer.read
+  // ATTCos layer the agent pulls via tools on every fresh window: customer.read
   // (name/email), order.list (history), pipeline stage.
   const SESSION_TTL_MS = 60 * 60 * 1000;
   const AGENT_HISTORY_LIMIT = 20;
@@ -300,7 +300,7 @@ export async function runAgentReply(args: {
   const isStartOfNewWindow = history.length === 0;
 
   // Fresh-window opener: one bounded line of safe structured facts
-  // from CSQ so the agent doesn't ask the customer things the system already
+  // from ATTCos so the agent doesn't ask the customer things the system already
   // knows. NOT a replay - a short summary pulled from the source of truth.
   let windowContext = "";
   if (isStartOfNewWindow) {
@@ -364,7 +364,7 @@ export async function runAgentReply(args: {
   const runTurn = (userMessage: string) =>
     runConversation({
       tenantId,
-      agentId: agent.id, // CSQ UUID - keys executeTool/capability lookup
+      agentId: agent.id, // ATTCos UUID - keys executeTool/capability lookup
       conversationId,
       channelId: channel.id, // G1: routing context for approval follow-ups
       systemPrompt,

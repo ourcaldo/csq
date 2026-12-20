@@ -75,7 +75,7 @@ This answers the two owner questions directly:
   settings - that is expected and documented in the settings row.
 - Click: focus the dashboard tab and navigate to
   `/dashboard/inbox?c=<conversationId>`.
-- Document title badge: `(n) CSQ` unread count on the inbox nav and
+- Document title badge: `(n) ATTCos` unread count on the inbox nav and
   document title, recomputed from the same stream. Cheap and covers the
   "tab is open but ignored" case.
 - Browser permission: requested ONLY from an explicit user gesture (the

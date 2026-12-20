@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
-import type { ToolDefinition, ToolResult } from "@csq/core/types/tools";
+import type { ToolDefinition, ToolResult } from "@attcos/core/types/tools";
 
 // product.* tools. All reads are allowed by default; product.update is a write
 // (denied + approval by default). Every query filters by tenantId - the agent

@@ -1,5 +1,5 @@
 {
-  "name": "@csq/worker",
+  "name": "@attcos/worker",
   "version": "4.1.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "start": "tsx src/main.ts"
   },
   "dependencies": {
-    "@csq/core": "*"
+    "@attcos/core": "*"
   },
   "devDependencies": {
     "@types/node": "^20.16.11",

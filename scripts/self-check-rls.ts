@@ -1,8 +1,8 @@
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 import {
   withTenantContext,
   withSystemContext,
-} from "@csq/core/lib/tenant-context";
+} from "@attcos/core/lib/tenant-context";
 
 // RLS self-check (PRD 16 SEC-1). Proves the acceptance: with the app role,
 // a query under tenant A's context returns zero rows for tenant B, no
@@ -47,12 +47,12 @@ async function main(): Promise<void> {
         {
           name: `${stamp}-a`,
           slug: `${stamp}-a`,
-          webhookVerifyToken: `csq-selfcheck-${stamp}-a`,
+          webhookVerifyToken: `attcos-selfcheck-${stamp}-a`,
         },
         {
           name: `${stamp}-b`,
           slug: `${stamp}-b`,
-          webhookVerifyToken: `csq-selfcheck-${stamp}-b`,
+          webhookVerifyToken: `attcos-selfcheck-${stamp}-b`,
         },
       ],
     });

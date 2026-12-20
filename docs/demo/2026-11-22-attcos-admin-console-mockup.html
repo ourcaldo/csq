@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>CSQ Console - Interactive Mockup</title>
+<title>ATTCos Console - Interactive Mockup</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
@@ -101,7 +101,7 @@
   <aside id="sidebar" class="sticky top-2 hidden h-[calc(100vh-1rem)] w-60 shrink-0 flex-col md:flex">
     <div class="flex h-12 items-center gap-2 px-3">
       <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-ok text-[11px] font-bold text-white">C</span>
-      <span id="sidebar-brand" class="text-[15px] font-semibold tracking-tight">CSQ <span class="font-normal text-mutedfg">Console</span></span>
+      <span id="sidebar-brand" class="text-[15px] font-semibold tracking-tight">ATTCos <span class="font-normal text-mutedfg">Console</span></span>
     </div>
     <nav id="nav" class="mt-3 flex-1 space-y-5 overflow-y-auto px-2"></nav>
     <div class="flex items-center gap-2.5 px-2 py-2">
@@ -127,7 +127,7 @@
         <span class="truncate font-medium" id="crumb-page">Overview</span>
       </div>
       <div class="ml-auto flex items-center gap-3">
-        <span class="hidden font-mono text-[11.5px] text-mutedfg lg:block">operator@csq.id</span>
+        <span class="hidden font-mono text-[11.5px] text-mutedfg lg:block">operator@attcos.com</span>
       </div>
     </header>
 
@@ -144,24 +144,24 @@
 <script>
 /* ══════════ Demo data ══════════ */
 const TENANTS = [
-  { id: "a1", name: "Toko Kopi Nusantara", slug: "csq7xk2m9p", status: "ACTIVE", createdAt: "2026-08-14", users: 4, channels: 2, conversations: 512, msgs30d: 3890, plan: "Growth", detail: { users: [
+  { id: "a1", name: "Toko Kopi Nusantara", slug: "attcos7xk2m9p", status: "ACTIVE", createdAt: "2026-08-14", users: 4, channels: 2, conversations: 512, msgs30d: 3890, plan: "Growth", detail: { users: [
     { id: "u1", name: "Budi Santoso", email: "budi@tokokopi.id", role: "OWNER" },
     { id: "u2", name: "Sari Dewi", email: "sari@tokokopi.id", role: "STAFF" }],
     agents: [{ name: "Kopi CS Agent", status: "ACTIVE" }, { name: "Order Bot", status: "PAUSED" }],
     channels: [{ provider: "BAILEYS", type: "WHATSAPP", status: "CONNECTED", ok: true }, { provider: "CLOUD_API", type: "WHATSAPP", status: "DISCONNECTED", ok: false }],
     campaigns: [{ name: "Promo Akhir Bulan", status: "ACTIVE" }, { name: "Follow-up Pesanan", status: "COMPLETED" }, { name: "Ulang Tahun Pelanggan", status: "PAUSED" }],
     sources: [{ name: "produk.xlsx", type: "EXCEL", status: "ACTIVE" }, { name: "Google Sheets Inventaris", type: "SHEETS", status: "ACTIVE" }, { name: "manual", type: "MANUAL", status: "ACTIVE" }] } },
-  { id: "a2", name: "Titik Nol English Course", slug: "csq3hf8w2r", status: "ACTIVE", createdAt: "2026-09-02", users: 3, channels: 1, conversations: 204, msgs30d: 1512, plan: "Basic", detail: { users: [
+  { id: "a2", name: "Titik Nol English Course", slug: "attcos3hf8w2r", status: "ACTIVE", createdAt: "2026-09-02", users: 3, channels: 1, conversations: 204, msgs30d: 1512, plan: "Basic", detail: { users: [
     { id: "u3", name: "Rina Marlina", email: "rina@titiknol.id", role: "OWNER" }],
     agents: [{ name: "Course Info Agent", status: "ACTIVE" }],
     channels: [{ provider: "CLOUD_API", type: "WHATSAPP", status: "CONNECTED", ok: true }],
     campaigns: [{ name: "Trial Class Blast", status: "PAUSED" }],
     sources: [{ name: "jadwal.xlsx", type: "EXCEL", status: "ACTIVE" }] } },
-  { id: "a3", name: "Warung Sate Pak Man", slug: "csq9dke4tz", status: "SUSPENDED", createdAt: "2026-09-19", users: 2, channels: 1, conversations: 88, msgs30d: 0, plan: null, detail: { users: [
+  { id: "a3", name: "Warung Sate Pak Man", slug: "attcos9dke4tz", status: "SUSPENDED", createdAt: "2026-09-19", users: 2, channels: 1, conversations: 88, msgs30d: 0, plan: null, detail: { users: [
     { id: "u5", name: "Pak Man", email: "pakman@warung.id", role: "OWNER" }],
     agents: [], channels: [{ provider: "BAILEYS", type: "WHATSAPP", status: "DISCONNECTED", ok: false }],
     campaigns: [], sources: [] } },
-  { id: "a4", name: "Bengkel Jaya Motor", slug: "csq5tb7q3n", status: "ACTIVE", createdAt: "2026-10-05", users: 5, channels: 2, conversations: 136, msgs30d: 611, plan: "Basic", detail: { users: [
+  { id: "a4", name: "Bengkel Jaya Motor", slug: "attcos5tb7q3n", status: "ACTIVE", createdAt: "2026-10-05", users: 5, channels: 2, conversations: 136, msgs30d: 611, plan: "Basic", detail: { users: [
     { id: "u6", name: "Jaya Wijaya", email: "jaya@bengkel.id", role: "OWNER" },
     { id: "u7", name: "Andi", email: "andi@bengkel.id", role: "STAFF" }],
     agents: [{ name: "Service Reminder", status: "ACTIVE" }],
@@ -169,11 +169,11 @@ const TENANTS = [
     campaigns: [], sources: [{ name: "servis.csv", type: "CSV", status: "ERROR" }] } },
 ];
 const CHANNELS = [
-  { id: "c1", tenant: "Toko Kopi Nusantara", slug: "csq7xk2m9p", tstatus: "ACTIVE", label: "Kopi WA Utama", number: "6281234500011", provider: "BAILEYS", type: "WHATSAPP", status: "CONNECTED", held: true, until: "14:32", token: "f3a1b2c3", leaseUpd: "2026-11-22T14:02", upd: "2026-11-22T14:02" },
-  { id: "c2", tenant: "Toko Kopi Nusantara", slug: "csq7xk2m9p", tstatus: "ACTIVE", label: "WA Cloud Trial", number: null, waba: "109384756", provider: "CLOUD_API", type: "WHATSAPP", status: "DISCONNECTED", held: false, until: null, token: null, leaseUpd: null, upd: "2026-11-20T09:14" },
-  { id: "c3", tenant: "Titik Nol English Course", slug: "csq3hf8w2r", tstatus: "ACTIVE", label: "Titik Nol CS", number: "6289876500123", provider: "CLOUD_API", type: "WHATSAPP", status: "CONNECTED", held: true, until: "14:35", token: "8e2d4c1a", leaseUpd: "2026-11-22T14:05", upd: "2026-11-22T14:05" },
-  { id: "c4", tenant: "Warung Sate Pak Man", slug: "csq9dke4tz", tstatus: "SUSPENDED", label: "Warung Sate", number: "6281345600987", provider: "BAILEYS", type: "WHATSAPP", status: "DISCONNECTED", held: false, until: null, token: null, leaseUpd: null, upd: "2026-11-18T16:40" },
-  { id: "c5", tenant: "Bengkel Jaya Motor", slug: "csq5tb7q3n", tstatus: "ACTIVE", label: "Bengkel Service", number: "6285673400021", provider: "BAILEYS", type: "WHATSAPP", status: "CONNECTING", held: false, until: null, token: null, leaseUpd: null, upd: "2026-11-22T13:58" },
+  { id: "c1", tenant: "Toko Kopi Nusantara", slug: "attcos7xk2m9p", tstatus: "ACTIVE", label: "Kopi WA Utama", number: "6281234500011", provider: "BAILEYS", type: "WHATSAPP", status: "CONNECTED", held: true, until: "14:32", token: "f3a1b2c3", leaseUpd: "2026-11-22T14:02", upd: "2026-11-22T14:02" },
+  { id: "c2", tenant: "Toko Kopi Nusantara", slug: "attcos7xk2m9p", tstatus: "ACTIVE", label: "WA Cloud Trial", number: null, waba: "109384756", provider: "CLOUD_API", type: "WHATSAPP", status: "DISCONNECTED", held: false, until: null, token: null, leaseUpd: null, upd: "2026-11-20T09:14" },
+  { id: "c3", tenant: "Titik Nol English Course", slug: "attcos3hf8w2r", tstatus: "ACTIVE", label: "Titik Nol CS", number: "6289876500123", provider: "CLOUD_API", type: "WHATSAPP", status: "CONNECTED", held: true, until: "14:35", token: "8e2d4c1a", leaseUpd: "2026-11-22T14:05", upd: "2026-11-22T14:05" },
+  { id: "c4", tenant: "Warung Sate Pak Man", slug: "attcos9dke4tz", tstatus: "SUSPENDED", label: "Warung Sate", number: "6281345600987", provider: "BAILEYS", type: "WHATSAPP", status: "DISCONNECTED", held: false, until: null, token: null, leaseUpd: null, upd: "2026-11-18T16:40" },
+  { id: "c5", tenant: "Bengkel Jaya Motor", slug: "attcos5tb7q3n", tstatus: "ACTIVE", label: "Bengkel Service", number: "6285673400021", provider: "BAILEYS", type: "WHATSAPP", status: "CONNECTING", held: false, until: null, token: null, leaseUpd: null, upd: "2026-11-22T13:58" },
 ];
 const PLANS = [
   { id: "p1", name: "Basic", price: 199000, credits: 1000, mau: 300, staff: 2, channels: 1, features: ["Knowledge Base", "Manual Data Sources"] },
@@ -194,24 +194,24 @@ const INVOICES = [
 ];
 const NEEDS = [{ tenant: "Bengkel Jaya Motor", plan: "Basic", price: 199000 }];
 const REQUESTS = [
-  { id: "r1", tenant: "Toko Kopi Nusantara", slug: "csq7xk2m9p", plan: "Enterprise", price: 1499000, note: "Butuh API access untuk integrasi POS", status: "NEW", created: "18 Nov 2026" },
-  { id: "r2", tenant: "Bengkel Jaya Motor", slug: "csq5tb7q3n", plan: "Growth", price: 499000, note: "Channel kedua untuk cabang baru", status: "CONTACTED", created: "14 Nov 2026" },
+  { id: "r1", tenant: "Toko Kopi Nusantara", slug: "attcos7xk2m9p", plan: "Enterprise", price: 1499000, note: "Butuh API access untuk integrasi POS", status: "NEW", created: "18 Nov 2026" },
+  { id: "r2", tenant: "Bengkel Jaya Motor", slug: "attcos5tb7q3n", plan: "Growth", price: 499000, note: "Channel kedua untuk cabang baru", status: "CONTACTED", created: "14 Nov 2026" },
 ];
 const APIKEYS = [
-  { id: "k1", name: "POS Integration", prefix: "csqk_7f3a", tenant: "Toko Kopi Nusantara", slug: "csq7xk2m9p", lastUsed: "21 Nov 2026", revoked: false },
-  { id: "k2", name: "Backup sync", prefix: "csqk_b2c8", tenant: "Toko Kopi Nusantara", slug: "csq7xk2m9p", lastUsed: null, revoked: false },
-  { id: "k3", name: "Old webhook", prefix: "csqk_d9e1", tenant: "Titik Nol English Course", slug: "csq3hf8w2r", lastUsed: "2 Oct 2026", revoked: true },
+  { id: "k1", name: "POS Integration", prefix: "attcos_7f3a", tenant: "Toko Kopi Nusantara", slug: "attcos7xk2m9p", lastUsed: "21 Nov 2026", revoked: false },
+  { id: "k2", name: "Backup sync", prefix: "attcos_b2c8", tenant: "Toko Kopi Nusantara", slug: "attcos7xk2m9p", lastUsed: null, revoked: false },
+  { id: "k3", name: "Old webhook", prefix: "attcos_d9e1", tenant: "Titik Nol English Course", slug: "attcos3hf8w2r", lastUsed: "2 Oct 2026", revoked: true },
 ];
 const ADMINS = [
-  { id: "me", name: "Operator Prima", email: "operator@csq.id", since: "1 Sep 2026" },
-  { id: "ad2", name: "Sinta Nurdini", email: "sinta@csq.id", since: "12 Oct 2026" },
+  { id: "me", name: "Operator Prima", email: "operator@attcos.com", since: "1 Sep 2026" },
+  { id: "ad2", name: "Sinta Nurdini", email: "sinta@attcos.com", since: "12 Oct 2026" },
 ];
 const ADMINLOG = [
-  { id: "m1", time: "22 Nov, 14:02", action: "tenant", suffix: "create", admin: "Operator Prima", email: "operator@csq.id", target: "Tenant #a1b2c3d4", before: null, after: { name: "Toko Kopi Nusantara", slug: "csq7xk2m9p" } },
-  { id: "m2", time: "22 Nov, 13:48", action: "plan", suffix: "assign", admin: "Operator Prima", email: "operator@csq.id", target: "Tenant #a1b2c3d4", before: { planId: null }, after: { planId: "p2" } },
-  { id: "m3", time: "22 Nov, 11:17", action: "tenant", suffix: "suspend", admin: "Sinta Nurdini", email: "sinta@csq.id", target: "Tenant #c4d5e6f7", before: { status: "ACTIVE" }, after: { status: "SUSPENDED" } },
-  { id: "m4", time: "21 Nov, 17:33", action: "invoice", suffix: "paid", admin: "Operator Prima", email: "operator@csq.id", target: "Invoice #i1e2f3a4", before: { status: "ISSUED" }, after: { status: "PAID", method: "TRANSFER" } },
-  { id: "m5", time: "21 Nov, 09:05", action: "apikey", suffix: "revoke", admin: "Sinta Nurdini", email: "sinta@csq.id", target: "ApiKey #k9l0m1n2", before: null, after: { prefix: "csqk_d9e1" } },
+  { id: "m1", time: "22 Nov, 14:02", action: "tenant", suffix: "create", admin: "Operator Prima", email: "operator@attcos.com", target: "Tenant #a1b2c3d4", before: null, after: { name: "Toko Kopi Nusantara", slug: "attcos7xk2m9p" } },
+  { id: "m2", time: "22 Nov, 13:48", action: "plan", suffix: "assign", admin: "Operator Prima", email: "operator@attcos.com", target: "Tenant #a1b2c3d4", before: { planId: null }, after: { planId: "p2" } },
+  { id: "m3", time: "22 Nov, 11:17", action: "tenant", suffix: "suspend", admin: "Sinta Nurdini", email: "sinta@attcos.com", target: "Tenant #c4d5e6f7", before: { status: "ACTIVE" }, after: { status: "SUSPENDED" } },
+  { id: "m4", time: "21 Nov, 17:33", action: "invoice", suffix: "paid", admin: "Operator Prima", email: "operator@attcos.com", target: "Invoice #i1e2f3a4", before: { status: "ISSUED" }, after: { status: "PAID", method: "TRANSFER" } },
+  { id: "m5", time: "21 Nov, 09:05", action: "apikey", suffix: "revoke", admin: "Sinta Nurdini", email: "sinta@attcos.com", target: "ApiKey #k9l0m1n2", before: null, after: { prefix: "attcos_d9e1" } },
 ];
 const TENANTLOG = [
   { id: "t1", time: "22 Nov, 14:10", action: "guard", suffix: "post_flag", entity: "Conversation #7f3a91b2", tenant: "Toko Kopi Nusantara", phone: "6281234500999", before: null, after: { mode: "shadow", retried: true, grounded: 0.61, onTopic: 0.92, revealsInternals: 0.02 } },
@@ -357,7 +357,7 @@ function viewOverview() {
     const d = new Date(today); d.setUTCDate(d.getUTCDate() - (29 - i));
     return `<span class="flex-1 text-center ${i % 3 === 0 ? "" : "invisible"}">${d.getUTCDate()}</span>`;
   }).join("");
-  return pageHead("Platform", "Operator Prima, here is CSQ today", "A snapshot of today, and how the last 30 days are going.",
+  return pageHead("Platform", "Operator Prima, here is ATTCos today", "A snapshot of today, and how the last 30 days are going.",
       `<button class="btn btn-ink" onclick="modalNewTenant()"><i class="ph ph-plus text-sm"></i>New tenant</button>`)
     + `<div class="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
       ${statCard("storefront", "Active tenants", pad(TENANTS.filter(t => t.status === "ACTIVE").length), TENANTS.filter(t => t.status !== "ACTIVE").length + " suspended")}
@@ -487,7 +487,7 @@ function modalNewTenant() {
 }
 function createTenant(f) {
   const name = f["t-name"].value;
-  const slug = "csq" + Math.random().toString(36).slice(2, 10);
+  const slug = "attcos" + Math.random().toString(36).slice(2, 10);
   TENANTS.unshift({ id: "n" + Date.now(), name, slug, status: "ACTIVE", createdAt: new Date().toISOString().slice(0, 10),
     users: 1, channels: 0, conversations: 0, msgs30d: 0, plan: null,
     detail: { users: [{ id: "nu", name: f["t-oname"].value, email: f["t-email"].value, role: "OWNER" }], agents: [], channels: [], campaigns: [], sources: [] } });
@@ -844,7 +844,7 @@ function viewBillingSettings() {
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
       <div class="space-y-1.5"><label class="lbl" for="bank-name">Bank</label><input id="bank-name" class="inp" value="BCA"></div>
       <div class="space-y-1.5"><label class="lbl" for="bank-number">Account number</label><input id="bank-number" class="inp font-mono" value="1234567890"></div>
-      <div class="space-y-1.5"><label class="lbl" for="bank-holder">Account holder</label><input id="bank-holder" class="inp" value="PT CSQ Indonesia"></div>
+      <div class="space-y-1.5"><label class="lbl" for="bank-holder">Account holder</label><input id="bank-holder" class="inp" value="PT ATTCos Indonesia"></div>
       <div class="space-y-1.5"><label class="lbl" for="due-days">Due days</label><input id="due-days" type="number" min="1" max="90" class="inp" value="7"></div>
       <div class="space-y-1.5"><label class="lbl" for="grace-days">Grace days</label><input id="grace-days" type="number" min="0" max="90" class="inp" value="7"></div>
     </div>
@@ -879,20 +879,20 @@ function viewEmail() {
     + `<div class="rounded-xl border border-border bg-card p-6">
       <div class="mb-6 flex items-center gap-3">
         <span class="flex h-10 w-10 items-center justify-center rounded-full bg-oksoft text-ok"><i class="ph-fill ph-envelope-simple text-xl"></i></span>
-        <div><p class="text-sm font-medium">${configured ? "Connected - SMTP (smtp.csq.id:587)" : "Not configured"}</p>
-        <p class="text-[13px] text-mutedfg">${configured ? "Sender: no-reply@csq.id" : "Staff invites and scenario Email modules do not send until this is configured (or the tenant sets its own SMTP)."}</p></div>
+        <div><p class="text-sm font-medium">${configured ? "Connected - SMTP (smtp.attcos.com:587)" : "Not configured"}</p>
+        <p class="text-[13px] text-mutedfg">${configured ? "Sender: no-reply@attcos.com" : "Staff invites and scenario Email modules do not send until this is configured (or the tenant sets its own SMTP)."}</p></div>
         ${configured ? `<button class="btn btn-ghost danger ml-auto" onclick="state.emailConfigured = false; state.emailSaved = false; toast('Platform SMTP disconnected'); render()">Disconnect</button>` : ""}
       </div>
       <form class="max-w-xl space-y-4" onsubmit="event.preventDefault(); this.reportValidity() && (state.emailConfigured = true, state.emailSaved = true, toast('Platform SMTP saved'), render())">
-        <div><label class="lbl" for="smtp-host">SMTP host</label><input id="smtp-host" class="inp" required value="smtp.csq.id" placeholder="smtp.gmail.com"></div>
+        <div><label class="lbl" for="smtp-host">SMTP host</label><input id="smtp-host" class="inp" required value="smtp.attcos.com" placeholder="smtp.gmail.com"></div>
         <div class="grid grid-cols-2 gap-4">
           <div><label class="lbl" for="smtp-port">Port</label><input id="smtp-port" type="number" class="inp" required value="587" placeholder="587"></div>
           <div><label class="lbl" for="smtp-secure">Security</label><select id="smtp-secure" class="inp"><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option></select></div>
         </div>
-        <div><label class="lbl" for="smtp-username">Username</label><input id="smtp-username" class="inp" required value="no-reply@csq.id" placeholder="user@domain.com"></div>
+        <div><label class="lbl" for="smtp-username">Username</label><input id="smtp-username" class="inp" required value="no-reply@attcos.com" placeholder="user@domain.com"></div>
         <div><label class="lbl" for="smtp-password">Password ${configured ? '<span class="text-mutedfg">(leave blank to keep)</span>' : ""}</label>
           <input id="smtp-password" type="password" class="inp" ${configured ? "" : "required"} placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"></div>
-        <div><label class="lbl" for="smtp-from">From address</label><input id="smtp-from" type="email" class="inp" required value="no-reply@csq.id" placeholder="no-reply@csq.id"></div>
+        <div><label class="lbl" for="smtp-from">From address</label><input id="smtp-from" type="email" class="inp" required value="no-reply@attcos.com" placeholder="no-reply@attcos.com"></div>
         <div class="pt-2"><button type="submit" class="btn btn-ink">Save platform SMTP</button></div>
       </form>
     </div>
@@ -921,7 +921,7 @@ function viewAdmins() {
 function modalAdmin() {
   openModal(modalHead("Configuration", "New admin") + `
     <form class="space-y-4 p-5" onsubmit="event.preventDefault(); this.reportValidity() && (ADMINS.push({ id: 'a' + Date.now(), name: this['a-name'].value, email: this['a-email'].value, since: '22 Nov 2026' }), closeModal(), toast('Admin added'), render())">
-      <div class="space-y-1.5"><label class="lbl" for="a-email">Email</label><input id="a-email" type="email" class="inp" required placeholder="operator@csq.id"></div>
+      <div class="space-y-1.5"><label class="lbl" for="a-email">Email</label><input id="a-email" type="email" class="inp" required placeholder="operator@attcos.com"></div>
       <div class="space-y-1.5"><label class="lbl" for="a-name">Name</label><input id="a-name" class="inp" required placeholder="Operator name"></div>
       <div class="space-y-1.5"><label class="lbl" for="a-pass">Password</label><input id="a-pass" type="password" class="inp" required minlength="8" placeholder="Minimum 8 characters"></div>
       <div class="flex justify-end gap-2 pt-1"><button type="button" class="btn btn-line" onclick="closeModal()">Cancel</button>

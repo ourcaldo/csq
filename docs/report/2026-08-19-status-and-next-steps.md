@@ -1,4 +1,4 @@
-# CSQ — Current Status, Gaps, and Next Steps
+# ATTCos — Current Status, Gaps, and Next Steps
 
 **Date:** 2026-08-19
 **Live app:** https://csq-z821.onrender.com
@@ -75,20 +75,20 @@ OpenClaw (whatever the deploy method) needs an **OpenAI or Anthropic API key** t
 ## 3. What we need to install / deploy OpenClaw
 
 ### Recommended: bare OpenClaw on Render (HackFest-compliant — "OpenClaw only")
-Use the official Render guide: **https://render.com/docs/deploy-openclaw** — a `render.yaml` blueprint that deploys OpenClaw as a **Docker web service** (plan `pro`, `healthCheckPath: /health`). Nothing extra layered on (the AlphaClaw wrapper and the GBrain template are *not* used — GBrain duplicates CSQ's own pgvector knowledge layer and would add cost + an extra Anthropic key).
+Use the official Render guide: **https://render.com/docs/deploy-openclaw** — a `render.yaml` blueprint that deploys OpenClaw as a **Docker web service** (plan `pro`, `healthCheckPath: /health`). Nothing extra layered on (the AlphaClaw wrapper and the GBrain template are *not* used — GBrain duplicates ATTCos's own pgvector knowledge layer and would add cost + an extra Anthropic key).
 
 Steps:
-1. In the Render dashboard, deploy OpenClaw from the blueprint (or the `render-examples/openclaw-gbrain` repo's `render.yaml`, but **without** the GBrain extras if avoidable — the bare OpenClaw path in the doc is the strict one). Pick the **Singapore** region (same as CSQ + Neon) and a **Pro** plan (OpenClaw's ~400–900MB RAM needs headroom; the 4GB master-plan budget).
+1. In the Render dashboard, deploy OpenClaw from the blueprint (or the `render-examples/openclaw-gbrain` repo's `render.yaml`, but **without** the GBrain extras if avoidable — the bare OpenClaw path in the doc is the strict one). Pick the **Singapore** region (same as ATTCos + Neon) and a **Pro** plan (OpenClaw's ~400–900MB RAM needs headroom; the 4GB master-plan budget).
 2. Provide an **LLM provider key** (OpenAI or Anthropic) to the OpenClaw service as an env var.
 3. Once live, note the OpenClaw service URL and its generated **`OPENCLAW_GATEWAY_TOKEN`**.
-4. I (via the Render MCP) update CSQ's env vars:
+4. I (via the Render MCP) update ATTCos's env vars:
    - `OPENCLAW_BASE_URL` → the OpenClaw service URL (with the correct gateway path — see the routing note below)
    - `OPENCLAW_API_KEY` → the `OPENCLAW_GATEWAY_TOKEN`
-   then redeploy CSQ.
-5. **Routing nuance to confirm at that point:** AlphaClaw/bare-OpenClaw-on-Render exposes an Express proxy on port 3000 publicly and proxies to the Gateway on 18789 internally. CSQ calls `${OPENCLAW_BASE_URL}/v1/chat/completions`. We need the public URL to forward `/v1/chat/completions` to the gateway (the proxy routes `/api/* (gateway)` and `/openclaw/*` → 18789). If the path doesn't match, either point `OPENCLAW_BASE_URL` at the right prefixed path or expose the gateway port directly. Easy to resolve once the live OpenClaw URL is known.
+   then redeploy ATTCos.
+5. **Routing nuance to confirm at that point:** AlphaClaw/bare-OpenClaw-on-Render exposes an Express proxy on port 3000 publicly and proxies to the Gateway on 18789 internally. ATTCos calls `${OPENCLAW_BASE_URL}/v1/chat/completions`. We need the public URL to forward `/v1/chat/completions` to the gateway (the proxy routes `/api/* (gateway)` and `/openclaw/*` → 18789). If the path doesn't match, either point `OPENCLAW_BASE_URL` at the right prefixed path or expose the gateway port directly. Easy to resolve once the live OpenClaw URL is known.
 
 ### Why the MCP can't do the OpenClaw deploy itself
-The Render MCP `create_web_service` only deploys **from a Git source repo** (build + start commands). OpenClaw is distributed as a **container image** (`ghcr.io/openclaw/openclaw:slim`) / a `render.yaml` blueprint, and the MCP has no "deploy from image/registry" or "instantiate template" parameter. So the OpenClaw service is created from the **Render dashboard** (one-click / blueprint), not from here. The CSQ-side env wiring afterward **is** something I can do via MCP.
+The Render MCP `create_web_service` only deploys **from a Git source repo** (build + start commands). OpenClaw is distributed as a **container image** (`ghcr.io/openclaw/openclaw:slim`) / a `render.yaml` blueprint, and the MCP has no "deploy from image/registry" or "instantiate template" parameter. So the OpenClaw service is created from the **Render dashboard** (one-click / blueprint), not from here. The ATTCos-side env wiring afterward **is** something I can do via MCP.
 
 ---
 
@@ -96,7 +96,7 @@ The Render MCP `create_web_service` only deploys **from a Git source repo** (bui
 
 1. **Build the Channels/WhatsApp page** (gap B) — a new `/dashboard/saluran` page: choose Cloud API (enter creds) or Baileys (acknowledge ToS → scan QR), connect/disconnect/test, plus a "Saluran" nav item. Wires entirely to the existing channels backend (only needs a small GET-list route added). This is the last UI piece for a real WhatsApp demo.
 2. **Deploy bare OpenClaw on Render** (gap A + F) via `render.com/docs/deploy-openclaw`; provide an LLM key; paste me the URL + `OPENCLAW_GATEWAY_TOKEN`.
-3. **Wire CSQ → OpenClaw** — I set `OPENCLAW_BASE_URL` + `OPENCLAW_API_KEY` on the CSQ service and redeploy; confirm the gateway path.
+3. **Wire ATTCos → OpenClaw** — I set `OPENCLAW_BASE_URL` + `OPENCLAW_API_KEY` on the ATTCos service and redeploy; confirm the gateway path.
 4. **Connect a real WhatsApp number** (gap B done) — Cloud API test number (ToS-safe) or Baileys bring-your-own-number; set the Meta webhook to `https://csq-z821.onrender.com/api/webhooks/whatsapp` with verify token `demo-verify-token`.
 5. **Run the end-to-end demo** (gap D): inbound WhatsApp → webhook → ingest → `runAgentReply` → OpenClaw → tool call via Tool Gateway → reply. Verify the **safety moment** (customer asks for an unauthorized price change → agent refuses / creates an approval).
 6. **Add agent instructions editing** (gap C) — small `PUT /api/dashboard/agents/[id]` route + dialog on the Agents page so the persona is editable from the dashboard.
@@ -117,5 +117,5 @@ Steps 1 + 2 + 3 + 4 + 5. Steps 6–8 are polish/optional. The single highest-lev
 | Health | `GET /api/health` |
 | WhatsApp webhook (to set in Meta) | `https://csq-z821.onrender.com/api/webhooks/whatsapp` |
 | Webhook verify token (demo) | `demo-verify-token` |
-| OpenClaw base URL (to set after OpenClaw deploy) | `OPENCLAW_BASE_URL` env on CSQ |
-| OpenClaw gateway token (to set) | `OPENCLAW_API_KEY` env on CSQ |
+| OpenClaw base URL (to set after OpenClaw deploy) | `OPENCLAW_BASE_URL` env on ATTCos |
+| OpenClaw gateway token (to set) | `OPENCLAW_API_KEY` env on ATTCos |

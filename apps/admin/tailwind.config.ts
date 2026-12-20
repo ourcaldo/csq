@@ -1,10 +1,10 @@
 import type { Config } from "tailwindcss";
 
-// Shared design system via the @csq/ui preset (PRD 12/13). The admin app
+// Shared design system via the @attcos/ui preset (PRD 12/13). The admin app
 // overrides the palette with the "Ledger" console direction: warm paper,
 // ink, hairline rules, one signal color (green). Alpha placeholders are
 // redeclared here so opacity modifiers work on every token.
-const preset = require("@csq/ui/src/tailwind-preset.cjs");
+const preset = require("@attcos/ui/src/tailwind-preset.cjs");
 
 const config: Config = {
   presets: [preset],

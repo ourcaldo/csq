@@ -1,21 +1,21 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Message } from "@prisma/client";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { visibleChannelIds, composeChannelIds } from "@csq/core/lib/channel-access";
-import prisma from "@csq/core/lib/db";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { visibleChannelIds, composeChannelIds } from "@attcos/core/lib/channel-access";
+import prisma from "@attcos/core/lib/db";
 import {
   HttpError,
   requireTenant,
   respondError,
-} from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+} from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import {
   CLOUD_API_WINDOW_MS,
   sendHumanReply,
-} from "@csq/core/lib/inbox";
-import { checkMediaQuota } from "@csq/core/lib/media-quota";
+} from "@attcos/core/lib/inbox";
+import { checkMediaQuota } from "@attcos/core/lib/media-quota";
 
 // Inbox media/document send (PRD 24 amendment 2026-11-18). Raw-bytes body -
 // the same streaming pattern as the campaign media upload, so no multipart

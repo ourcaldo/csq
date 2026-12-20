@@ -1,11 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Knowledge, KnowledgeType, Prisma } from "@prisma/client";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { paginate, requireTenant, respondError, strQuery } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import type { KnowledgeGroup, KnowledgeStats } from "@csq/core/types/dashboard";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { paginate, requireTenant, respondError, strQuery } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import type { KnowledgeGroup, KnowledgeStats } from "@attcos/core/types/dashboard";
 
 // String → enum lookup (avoids `as`-narrowing from a Set.has guard).
 const TYPE_BY_KEY: Record<string, KnowledgeType> = {

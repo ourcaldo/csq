@@ -1,15 +1,15 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { ConversationStatus, Prisma } from "@prisma/client";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { visibleChannelIds, composeChannelIds } from "@csq/core/lib/channel-access";
-import prisma from "@csq/core/lib/db";
-import { paginate, requireTenant, respondError, strQuery, HttpError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { getPnForLid } from "@csq/core/lib/baileys-auth-db";
-import { findOrCreateConversation } from "@csq/core/lib/inbox";
-import type { Stage } from "@csq/core/types/inbox";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { visibleChannelIds, composeChannelIds } from "@attcos/core/lib/channel-access";
+import prisma from "@attcos/core/lib/db";
+import { paginate, requireTenant, respondError, strQuery, HttpError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { getPnForLid } from "@attcos/core/lib/baileys-auth-db";
+import { findOrCreateConversation } from "@attcos/core/lib/inbox";
+import type { Stage } from "@attcos/core/types/inbox";
 
 type Item = Prisma.ConversationGetPayload<{
   include: {

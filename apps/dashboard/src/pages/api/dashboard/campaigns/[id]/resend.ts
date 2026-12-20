@@ -1,11 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { requireFeatureApi } from "@csq/core/lib/feature-guard";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { logAction } from "@csq/core/lib/audit";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { logAction } from "@attcos/core/lib/audit";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
 // Resend the FAILED recipients of one run (PRD 28 Part D2, owner request
 // 2026-11-21): POST /api/dashboard/campaigns/[id]/resend?runId=<run>.

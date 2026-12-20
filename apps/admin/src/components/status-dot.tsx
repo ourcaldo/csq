@@ -1,4 +1,4 @@
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 // Status is carried by a dot plus a label, never by color alone.
 const TONE = {

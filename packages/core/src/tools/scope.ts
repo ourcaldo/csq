@@ -1,4 +1,4 @@
-import type { ToolContext } from "@csq/core/types/tools";
+import type { ToolContext } from "@attcos/core/types/tools";
 
 // Customer-identity scope for agent tools (PRD 18.1: "enforce
 // customer-specific data scope server-side").

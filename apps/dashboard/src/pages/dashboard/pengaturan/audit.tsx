@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import type { GetServerSideProps } from "next";
 import { DownloadSimple } from "@phosphor-icons/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiFetch } from "@/lib/api-client";
 import { SettingsShell } from "@/components/dashboard/settings/settings-shell";
 

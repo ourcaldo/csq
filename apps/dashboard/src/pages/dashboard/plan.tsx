@@ -3,7 +3,7 @@
 // 2026-11-21); this route now redirects there. Kept as a redirect so old
 // bookmarks land correctly.
 import type { GetServerSideProps } from "next";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 
 export const getServerSideProps: GetServerSideProps = withAuth<Record<string, unknown>>(
   async () => ({

@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { withTenantTransaction } from "@csq/core/lib/tenant-context";
-import type { ToolDefinition, ToolResult } from "@csq/core/types/tools";
-import { events } from "@csq/core/lib/events";
-import { resolveScopedPhone } from "@csq/core/tools/scope";
+import { withTenantTransaction } from "@attcos/core/lib/tenant-context";
+import type { ToolDefinition, ToolResult } from "@attcos/core/types/tools";
+import { events } from "@attcos/core/lib/events";
+import { resolveScopedPhone } from "@attcos/core/tools/scope";
 
 // order.* tools. order.read allowed by default. order.create is a write
 // (denied + approval by default): creates an Order + OrderItems and decrements

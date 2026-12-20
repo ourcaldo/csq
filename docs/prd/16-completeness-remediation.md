@@ -34,7 +34,7 @@ This PRD closes all three. It does not reopen completed PRD 09 work.
   accounting, autonomous refunds, arbitrary DB connectors, website chat,
   Telegram, Messenger).
 - Payment-gateway refunds. Refunds in this PRD are recorded and approved
-  in CSQ; no money movement integration is added.
+  in ATTCos; no money movement integration is added.
 - Any production deploy, env change, or cutover action.
 
 ## P0 - Security and tenant isolation

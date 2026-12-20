@@ -2,7 +2,7 @@
 // (template 2026-11-22): a full-width hairline band with 4 metrics - label
 // small and muted, value in mono. Purely presentational; the pages compute
 // the numbers.
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 export type TelemetryCell = {
   label: string;

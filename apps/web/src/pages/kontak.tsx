@@ -8,7 +8,7 @@ import { LegalPage } from "@/components/legal";
 import { SUPPORT_EMAIL, APP_URL } from "@/lib/brand";
 
 const DESCRIPTION =
-  "Hubungi tim Attcos untuk bantuan teknis, pertanyaan penagihan, atau permintaan terkait data pribadi. Semua permintaan ditangani lewat email support.";
+  "Hubungi tim ATTCos untuk bantuan teknis, pertanyaan penagihan, atau permintaan terkait data pribadi. Semua permintaan ditangani lewat email support.";
 
 function p(children: ReactNode) {
   return <p>{children}</p>;
@@ -59,7 +59,7 @@ export default function ContactPage() {
               <ul className="space-y-2 text-sm md:text-base">
                 <li>
                   <Link href="/getting-started" className="inline-flex items-center gap-1.5 font-medium text-green-700 hover:underline">
-                    Panduan memasang Attcos <ArrowRight size={13} weight="bold" />
+                    Panduan memasang ATTCos <ArrowRight size={13} weight="bold" />
                   </Link>
                 </li>
                 <li>

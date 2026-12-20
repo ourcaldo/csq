@@ -1,12 +1,12 @@
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 import type { Channel, OutboundMessage, OutboundSource } from "@prisma/client";
-import { getProvider } from "@csq/core/lib/whatsapp-provider";
-import { withSystemLock } from "@csq/core/lib/system-lock";
-import { publicMediaUrl } from "@csq/core/lib/media-url";
+import { getProvider } from "@attcos/core/lib/whatsapp-provider";
+import { withSystemLock } from "@attcos/core/lib/system-lock";
+import { publicMediaUrl } from "@attcos/core/lib/media-url";
 import {
   withSystemContext,
   withTenantContext,
-} from "@csq/core/lib/tenant-context";
+} from "@attcos/core/lib/tenant-context";
 
 // Outbound send queue (PRD 23C Phase 6). Web processes (the dashboard) no
 // longer hold WhatsApp sockets, so every send a dashboard route initiates

@@ -11,10 +11,10 @@ import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
 import { StateNotice } from "@/components/dashboard/state-notice";
 import { BadgeStatus } from "@/components/dashboard/badge-status";
-import { Button } from "@csq/ui/components/ui/button";
-import { Input } from "@csq/ui/components/ui/input";
-import { Label } from "@csq/ui/components/ui/label";
-import { Separator } from "@csq/ui/components/ui/separator";
+import { Button } from "@attcos/ui/components/ui/button";
+import { Input } from "@attcos/ui/components/ui/input";
+import { Label } from "@attcos/ui/components/ui/label";
+import { Separator } from "@attcos/ui/components/ui/separator";
 
 type KeyRow = {
   id: string;
@@ -109,7 +109,7 @@ export function ApiKeysSection({ apiDocsUrl }: { apiDocsUrl: string }) {
           <div>
             <p className="text-sm font-semibold text-slate-900">Kunci API</p>
             <p className="text-sm text-slate-500">
-              Kunci untuk akses programatik ke API CSQ, dipakai sebagai Bearer
+              Kunci untuk akses programatik ke API ATTCos, dipakai sebagai Bearer
               token.
             </p>
           </div>

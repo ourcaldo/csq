@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 
 // Cross-instance cron mutual exclusion (D10d). startScheduler() boots from
 // the worker process, so a second instance would duplicate

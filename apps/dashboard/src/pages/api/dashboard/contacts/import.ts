@@ -1,11 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { importContacts } from "@csq/core/lib/contacts";
-import { HttpError, requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { logHuman } from "@csq/core/lib/audit";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { contactImportSchema } from "@csq/core/types/contact";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { importContacts } from "@attcos/core/lib/contacts";
+import { HttpError, requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { logHuman } from "@attcos/core/lib/audit";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { contactImportSchema } from "@attcos/core/types/contact";
 
 type ImportResponse = { created: number; updated: number; skipped: number; errors: string[] };
 

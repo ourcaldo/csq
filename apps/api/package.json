@@ -1,5 +1,5 @@
 {
-  "name": "@csq/api",
+  "name": "@attcos/api",
   "version": "4.1.0",
   "private": true,
   "engines": {
@@ -11,7 +11,7 @@
     "start": "next start"
   },
   "dependencies": {
-    "@csq/core": "*",
+    "@attcos/core": "*",
     "next": "14.2",
     "react": "18.3.1",
     "react-dom": "18.3.1",

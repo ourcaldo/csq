@@ -3,18 +3,18 @@ import type { FormEvent } from "react";
 import type { GetServerSideProps } from "next";
 import type { ReactNode } from "react";
 import { ClockCounterClockwise, Robot, User } from "@phosphor-icons/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { useApi } from "@/hooks/use-api";
-import type { ListResult } from "@csq/core/types/dashboard";
+import type { ListResult } from "@attcos/core/types/dashboard";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { StateNotice } from "@/components/dashboard/state-notice";
 import { Pagination } from "@/components/dashboard/pagination";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
 import { BadgeStatus } from "@/components/dashboard/badge-status";
-import { Select } from "@csq/ui/components/ui/select";
-import { Input } from "@csq/ui/components/ui/input";
-import { Button } from "@csq/ui/components/ui/button";
+import { Select } from "@attcos/ui/components/ui/select";
+import { Input } from "@attcos/ui/components/ui/input";
+import { Button } from "@attcos/ui/components/ui/button";
 import {
   Table,
   TableHeader,
@@ -22,7 +22,7 @@ import {
   TableRow,
   TableHead,
   TableCell,
-} from "@csq/ui/components/ui/table";
+} from "@attcos/ui/components/ui/table";
 
 const PAGE_SIZE = 20;
 

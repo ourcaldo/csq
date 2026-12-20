@@ -1,19 +1,19 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { assignRequestId } from "@csq/core/lib/request-id";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { HttpError, respondError } from "@csq/core/lib/queries";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { assignRequestId } from "@attcos/core/lib/request-id";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { HttpError, respondError } from "@attcos/core/lib/queries";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import {
   pipelineDealsQuerySchema,
   createDealRequestSchema,
   type PipelineDealsResult,
   type CreateDealResult,
-} from "@csq/core/lib/api-contract";
-import { getOrCreatePipeline, listDealsForKanban } from "@csq/core/lib/pipeline";
-import { createLead } from "@csq/core/lib/inbox";
+} from "@attcos/core/lib/api-contract";
+import { getOrCreatePipeline, listDealsForKanban } from "@attcos/core/lib/pipeline";
+import { createLead } from "@attcos/core/lib/inbox";
 import { requireTenantFeature } from "../_guard";
-import { hasPermission } from "@csq/core/lib/permissions-catalog";
+import { hasPermission } from "@attcos/core/lib/permissions-catalog";
 
 // GET  /api/v1/pipeline/deals (PRD 25) - the tenant's board, paged, with the
 // same filters as the dashboard (stage name, assignee, tag, chat-activity

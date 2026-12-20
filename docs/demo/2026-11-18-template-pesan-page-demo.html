@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Template Pesan - CSQ (Demo Interaktif)</title>
+<title>Template Pesan - ATTCos (Demo Interaktif)</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/@phosphor-icons/web"></script>
 <style>
@@ -20,7 +20,7 @@
 <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform md:translate-x-0">
   <div class="flex h-16 items-center gap-2 border-b border-slate-100 px-6">
     <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-green-600 text-white"><i class="ph-fill ph-chat-circle-dots text-xl"></i></div>
-    <span class="text-xl font-bold tracking-tight text-slate-900">CSQ</span>
+    <span class="text-xl font-bold tracking-tight text-slate-900">ATTCos</span>
   </div>
   <nav class="flex-1 space-y-4 overflow-y-auto px-3 py-4 text-sm">
     <div>
@@ -108,7 +108,7 @@
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div class="min-w-0">
           <h1 class="text-xl font-bold text-slate-900">Template Pesan</h1>
-          <p class="mt-0.5 text-sm text-slate-500">Kelola template pesan CSQ (teks bebas dalam window 24 jam) dan template Meta (wajib di-approve di Meta, untuk pesan proaktif di luar window).</p>
+          <p class="mt-0.5 text-sm text-slate-500">Kelola template pesan ATTCos (teks bebas dalam window 24 jam) dan template Meta (wajib di-approve di Meta, untuk pesan proaktif di luar window).</p>
         </div>
       </div>
     </div>
@@ -123,7 +123,7 @@
       </div>
 
       <p id="empty-notice" class="hidden rounded-md border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
-        Belum ada template. Tambahkan template CSQ untuk pesan otomatis, atau daftarkan nama template Meta yang sudah di-approve.
+        Belum ada template. Tambahkan template ATTCos untuk pesan otomatis, atau daftarkan nama template Meta yang sudah di-approve.
       </p>
 
       <div id="grid" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
@@ -139,7 +139,7 @@
       <div>
         <label class="mb-1 block text-sm font-medium" for="tpl-kind">Jenis</label>
         <select id="tpl-kind" onchange="setKind(this.value)" class="tpl-input">
-          <option value="CSQ">CSQ - teks bebas (dalam window 24 jam)</option>
+          <option value="ATTCos">ATTCos - teks bebas (dalam window 24 jam)</option>
           <option value="META">Meta - nama template yang sudah di-approve</option>
         </select>
       </div>
@@ -158,7 +158,7 @@
         <input id="tpl-label" placeholder="Mis. Pesan penutup sesi" required class="tpl-input" />
       </div>
 
-      <div id="field-csq">
+      <div id="field-attcos">
         <label class="mb-1 block text-sm font-medium" for="tpl-body">Isi pesan</label>
         <textarea id="tpl-body" rows="3" placeholder="Teks pesan yang dikirim ke pelanggan…" required class="tpl-input resize-y"></textarea>
       </div>
@@ -190,8 +190,8 @@ var systemKeys = [
   { key: "window_greeting", label: "Sapaan pembuka window baru", description: "Sapaan saat pelanggan memulai kembali setelah sesi sebelumnya berakhir (opsional)." }
 ];
 var templates = [
-  { id: "tp1", key: "session_end", label: "Pesan penutup sesi", kind: "CSQ", body: "Terima kasih sudah menghubungi Toko Kopi Nusantara. Sampai jumpa di pesan berikutnya!" },
-  { id: "tp2", key: "agent_fallback", label: "Fallback AI", kind: "CSQ", body: "Maaf, sistem kami sedang sibuk. Silakan ulangi pesan Anda sebentar lagi." },
+  { id: "tp1", key: "session_end", label: "Pesan penutup sesi", kind: "ATTCos", body: "Terima kasih sudah menghubungi Toko Kopi Nusantara. Sampai jumpa di pesan berikutnya!" },
+  { id: "tp2", key: "agent_fallback", label: "Fallback AI", kind: "ATTCos", body: "Maaf, sistem kami sedang sibuk. Silakan ulangi pesan Anda sebentar lagi." },
   { id: "tp3", key: "promo_diskon", label: "Promo Diskon", kind: "META", body: "", metaName: "promo_diskon_v1", metaLanguage: "id" }
 ];
 var role = "OWNER";
@@ -199,7 +199,7 @@ var isOwner = true;
 
 // Form state
 var editingId = null; // null = new
-var formKind = "CSQ";
+var formKind = "ATTCos";
 var keyOption = "custom";
 var customKey = "";
 
@@ -237,7 +237,7 @@ function render() {
       "</div>" +
       '<span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ' +
       (t.kind === "META" ? "bg-blue-50 text-blue-700" : "bg-green-50 text-green-700") + '">' +
-      (t.kind === "META" ? "Meta" : "CSQ") + "</span></div>" +
+      (t.kind === "META" ? "Meta" : "ATTCos") + "</span></div>" +
       '<p class="mb-3 min-h-[3rem] whitespace-pre-line rounded-lg bg-slate-50 p-2 text-xs text-slate-600">' + esc(bodyTxt) + "</p>" +
       actions + "</div>";
   }).join("");
@@ -248,7 +248,7 @@ function openForm(idOrNew) {
   hideError();
   if (idOrNew === "new") {
     editingId = null;
-    formKind = "CSQ";
+    formKind = "ATTCos";
     keyOption = "custom";
     customKey = "";
     document.getElementById("dlg-title").textContent = "Tambah Template";
@@ -294,10 +294,10 @@ function renderKeyOptions() {
 function setKeyOption(v) { keyOption = v; renderKeyOptions(); }
 function setKind(v) { formKind = v; renderKindFields(); renderKeyOptions(); }
 function renderKindFields() {
-  document.getElementById("field-csq").classList.toggle("hidden", formKind !== "CSQ");
+  document.getElementById("field-attcos").classList.toggle("hidden", formKind !== "ATTCos");
   var meta = document.getElementById("field-meta");
   meta.classList.toggle("hidden", formKind !== "META");
-  document.getElementById("tpl-body").required = formKind === "CSQ";
+  document.getElementById("tpl-body").required = formKind === "ATTCos";
   document.getElementById("tpl-meta-name").required = formKind === "META";
 }
 
@@ -310,7 +310,7 @@ function onSave(e) {
     key: key,
     label: document.getElementById("tpl-label").value.trim(),
     kind: formKind,
-    body: formKind === "CSQ" ? document.getElementById("tpl-body").value.trim() : "",
+    body: formKind === "ATTCos" ? document.getElementById("tpl-body").value.trim() : "",
     metaName: formKind === "META" ? document.getElementById("tpl-meta-name").value.trim() : undefined,
     metaLanguage: formKind === "META" ? document.getElementById("tpl-meta-lang").value.trim() || "id" : undefined
   };

@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import type { LlmUsageSource } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 
 // LLM usage and cost tracking (PRD 33). recordLlmUsage is the single write
 // point every LLM call site shares: it snapshots the operator's current price

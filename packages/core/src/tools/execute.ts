@@ -1,19 +1,19 @@
 import { Prisma } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
-import { getTool } from "@csq/core/tools";
-import { checkPermission } from "@csq/core/lib/permissions";
-import { logAction } from "@csq/core/lib/audit";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
+import prisma from "@attcos/core/lib/db";
+import { getTool } from "@attcos/core/tools";
+import { checkPermission } from "@attcos/core/lib/permissions";
+import { logAction } from "@attcos/core/lib/audit";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
 import {
   PLAN_FEATURE_LABELS,
   type PlanFeature,
-} from "@csq/core/types/entitlements";
+} from "@attcos/core/types/entitlements";
 import type {
   AuditEntryInput,
   ExecuteOutcome,
   ToolContext,
   ApprovalPayload,
-} from "@csq/core/types/tools";
+} from "@attcos/core/types/tools";
 
 // Owner request 2026-12-14 (plan enforcement audit): a tool whose category
 // belongs to a premium module resolves the tenant's entitlements before it

@@ -1,19 +1,19 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
-import { hashPassword, verifyPassword } from "@csq/core/lib/password";
-import { assignRequestId } from "@csq/core/lib/request-id";
-import { checkRateLimit } from "@csq/core/lib/rate-limit";
-import { clientIp } from "@csq/core/lib/client-ip";
-import { isLocked, recordFailure, reset } from "@csq/core/lib/login-throttle";
-import { signAccessToken, ACCESS_TOKEN_TTL_SECONDS } from "@csq/core/lib/api-jwt";
+import prisma from "@attcos/core/lib/db";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { hashPassword, verifyPassword } from "@attcos/core/lib/password";
+import { assignRequestId } from "@attcos/core/lib/request-id";
+import { checkRateLimit } from "@attcos/core/lib/rate-limit";
+import { clientIp } from "@attcos/core/lib/client-ip";
+import { isLocked, recordFailure, reset } from "@attcos/core/lib/login-throttle";
+import { signAccessToken, ACCESS_TOKEN_TTL_SECONDS } from "@attcos/core/lib/api-jwt";
 import {
   generateRefreshToken,
   REFRESH_TOKEN_TTL_MS,
-} from "@csq/core/lib/refresh-tokens";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
-import { logAction } from "@csq/core/lib/audit";
-import { authTokenRequestSchema, type TokenPair } from "@csq/core/lib/api-contract";
+} from "@attcos/core/lib/refresh-tokens";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { logAction } from "@attcos/core/lib/audit";
+import { authTokenRequestSchema, type TokenPair } from "@attcos/core/lib/api-contract";
 
 // POST /api/v1/auth/token - the mobile realm's credential exchange (PRD
 // 23C Phase 8): email + password -> short-lived access JWT + opaque refresh

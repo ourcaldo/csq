@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
-import { FREE_ENTITLEMENTS } from "@csq/core/lib/entitlements";
+import prisma from "@attcos/core/lib/db";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { FREE_ENTITLEMENTS } from "@attcos/core/lib/entitlements";
 
 // Public plan catalog (owner request 2026-12-13): the source for the pricing
 // section on the marketing page (attcos.com). UNAUTHENTICATED - it publishes

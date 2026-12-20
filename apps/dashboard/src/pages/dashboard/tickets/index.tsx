@@ -1,5 +1,5 @@
 // Tiket page (FEA-3, PRD 16). Redesign 2026-11-19 (docs/demo/
-// tiket_csq_support_tickets.html): open-count badge, staff read-only
+// tiket_attcos_support_tickets.html): open-count badge, staff read-only
 // notice, 3 metric cards, status filter tabs + search, unified ticket
 // table with pagination, slide-over detail drawer with report body,
 // customer phone copy, agent/resolver info, and owner-only resolve.
@@ -21,13 +21,13 @@ import {
   WhatsappLogo,
   X,
 } from "@phosphor-icons/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend, ApiError } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import type { ListResult, SupportTicket } from "@csq/core/types/dashboard";
+import type { ListResult, SupportTicket } from "@attcos/core/types/dashboard";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 const PAGE_SIZE = 20;
 

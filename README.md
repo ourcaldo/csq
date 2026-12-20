@@ -1,4 +1,4 @@
-# CSQ
+# ATTCos
 Self-hosted, multi-tenant AI agent platform for Indonesian UMKM. A Customer Service Agent on WhatsApp that reads the business's own messy data (manual, Excel/CSV, Google Sheets) and performs controlled writes under per-tool permissions. Built on Next.js (Pages Router) + PostgreSQL/Prisma/pgvector + any OpenAI-compatible LLM provider + WhatsApp Cloud API.
 
 ## Self-hosted deployment (PRD §22A.1)
@@ -11,14 +11,14 @@ The Next.js production build will OOM on the 4GB host. Build the app and nginx i
 
 ```bash
 # From the repo root (on your build machine):
-docker build -f docker/Dockerfile --target dashboard -t ghcr.io/yourorg/csq-app:latest .
-docker build -f docker/Dockerfile --target api -t ghcr.io/yourorg/csq-api:latest .
-docker build -f docker/Dockerfile --target worker -t ghcr.io/yourorg/csq-worker:latest .
-docker build -f docker/nginx/Dockerfile -t ghcr.io/yourorg/csq-nginx:latest docker/nginx/
-docker push ghcr.io/yourorg/csq-app:latest
-docker push ghcr.io/yourorg/csq-api:latest
-docker push ghcr.io/yourorg/csq-worker:latest
-docker push ghcr.io/yourorg/csq-nginx:latest
+docker build -f docker/Dockerfile --target dashboard -t ghcr.io/yourorg/attcos-app:latest .
+docker build -f docker/Dockerfile --target api -t ghcr.io/yourorg/attcos-api:latest .
+docker build -f docker/Dockerfile --target worker -t ghcr.io/yourorg/attcos-worker:latest .
+docker build -f docker/nginx/Dockerfile -t ghcr.io/yourorg/attcos-nginx:latest docker/nginx/
+docker push ghcr.io/yourorg/attcos-app:latest
+docker push ghcr.io/yourorg/attcos-api:latest
+docker push ghcr.io/yourorg/attcos-worker:latest
+docker push ghcr.io/yourorg/attcos-nginx:latest
 ```
 
 ### 2. Prepare the environment
@@ -26,7 +26,7 @@ docker push ghcr.io/yourorg/csq-nginx:latest
 Clone the repo onto the VPS and create the production env file:
 
 ```bash
-git clone <your-repo-url> /opt/csq && cd /opt/csq
+git clone <your-repo-url> /opt/attcos && cd /opt/attcos
 cp apps/dashboard/.env.production.example .env.production
 ```
 
@@ -36,7 +36,7 @@ Edit `.env.production` and fill in:
 - **`NEXTAUTH_URL`** — your domain, e.g. `https://umkm.example.com`.
 - **`NEXTAUTH_SECRET`** — generate with `openssl rand -base64 32`.
 - **`CERT_DOMAIN`** — the same domain, e.g. `umkm.example.com`.
-- **`CSQ_APP_IMAGE`** / **`CSQ_API_IMAGE`** / **`CSQ_WORKER_IMAGE`** / **`CSQ_NGINX_IMAGE`** — the registry image names you pushed in step 1.
+- **`ATTCOS_APP_IMAGE`** / **`ATTCOS_API_IMAGE`** / **`ATTCOS_WORKER_IMAGE`** / **`ATTCOS_NGINX_IMAGE`** — the registry image names you pushed in step 1.
 - **`API_JWT_SECRET`** — signs the `/api/v1` user access JWTs. Generate with `openssl rand -base64 32`.
 - **`API_SERVICE_TOKEN`** — the shared token the dashboard BFF sends to the api service. Generate a long random string; the api accepts it via `API_SERVICE_TOKENS`.
 - **`LLM_API_KEY`** / **`LLM_BASE_URL`** / **`LLM_CHAT_MODEL`** — any OpenAI-compatible LLM provider. Serves the agent loop, scenario AI node, and embeddings.
@@ -100,7 +100,7 @@ Back up the database daily (Mode A self-hosted; for managed Postgres use the pro
 
 ```bash
 docker compose --env-file .env.production exec -T postgres \
-  pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > /opt/backups/csq-$(date +%F).sql.gz
+  pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > /opt/backups/attcos-$(date +%F).sql.gz
 ```
 
 Schedule it with cron and copy the dumps off the host.

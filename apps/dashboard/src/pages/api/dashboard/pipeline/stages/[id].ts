@@ -1,11 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { requireFeatureApi } from "@csq/core/lib/feature-guard";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { requireTenant, respondError, strQuery } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import prisma from "@csq/core/lib/db";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { requireTenant, respondError, strQuery } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import prisma from "@attcos/core/lib/db";
 import type { StageKind } from "@prisma/client";
 
 // PUT  /api/dashboard/pipeline/stages/[id] - update name/order/winProbability/

@@ -17,7 +17,7 @@ import {
   Sparkle,
   Trash,
 } from "@phosphor-icons/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
@@ -551,7 +551,7 @@ export default function AgentsPage() {
                   className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm leading-relaxed text-slate-900 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-600/15"
                 />
                 <p className="mt-1.5 text-xs text-slate-400">
-                  Guardrail keamanan CSQ aktif secara otomatis untuk mencegah kebocoran prompt internal dan halusinasi harga.
+                  Guardrail keamanan ATTCos aktif secara otomatis untuk mencegah kebocoran prompt internal dan halusinasi harga.
                 </p>
               </div>
             </div>

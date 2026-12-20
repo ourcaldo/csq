@@ -7,7 +7,7 @@ import {
   type SignalDataTypeMap,
   type SignalDataSet,
 } from "@whiskeysockets/baileys";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 
 // Database-backed Baileys auth state - mirrors useMultiFileAuthState but
 // stores the creds + keys in Postgres (BaileysAuth table) instead of the

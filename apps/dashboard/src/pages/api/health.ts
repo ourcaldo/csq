@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
-import { registerScenarioEngine } from "@csq/core/lib/scenario-engine";
+import prisma from "@attcos/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { registerScenarioEngine } from "@attcos/core/lib/scenario-engine";
 
 // Liveness + DB connectivity check for the production compose healthcheck
 // and load balancer probes. Unauthenticated by design.

@@ -1,10 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { requireFeatureApi } from "@csq/core/lib/feature-guard";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { funnelCounts } from "@csq/core/lib/pipeline";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { funnelCounts } from "@attcos/core/lib/pipeline";
 
 // GET /api/dashboard/pipeline/funnel - per-stage deal counts (+ stage metadata)
 // for the funnel cone view and conversion rates. Any authenticated member.

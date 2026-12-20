@@ -1,6 +1,6 @@
 // Skeleton shimmer for loading states. `rows` renders a table-shaped stack;
 // otherwise renders `count` generic bars.
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 type LoadingSkeletonProps = {
   rows?: number;

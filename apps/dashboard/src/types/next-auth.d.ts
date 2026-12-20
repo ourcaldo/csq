@@ -1,5 +1,5 @@
 import type { DefaultSession } from "next-auth";
-import type { PermissionKey } from "@csq/core/lib/permissions-catalog";
+import type { PermissionKey } from "@attcos/core/lib/permissions-catalog";
 
 // Augment NextAuth types so the session carries id + tenant + the PRD 29
 // realm fields. v4's Session.user is DefaultSession["user"]

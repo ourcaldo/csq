@@ -1,5 +1,5 @@
-import prisma from "@csq/core/lib/db";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
+import prisma from "@attcos/core/lib/db";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
 
 // PRD 14 amendment 2026-11-28: total media bytes per tenant, capped by
 // Plan.mediaBytesLimit (NULL = unlimited; Free = 500 MB). Called from the

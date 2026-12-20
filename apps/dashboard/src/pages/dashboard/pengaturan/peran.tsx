@@ -17,7 +17,7 @@ import {
   TrashSimple,
   UsersThree,
 } from "@phosphor-icons/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import {
   ALL_KEYS,
   FEATURE_GROUPS,
@@ -27,12 +27,12 @@ import {
   type FeatureLevel,
   type PermissionFeature,
   type PermissionKey,
-} from "@csq/core/lib/permissions-catalog";
+} from "@attcos/core/lib/permissions-catalog";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
 import { SettingsShell } from "@/components/dashboard/settings/settings-shell";
 import { ReadOnlyBanner, useCanEdit } from "@/components/dashboard/settings/settings-access";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 type RoleItem = {
   id: string;

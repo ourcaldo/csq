@@ -26,7 +26,7 @@ import {
   List,
   SignOut,
 } from "@phosphor-icons/react";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 import { ConfirmDialogHost } from "@/components/confirm-dialog";
 import { ToastHost } from "@/components/toast";
 import { Skeleton } from "@/components/console";
@@ -171,8 +171,8 @@ export function AdminShell({ title, children }: { title: string; children: React
   return (
     <div className="min-h-screen bg-background text-slate-900 selection:bg-emerald-100 selection:text-emerald-950">
       <Head>
-        <title>{title} - CSQ Admin Console</title>
-        <meta name="description" content="CSQ platform operator console - tenant, plan, and operations management." />
+        <title>{title} - ATTCos Admin Console</title>
+        <meta name="description" content="ATTCos platform operator console - tenant, plan, and operations management." />
         <meta name="robots" content="noindex,nofollow" />
       </Head>
 
@@ -194,7 +194,7 @@ export function AdminShell({ title, children }: { title: string; children: React
               <ChatCircleDots size={17} weight="fill" />
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-lg font-bold tracking-tight">CSQ</span>
+              <span className="text-lg font-bold tracking-tight">ATTCos</span>
               <span className="rounded border border-slate-200 bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-600">
                 Admin
               </span>

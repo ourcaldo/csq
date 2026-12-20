@@ -10,12 +10,12 @@ import { useSession } from "next-auth/react";
 import { Checks, WhatsappLogo } from "@phosphor-icons/react";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import type { Category, Contact, ListResult, Tag } from "@csq/core/types/dashboard";
-import type { CampaignRow } from "@csq/core/types/campaign";
-import { Button } from "@csq/ui/components/ui/button";
+import type { Category, Contact, ListResult, Tag } from "@attcos/core/types/dashboard";
+import type { CampaignRow } from "@attcos/core/types/campaign";
+import { Button } from "@attcos/ui/components/ui/button";
 import { StateNotice } from "@/components/dashboard/state-notice";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 import {
   CampaignWizardForm,
   type MessageTemplateRow,

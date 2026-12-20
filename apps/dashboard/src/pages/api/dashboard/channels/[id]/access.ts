@@ -1,11 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession, requireOwner } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { logHuman } from "@csq/core/lib/audit";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { requireTenant, respondError, strQuery } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requireOwner } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { logHuman } from "@attcos/core/lib/audit";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { requireTenant, respondError, strQuery } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
 // PRD 29 section 6 - per-channel access grants. Owner-only CRUD (the grant
 // UI lives on the Saluran page). GET lists the channel's grants with the

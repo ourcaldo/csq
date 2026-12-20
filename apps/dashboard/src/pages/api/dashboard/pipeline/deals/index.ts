@@ -1,25 +1,25 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { requireFeatureApi } from "@csq/core/lib/feature-guard";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import {
   requireTenant,
   respondError,
   strQuery,
   paginate,
   HttpError,
-} from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { listDealsForKanban } from "@csq/core/lib/pipeline";
-import { createLead } from "@csq/core/lib/inbox";
-import { getPnForLid } from "@csq/core/lib/baileys-auth-db";
+} from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { listDealsForKanban } from "@attcos/core/lib/pipeline";
+import { createLead } from "@attcos/core/lib/inbox";
+import { getPnForLid } from "@attcos/core/lib/baileys-auth-db";
 import type {
   PipelineBoardResult,
   PipelineDeal,
-} from "@csq/core/types/pipeline";
+} from "@attcos/core/types/pipeline";
 
 // GET /api/dashboard/pipeline/deals - one stage's cards for the kanban board:
 // serialized PipelineDeal rows (last message, unread, tags, value) + the

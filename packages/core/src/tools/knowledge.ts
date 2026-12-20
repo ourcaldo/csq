@@ -1,8 +1,8 @@
 ﻿import { z } from "zod";
 import type { Knowledge } from "@prisma/client";
-import type { ToolDefinition, ToolResult } from "@csq/core/types/tools";
-import { findSimilar } from "@csq/core/lib/vector";
-import { embed, isEmbeddingsConfigured } from "@csq/core/services/embeddings";
+import type { ToolDefinition, ToolResult } from "@attcos/core/types/tools";
+import { findSimilar } from "@attcos/core/lib/vector";
+import { embed, isEmbeddingsConfigured } from "@attcos/core/services/embeddings";
 
 // knowledge.search - allowed by default (read-only). Generates a query
 // embedding server-side from `query` via the configured embedding provider, then runs pgvector

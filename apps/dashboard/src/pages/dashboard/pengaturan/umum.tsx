@@ -7,9 +7,9 @@ import type { FormEvent } from "react";
 import type { GetServerSideProps } from "next";
 import { useSession } from "next-auth/react";
 import { Copy } from "@phosphor-icons/react";
-import { withAuth, getSSRSession } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
+import { withAuth, getSSRSession } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
 import { SettingsShell } from "@/components/dashboard/settings/settings-shell";
@@ -151,7 +151,7 @@ export default function PengaturanUmumPage({
           <div className="md:col-span-4">
             <span className="text-xs font-semibold text-slate-900">Logo Usaha</span>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">
-              Ditampilkan pada pengaturan workspace. Jika tidak diatur, logo CSQ bawaan yang dipakai.
+              Ditampilkan pada pengaturan workspace. Jika tidak diatur, logo ATTCos bawaan yang dipakai.
               JPEG/PNG/WebP, maksimal 2 MB.
             </p>
           </div>
@@ -358,7 +358,7 @@ export default function PengaturanUmumPage({
             <p className="mt-1 text-xs leading-relaxed text-slate-500">
               Notifikasi browser muncul saat pelanggan mengirim pesan, walau
               dashboard ditutup. Suara memakai bunyi bawaan perangkat. Di
-              iPhone, pasang CSQ ke layar utama agar notifikasi tersedia.
+              iPhone, pasang ATTCos ke layar utama agar notifikasi tersedia.
             </p>
           </div>
           <div className="md:col-span-8">
@@ -423,7 +423,7 @@ function NotificationPrefsRow() {
       )}
       {permission === "denied" && (
         <p className="text-[11px] text-red-600">
-          Notifikasi diblokir browser. Izinkan CSQ di pengaturan situs (ikon
+          Notifikasi diblokir browser. Izinkan ATTCos di pengaturan situs (ikon
           kunci di address bar) untuk menerima notifikasi.
         </p>
       )}

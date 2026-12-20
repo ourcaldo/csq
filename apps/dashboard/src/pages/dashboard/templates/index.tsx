@@ -18,17 +18,17 @@ import {
   WhatsappLogo,
   X,
 } from "@phosphor-icons/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend, ApiError } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import type { MessageTemplate } from "@csq/core/lib/message-templates";
+import type { MessageTemplate } from "@attcos/core/lib/message-templates";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 // Template Pesan - redesign 2026-11-18 (docs/demo/new/
-// template_pesan_csq_message_templates.html): metric cards, kind filter tabs
-// (Semua/CSQ/Meta) + search, card grid with system-key badges and live
+// template_pesan_attcos_message_templates.html): metric cards, kind filter tabs
+// (Semua/ATTCos/Meta) + search, card grid with system-key badges and live
 // previews, slide-over form drawer with jenis selector + key picker + char
 // counter + WhatsApp bubble preview, delete confirm drawer, staff read-only
 // notice. Wired to the existing /api/dashboard/templates routes.
@@ -58,7 +58,7 @@ export default function TemplatesPage() {
   const systemKeys = data?.systemKeys ?? [];
 
   // ── View state ──
-  const [kindFilter, setKindFilter] = useState<"ALL" | "CSQ" | "META">("ALL");
+  const [kindFilter, setKindFilter] = useState<"ALL" | "ATTCos" | "META">("ALL");
   const [search, setSearch] = useState("");
 
   const filtered = useMemo(() => {
@@ -77,7 +77,7 @@ export default function TemplatesPage() {
 
   const stats = {
     total: templates.length,
-    csq: templates.filter((t) => t.kind === "CSQ").length,
+    attcos: templates.filter((t) => t.kind === "ATTCos").length,
     meta: templates.filter((t) => t.kind === "META").length,
   };
 
@@ -121,7 +121,7 @@ export default function TemplatesPage() {
     }
   }
 
-  // Form state (internal quick message / CSQ only)
+  // Form state (internal quick message / ATTCos only)
   const [keyOption, setKeyOption] = useState("custom");
   const [customKey, setCustomKey] = useState("");
   const [label, setLabel] = useState("");
@@ -129,11 +129,11 @@ export default function TemplatesPage() {
 
   const selectedSys = systemKeys.find((k) => `sys:${k.key}` === keyOption);
   const usedKeys = templates
-    .filter((t) => t.kind === "CSQ" && t.id !== editing?.id)
+    .filter((t) => t.kind === "ATTCos" && t.id !== editing?.id)
     .map((t) => t.key);
 
   function openForm(t: MessageTemplate | null) {
-    if (t && t.kind !== "CSQ") return;
+    if (t && t.kind !== "ATTCos") return;
     setEditing(t);
     setDrawerError(null);
     if (t) {
@@ -198,7 +198,7 @@ export default function TemplatesPage() {
       return;
     }
     const dup = templates.find(
-      (t) => t.key === key && t.kind === "CSQ" && t.id !== editing?.id
+      (t) => t.key === key && t.kind === "ATTCos" && t.id !== editing?.id
     );
     if (dup) {
       setDrawerError("Template dengan fungsi yang sama sudah ada.");
@@ -209,17 +209,17 @@ export default function TemplatesPage() {
       const payload = {
         key,
         label: label.trim(),
-        kind: "CSQ" as const,
+        kind: "ATTCos" as const,
         body: body.trim(),
       };
       if (editing) {
-        // Replace-list semantics on the API: PUT receives CSQ entries only;
+        // Replace-list semantics on the API: PUT receives ATTCos entries only;
         // the server preserves META entries owned by Meta sync.
-        const nextCsq = templates
-          .filter((t) => t.kind === "CSQ")
+        const nextAttcos = templates
+          .filter((t) => t.kind === "ATTCos")
           .filter((t) => !(t.key === payload.key && t.id !== editing.id))
           .map((t) => (t.id === editing.id ? { ...t, ...payload } : t));
-        await apiSend("/api/dashboard/templates", "PUT", nextCsq);
+        await apiSend("/api/dashboard/templates", "PUT", nextAttcos);
         showToast("Perubahan template disimpan");
       } else {
         await apiSend("/api/dashboard/templates", "POST", payload);
@@ -355,8 +355,8 @@ export default function TemplatesPage() {
             />
             <StatCard
               label="Internal (Quick Message)"
-              value={stats.csq}
-              badge={<span className="rounded bg-green-50 px-1.5 py-0.5 text-[10px] font-semibold text-green-700">CSQ</span>}
+              value={stats.attcos}
+              badge={<span className="rounded bg-green-50 px-1.5 py-0.5 text-[10px] font-semibold text-green-700">ATTCos</span>}
             />
             <StatCard
               label="Meta (Tersinkron)"
@@ -371,7 +371,7 @@ export default function TemplatesPage() {
               {(
                 [
                   ["ALL", "Semua"],
-                  ["CSQ", "Internal (Quick Message)"],
+                  ["ATTCos", "Internal (Quick Message)"],
                   ["META", "Meta (Tersinkron)"],
                 ] as const
               ).map(([k, l]) => (
@@ -449,7 +449,7 @@ export default function TemplatesPage() {
                           : "border-green-200/70 bg-green-50 text-green-700"
                       )}
                     >
-                      {isMeta ? "Meta" : "CSQ"}
+                      {isMeta ? "Meta" : "ATTCos"}
                     </span>
                   </div>
                   {sys && (
@@ -601,7 +601,7 @@ export default function TemplatesPage() {
               />
             </div>
 
-            {/* CSQ body */}
+            {/* ATTCos body */}
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <label className="block text-xs font-medium text-slate-700">Isi Pesan</label>

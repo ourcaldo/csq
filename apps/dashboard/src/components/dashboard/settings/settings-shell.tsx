@@ -1,5 +1,5 @@
 // Dedicated settings workspace layout (PRD 28 follow-up, owner request
-// 2026-11-21, reference docs/demo/pengaturan_workspace_csq_enterprise (1).html):
+// 2026-11-21, reference docs/demo/pengaturan_workspace_attcos_enterprise (1).html):
 // a SEPARATE page style from the main dashboard - its own left sidebar with
 // "Kembali ke Aplikasi", categorized section nav with status indicators,
 // and a top bar with breadcrumb + quick-jump search. Each section renders
@@ -25,8 +25,8 @@ import {
   ChatCircleDots,
   HardDrive,
 } from "@phosphor-icons/react";
-import { cn } from "@csq/ui/lib/utils";
-import { Seo } from "@csq/ui/components/seo";
+import { cn } from "@attcos/ui/lib/utils";
+import { Seo } from "@attcos/ui/components/seo";
 import { useApi } from "@/hooks/use-api";
 import { NotificationsProvider } from "@/components/dashboard/notifications/notifications-context";
 
@@ -84,7 +84,7 @@ function jumpTarget(q: string): SettingsSectionKey | null {
 }
 
 // Business logo resolver: the tenant's uploaded logo (MediaAsset) or the
-// default CSQ logo tile when unset.
+// default ATTCos logo tile when unset.
 function OrgLogo({ size = 28 }: { size?: number }) {
   const { data: tenant } = useApi<{ logoMediaId: string | null }>("/api/dashboard/tenant");
   if (tenant?.logoMediaId) {

@@ -1,12 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession } from "@csq/core/lib/auth";
-import { canManageChannel } from "@csq/core/lib/channel-access";
-import prisma from "@csq/core/lib/db";
-import { enqueueOutbound, awaitOutbound } from "@csq/core/lib/outbox";
-import { requireTenant, respondError, strQuery } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession } from "@attcos/core/lib/auth";
+import { canManageChannel } from "@attcos/core/lib/channel-access";
+import prisma from "@attcos/core/lib/db";
+import { enqueueOutbound, awaitOutbound } from "@attcos/core/lib/outbox";
+import { requireTenant, respondError, strQuery } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
 // Test a channel by sending a small text to a given number via the channel's
 // provider. OWNER-only, tenant-scoped (plan 7.5). Useful to confirm Cloud API
@@ -55,7 +55,7 @@ export default async function handler(
         tenantId,
         channelId: channel.id,
         to: parsed.data.to,
-        body: "Test dari CSQ dashboard ✅ - channel aktif.",
+        body: "Test dari ATTCos dashboard ✅ - channel aktif.",
         source: "TEST",
       });
       const result = await awaitOutbound(outboxId);

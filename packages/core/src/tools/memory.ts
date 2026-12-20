@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
-import type { ToolDefinition, ToolResult } from "@csq/core/types/tools";
+import type { ToolDefinition, ToolResult } from "@attcos/core/types/tools";
 
 // memory.* tools (G4). The Memory model stores per-(tenant, agent) facts the
 // agent can recall across turns - the continuity layer beyond the chat history

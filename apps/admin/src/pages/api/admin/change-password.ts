@@ -1,10 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
-import { hashPassword, verifyPassword } from "@csq/core/lib/password";
+import { hashPassword, verifyPassword } from "@attcos/core/lib/password";
 import { z } from "zod";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
 
 // Operator self-service password change (audit 2026-11-29 M25). The
 // current password is always verified first. AdminUser has no

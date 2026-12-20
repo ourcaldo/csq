@@ -1,11 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession } from "@csq/core/lib/auth";
-import { canManageChannel } from "@csq/core/lib/channel-access";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError, strQuery } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { channelCommandResultSchema } from "@csq/core/types/channel-queue";
+import { getAuthSession } from "@attcos/core/lib/auth";
+import { canManageChannel } from "@attcos/core/lib/channel-access";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError, strQuery } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { channelCommandResultSchema } from "@attcos/core/types/channel-queue";
 
 // Live QR + open state for a Baileys channel (the Saluran page polls this
 // while a QR is showing). OWNER-only: the QR is a login secret. Baileys

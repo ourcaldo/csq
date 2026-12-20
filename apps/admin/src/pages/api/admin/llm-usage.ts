@@ -1,9 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Prisma } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin } from "@/lib/admin-auth";
-import { systemRaw, withSystemContext } from "@csq/core/lib/tenant-context";
+import { systemRaw, withSystemContext } from "@attcos/core/lib/tenant-context";
 
 // LLM usage and cost (PRD 33): platform aggregates for /admin/llm-usage.
 // Cost figures come from the per-row write-time snapshots (costUsd,

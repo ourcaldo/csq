@@ -1,6 +1,6 @@
 import type { Knowledge } from "@prisma/client";
-import { upsertEmbedding } from "@csq/core/lib/vector";
-import { embed, isEmbeddingsConfigured } from "@csq/core/services/embeddings";
+import { upsertEmbedding } from "@attcos/core/lib/vector";
+import { embed, isEmbeddingsConfigured } from "@attcos/core/services/embeddings";
 
 // PRD 31: embedding input for a knowledge row is the pair text plus its
 // category. One row = one vector (KnowledgeEmbedding is 1:1 per row), which

@@ -94,7 +94,7 @@ remotely (they fixed the favicon-jacking case in 0.7.9).
 
 GPL-2.0-or-later. SaaS/hosted use without redistribution: fine. Distributing
 a modified Pursae binary: source must be published. Embedding it into a
-proprietary product (e.g. shipping it inside CSQ): viral, not acceptable
+proprietary product (e.g. shipping it inside ATTCos): viral, not acceptable
 without GPL-compliance planning. Clean separation (own process, HTTP between
 systems) avoids the copyleft reach.
 
@@ -119,7 +119,7 @@ self-reported; no third-party numbers exist yet.
 5. Unknown team size, funding, and 1.0 roadmap; "WordPress" trademark is
    not theirs (they note non-affiliation).
 
-## Fit for Attcos / CSQ
+## Fit for Attcos / ATTCos
 
 - **attcos.com marketing site: not now.** The Next.js landing is built, fast,
   and under our control. Migrating it to a pre-1.0 CMS with GPL terms and
@@ -130,7 +130,7 @@ self-reported; no third-party numbers exist yet.
   Web Builder is exactly the kind of agent-editable site our stack likes, but
   a move means rebuilding designs in Pursae's builder, not importing
   Elementor.
-- **Inside the CSQ product: no.** GPL + Go + a different data model; also it
+- **Inside the ATTCos product: no.** GPL + Go + a different data model; also it
   would replace, not complement, our own dashboard/worker split.
 - **As architecture reference: yes, several ideas are worth stealing**:
   signed-package update channel with a compiled-in root key, Wasm sandbox

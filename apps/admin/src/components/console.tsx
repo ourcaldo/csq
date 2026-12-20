@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 // Console primitives for the "Enterprise Control Plane" direction
 // (owner-approved template 2026-11-22): white canvas, hairline slate rules,
 // mono numerals in divided telemetry strips, emerald as the single action
 // color. Ported 1:1 from
-// docs/demo/csq_admin_console_enterprise_control_plane.html.
+// docs/demo/attcos_admin_console_enterprise_control_plane.html.
 
 export function StatusLabel({
   tone,

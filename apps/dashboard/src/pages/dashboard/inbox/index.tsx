@@ -7,21 +7,21 @@ import type { ChangeEvent } from "react";
 import type { GetServerSideProps } from "next";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend, ApiError } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
 import { usePolledApi } from "@/hooks/use-polled-api";
-import type { ListResult, Tag } from "@csq/core/types/dashboard";
-import type { ConversationListItem } from "@csq/core/types/inbox";
+import type { ListResult, Tag } from "@attcos/core/types/dashboard";
+import type { ConversationListItem } from "@attcos/core/types/inbox";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { ConversationList } from "@/components/dashboard/inbox/conversation-list";
 import { ChatPanel } from "@/components/dashboard/inbox/chat-panel";
 import { ContactDetails } from "@/components/dashboard/inbox/contact-details";
-import { Select } from "@csq/ui/components/ui/select";
-import { Dialog } from "@csq/ui/components/ui/dialog";
-import { Input } from "@csq/ui/components/ui/input";
-import { Label } from "@csq/ui/components/ui/label";
-import { Button } from "@csq/ui/components/ui/button";
+import { Select } from "@attcos/ui/components/ui/select";
+import { Dialog } from "@attcos/ui/components/ui/dialog";
+import { Input } from "@attcos/ui/components/ui/input";
+import { Label } from "@attcos/ui/components/ui/label";
+import { Button } from "@attcos/ui/components/ui/button";
 
 type Tab = "assigned" | "unassigned";
 
@@ -94,7 +94,7 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
         .then(() => {
           refresh();
           // PRD 30: clear this conversation from the bell feed.
-          window.dispatchEvent(new Event("csq-notifications-refresh"));
+          window.dispatchEvent(new Event("attcos-notifications-refresh"));
         })
         .catch(() => undefined);
     }
@@ -180,7 +180,7 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
       () => {
         refresh();
         // PRD 30: clear this conversation from the bell feed.
-        window.dispatchEvent(new Event("csq-notifications-refresh"));
+        window.dispatchEvent(new Event("attcos-notifications-refresh"));
       }
     );
   }

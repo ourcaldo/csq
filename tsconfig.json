@@ -4,8 +4,8 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./apps/dashboard/src/*"],
-      "@csq/core/*": ["./packages/core/src/*"],
-      "@csq/ui/*": ["./packages/ui/src/*"]
+      "@attcos/core/*": ["./packages/core/src/*"],
+      "@attcos/ui/*": ["./packages/ui/src/*"]
     }
   }
 }

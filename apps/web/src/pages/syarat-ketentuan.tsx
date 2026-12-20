@@ -1,4 +1,4 @@
-// Syarat dan Ketentuan (ToS) for Attcos. Drafted with the
+// Syarat dan Ketentuan (ToS) for ATTCos. Drafted with the
 // terms-of-service-generator skill (lawve-ai template + consumer-fairness
 // scanner) and localized to Indonesian law: UU ITE, UU PDP No. 27/2022, UU
 // Perlindungan Konsumen No. 8/1999. Grounded in what the product actually
@@ -9,7 +9,7 @@ import { LegalPage } from "@/components/legal";
 import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 
 const DESCRIPTION =
-  "Syarat dan Ketentuan Attcos: akun, kanal WhatsApp, batasan agent AI, langganan dan pembayaran, ketersediaan layanan, kekayaan intelektual, penghentian, dan penyelesaian sengketa.";
+  "Syarat dan Ketentuan ATTCos: akun, kanal WhatsApp, batasan agent AI, langganan dan pembayaran, ketersediaan layanan, kekayaan intelektual, penghentian, dan penyelesaian sengketa.";
 
 function paras(list: string[]): ReactNode {
   return <>{list.map((t, i) => <p key={i}>{t}</p>)}</>;
@@ -20,14 +20,14 @@ export default function TermsPage() {
     <LegalPage
       kicker="Legal"
       title="Syarat dan Ketentuan"
-      lede="Ketentuan ini mengatur penggunaan situs dan layanan Attcos. Dengan mendaftar, mengakses dashboard, atau menggunakan layanan, Anda menyetujui ketentuan ini beserta Kebijakan Privasi dan Kebijakan Refund yang menjadi bagian tidak terpisahkan."
+      lede="Ketentuan ini mengatur penggunaan situs dan layanan ATTCos. Dengan mendaftar, mengakses dashboard, atau menggunakan layanan, Anda menyetujui ketentuan ini beserta Kebijakan Privasi dan Kebijakan Refund yang menjadi bagian tidak terpisahkan."
       description={DESCRIPTION}
       path="/syarat-ketentuan"
       sections={[
         {
           title: "1. Pendahuluan dan penerimaan ketentuan",
           body: paras([
-            "Situs, dashboard, dan layanan Attcos (secara bersama disebut \"Layanan\") dioperasikan oleh " + OPERATOR_NAME + " (\"kami\", \"milik kami\"). Ketentuan ini merupakan perjanjian yang mengikat antara Anda, baik secara pribadi maupun atas nama badan usaha yang Anda wakili, dengan kami.",
+            "Situs, dashboard, dan layanan ATTCos (secara bersama disebut \"Layanan\") dioperasikan oleh " + OPERATOR_NAME + " (\"kami\", \"milik kami\"). Ketentuan ini merupakan perjanjian yang mengikat antara Anda, baik secara pribadi maupun atas nama badan usaha yang Anda wakili, dengan kami.",
             "Dengan membuat akun, mencentang kotak persetujuan, atau menggunakan Layanan, Anda menyatakan telah membaca, memahami, dan menyetujui ketentuan ini. Jika Anda tidak setuju, jangan gunakan Layanan.",
             "Anda menyatakan bahwa Anda berusia minimal 18 tahun dan memiliki kewenangan hukum untuk mengikat diri Anda atau badan usaha yang Anda wakili. Jika Anda menggunakan Layanan untuk badan usaha, \"Anda\" mencakup badan usaha tersebut beserta seluruh pengguna yang Anda undang.",
             "Layanan dapat menyertakan ketentuan tambahan untuk fitur tertentu, misalnya ketentuan penggunaan kanal WhatsApp atau program uji coba. Ketentuan tambahan tersebut berlaku sebagai bagian dari ketentuan ini.",
@@ -37,8 +37,8 @@ export default function TermsPage() {
           title: "2. Definisi",
           body: (
             <ul className="list-disc space-y-1.5 pl-5 text-sm md:text-base">
-              <li><strong className="text-slate-900">Attcos</strong>: platform agen AI untuk operasi pelanggan, termasuk dashboard, agent, inbox, kampanye, skenario, dan integrasi kanal.</li>
-              <li><strong className="text-slate-900">Workspace</strong>: ruang kerja milik satu badan usaha di dalam Attcos, berisi pengguna, agent, kanal, dan data bisnis.</li>
+              <li><strong className="text-slate-900">ATTCos</strong>: platform agen AI untuk operasi pelanggan, termasuk dashboard, agent, inbox, kampanye, skenario, dan integrasi kanal.</li>
+              <li><strong className="text-slate-900">Workspace</strong>: ruang kerja milik satu badan usaha di dalam ATTCos, berisi pengguna, agent, kanal, dan data bisnis.</li>
               <li><strong className="text-slate-900">Agent AI</strong>: program otomatis yang menjawab pelanggan berdasarkan data dan aturan yang Anda konfigurasi.</li>
               <li><strong className="text-slate-900">Data Bisnis</strong>: produk, harga, stok, FAQ, kebijakan, dan dokumen lain yang Anda unggah atau sambungkan.</li>
               <li><strong className="text-slate-900">Data Pelanggan</strong>: pesan, nomor, nama, dan lampiran dari pelanggan yang berkomunikasi melalui kanal yang Anda sambungkan.</li>
@@ -48,10 +48,10 @@ export default function TermsPage() {
           ),
         },
         {
-          title: "3. Layanan Attcos",
+          title: "3. Layanan ATTCos",
           body: paras([
-            "Attcos membantu badan usaha melayani pelanggan di WhatsApp menggunakan agen AI yang membaca Data Bisnis Anda. Layanan mencakup dashboard, inbox bersama, pengaturan izin per aksi, pencatatan audit, kampanye, dan pengelolaan pengetahuan dari input manual atau unggahan dokumen.",
-            "Attcos tersedia dalam dua model: (a) hosted, yaitu Layanan yang kami jalankan untuk Anda; dan (b) self-host, yaitu perangkat lunak yang Anda pasang dan jalankan pada server Anda sendiri. Pada model self-host, ketersediaan, keamanan infrastruktur, dan pencadangan data sepenuhnya menjadi tanggung jawab Anda.",
+            "ATTCos membantu badan usaha melayani pelanggan di WhatsApp menggunakan agen AI yang membaca Data Bisnis Anda. Layanan mencakup dashboard, inbox bersama, pengaturan izin per aksi, pencatatan audit, kampanye, dan pengelolaan pengetahuan dari input manual atau unggahan dokumen.",
+            "ATTCos tersedia dalam dua model: (a) hosted, yaitu Layanan yang kami jalankan untuk Anda; dan (b) self-host, yaitu perangkat lunak yang Anda pasang dan jalankan pada server Anda sendiri. Pada model self-host, ketersediaan, keamanan infrastruktur, dan pencadangan data sepenuhnya menjadi tanggung jawab Anda.",
             "Kami dapat menambah, mengubah, atau menghentikan fitur dari waktu ke waktu. Fitur yang ditandai uji coba atau beta dapat berubah atau dihentikan tanpa jaminan keberlanjutan.",
           ]),
         },
@@ -85,16 +85,16 @@ export default function TermsPage() {
         {
           title: "6. Kanal WhatsApp dan layanan pihak ketiga",
           body: paras([
-            "Attcos terhubung dengan layanan pihak ketiga yang memiliki ketentuan sendiri, antara lain WhatsApp Cloud API dari Meta, penyedia model AI, dan pemroses pembayaran. Penggunaan layanan pihak ketiga tersebut tunduk pada ketentuan masing-masing penyedia, dan Anda bertanggung jawab mematuhinya.",
+            "ATTCos terhubung dengan layanan pihak ketiga yang memiliki ketentuan sendiri, antara lain WhatsApp Cloud API dari Meta, penyedia model AI, dan pemroses pembayaran. Penggunaan layanan pihak ketiga tersebut tunduk pada ketentuan masing-masing penyedia, dan Anda bertanggung jawab mematuhinya.",
             "Untuk WhatsApp Cloud API, Anda wajib memiliki akun WhatsApp Business yang sah dan mematuhi kebijakan Meta, termasuk aturan jendela balasan 24 jam, persetujuan penerima untuk pesan templat, dan kebijakan konten. Pelanggaran dapat menyebabkan pembatasan atau pemblokiran nomor oleh Meta, yang berada di luar kendali kami.",
-            "Untuk kanal Baileys yang menggunakan nomor pribadi, Anda memahami dan menerima risiko pemblokiran nomor oleh WhatsApp. Attcos menyediakan opsi ini sebagai alternatif dengan peringatan yang jelas; keputusan penggunaan dan risikonya sepenuhnya milik Anda.",
+            "Untuk kanal Baileys yang menggunakan nomor pribadi, Anda memahami dan menerima risiko pemblokiran nomor oleh WhatsApp. ATTCos menyediakan opsi ini sebagai alternatif dengan peringatan yang jelas; keputusan penggunaan dan risikonya sepenuhnya milik Anda.",
             "Kami tidak mengendalikan dan tidak bertanggung jawab atas perubahan kebijakan, gangguan, atau penghentian layanan pihak ketiga yang memengaruhi Layanan.",
           ]),
         },
         {
           title: "7. Agent AI, batasannya, dan tanggung jawab Anda",
           body: paras([
-            "Agent AI membaca Data Bisnis dan menjawab pelanggan secara otomatis. Desain keamanan Attcos adalah: membaca secara default, menulis hanya dengan izin per tool, dan aksi sensitif memerlukan persetujuan pemilik Workspace. Setiap aksi yang mengubah data dicatat dalam audit log.",
+            "Agent AI membaca Data Bisnis dan menjawab pelanggan secara otomatis. Desain keamanan ATTCos adalah: membaca secara default, menulis hanya dengan izin per tool, dan aksi sensitif memerlukan persetujuan pemilik Workspace. Setiap aksi yang mengubah data dicatat dalam audit log.",
             "Meskipun demikian, model AI dapat menghasilkan jawaban yang tidak akurat, tidak lengkap, atau tidak sesuai konteks. Anda bertanggung jawab untuk: meninjau dan memperbarui Data Bisnis, mengatur izin dan aturan dengan hati-hati, memantau percakapan, dan mengambil alih dari agent ketika diperlukan.",
             "Agent AI bukan pengganti nasihat hukum, pajak, medis, atau keuangan profesional. Jangan mengandalkan agent untuk mengambil keputusan yang memerlukan penilaian manusia atau memiliki akibat hukum.",
             "Anda bertanggung jawab atas pernyataan dan janji yang disampaikan agent kepada pelanggan Anda, sejauh hal itu timbul dari Data Bisnis dan aturan yang Anda berikan.",
@@ -105,14 +105,14 @@ export default function TermsPage() {
           body: paras([
             "Anda tetap memiliki seluruh hak atas Konten dan Data Bisnis Anda. Kami tidak mengklaim kepemilikan atas Konten Anda.",
             "Anda memberi kami lisensi terbatas, non-eksklusif, dan dapat dicabut untuk menyimpan, memproses, dan menampilkan Konten semata-mata untuk menjalankan Layanan bagi Anda, termasuk meneruskannya kepada pemroses yang tercantum dalam Kebijakan Privasi. Lisensi ini berakhir ketika Konten dihapus atau akun ditutup, kecuali penyimpanan yang diwajibkan hukum.",
-            "Anda menyatakan memiliki hak dan dasar yang sah untuk memproses Data Pelanggan melalui Attcos, termasuk dasar pemrosesan menurut UU PDP No. 27/2022 dan persetujuan pelanggan bila disyaratkan. Anda adalah pengendali data pelanggan Anda; kami bertindak sebagai pemroses sejauh menyangkut Data Pelanggan.",
+            "Anda menyatakan memiliki hak dan dasar yang sah untuk memproses Data Pelanggan melalui ATTCos, termasuk dasar pemrosesan menurut UU PDP No. 27/2022 dan persetujuan pelanggan bila disyaratkan. Anda adalah pengendali data pelanggan Anda; kami bertindak sebagai pemroses sejauh menyangkut Data Pelanggan.",
             "Jika Anda mengirimkan masukan atau saran tentang Layanan, Anda memberi kami izin untuk menggunakannya tanpa kewajiban atribusi atau kompensasi, tanpa mengungkap informasi rahasia Anda.",
           ]),
         },
         {
           title: "9. Paket, langganan, dan pembayaran",
           body: paras([
-            "Attcos menyediakan paket gratis dan paket berbayar bulanan. Harga, kuota, dan fitur setiap paket tercantum pada halaman Harga dan dapat berubah. Perubahan harga berlaku pada periode penagihan berikutnya dan kami beritahukan sebelumnya melalui email atau dashboard.",
+            "ATTCos menyediakan paket gratis dan paket berbayar bulanan. Harga, kuota, dan fitur setiap paket tercantum pada halaman Harga dan dapat berubah. Perubahan harga berlaku pada periode penagihan berikutnya dan kami beritahukan sebelumnya melalui email atau dashboard.",
             "Langganan berbayar diperpanjang otomatis setiap bulan sampai Anda berhenti. Anda dapat berhenti kapan saja melalui dashboard, dan akses tetap berjalan sampai akhir periode yang telah dibayar. Pembatalan tidak memerlukan kontak ke tim kami dan tidak dikenakan biaya.",
             "Pembayaran diproses oleh penyedia pembayaran kami, Polar. Kami tidak menyimpan data kartu Anda. Dengan berlangganan, Anda juga menyetujui ketentuan penyedia pembayaran sejauh relevan dengan transaksi Anda.",
             "Harga yang tercantum belum termasuk pajak yang berlaku. Anda bertanggung jawab atas pajak, retribusi, atau biaya bank yang timbul dari pembayaran, kecuali ditentukan lain oleh hukum.",
@@ -151,9 +151,9 @@ export default function TermsPage() {
         {
           title: "13. Kekayaan intelektual",
           body: paras([
-            "Seluruh hak kekayaan intelektual atas Layanan, termasuk perangkat lunak, desain, merek Attcos, dokumentasi, dan materi pendukung lainnya, dimiliki oleh kami atau pemberi lisensi kami. Ketentuan ini tidak mengalihkan hak kepemilikan apa pun kepada Anda selain hak terbatas untuk menggunakan Layanan.",
+            "Seluruh hak kekayaan intelektual atas Layanan, termasuk perangkat lunak, desain, merek ATTCos, dokumentasi, dan materi pendukung lainnya, dimiliki oleh kami atau pemberi lisensi kami. Ketentuan ini tidak mengalihkan hak kepemilikan apa pun kepada Anda selain hak terbatas untuk menggunakan Layanan.",
             "Selama Langganan aktif dan Anda mematuhi ketentuan ini, kami memberi Anda lisensi terbatas, non-eksklusif, tidak dapat dialihkan, dan dapat dicabut untuk menggunakan Layanan sesuai paket Anda.",
-            "Anda tidak boleh menghapus, menyembunyikan, atau mengubah pemberitahuan hak cipta dan merek pada Layanan, serta tidak boleh menggunakan merek Attcos tanpa persetujuan tertulis kami.",
+            "Anda tidak boleh menghapus, menyembunyikan, atau mengubah pemberitahuan hak cipta dan merek pada Layanan, serta tidak boleh menggunakan merek ATTCos tanpa persetujuan tertulis kami.",
           ]),
         },
         {

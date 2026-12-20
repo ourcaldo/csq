@@ -1,5 +1,5 @@
 ﻿#!/usr/bin/env bash
-# One-shot VPS setup for CSQ on a fresh Ubuntu host
+# One-shot VPS setup for ATTCos on a fresh Ubuntu host
 # (4 vCPU / 4GB RAM / 20GB SSD). Idempotent. Run as root:
 #   bash docker/setup-vps.sh
 #
@@ -7,10 +7,10 @@
 # (the Next.js build will OOM; see docker/Dockerfile header). Prebuild the
 # dashboard, api, worker and nginx images elsewhere (CI or a beefier
 # machine), push them to a registry, and set in .env.production:
-#   CSQ_APP_IMAGE=ghcr.io/yourorg/csq-app:latest
-#   CSQ_API_IMAGE=ghcr.io/yourorg/csq-api:latest
-#   CSQ_WORKER_IMAGE=ghcr.io/yourorg/csq-worker:latest
-#   CSQ_NGINX_IMAGE=ghcr.io/yourorg/csq-nginx:latest
+#   ATTCOS_APP_IMAGE=ghcr.io/yourorg/attcos-app:latest
+#   ATTCOS_API_IMAGE=ghcr.io/yourorg/attcos-api:latest
+#   ATTCOS_WORKER_IMAGE=ghcr.io/yourorg/attcos-worker:latest
+#   ATTCOS_NGINX_IMAGE=ghcr.io/yourorg/attcos-nginx:latest
 # This script runs `docker compose pull` to fetch them.
 #
 # PREREQUISITE - TLS CERT: you MUST run init-certbot.sh BEFORE this script
@@ -69,7 +69,7 @@ fi
 
 cd "$REPO_DIR/docker"
 
-echo "==> Pulling prebuilt images (app=${CSQ_APP_IMAGE:-csq/app:latest}, api=${CSQ_API_IMAGE:-csq/api:latest}, worker=${CSQ_WORKER_IMAGE:-csq/worker:latest}, nginx=${CSQ_NGINX_IMAGE:-csq/nginx:latest})"
+echo "==> Pulling prebuilt images (app=${ATTCOS_APP_IMAGE:-attcos/app:latest}, api=${ATTCOS_API_IMAGE:-attcos/api:latest}, worker=${ATTCOS_WORKER_IMAGE:-attcos/worker:latest}, nginx=${ATTCOS_NGINX_IMAGE:-attcos/nginx:latest})"
 docker compose --env-file "$REPO_DIR/.env.production" pull
 
 echo "==> Starting dashboard + api + worker + postgres + nginx + certbot"

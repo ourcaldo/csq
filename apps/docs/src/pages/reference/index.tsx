@@ -3,7 +3,7 @@ import Link from "next/link";
 import { DocsShell } from "@/components/docs-shell";
 import { getDocsNav, referenceHref, API_BASE_URL } from "@/lib/docs-data";
 import type { DocsNav } from "@/lib/docs-data";
-import { API_OPERATIONS } from "@csq/core/lib/api-contract";
+import { API_OPERATIONS } from "@attcos/core/lib/api-contract";
 
 // API reference overview: endpoints grouped by tag. The data is prepared in
 // getStaticProps as plain objects (the client bundle never sees the contract
@@ -45,7 +45,7 @@ export default function ReferenceIndex({ nav, overview }: Props) {
       nav={nav}
       eyebrow="API reference"
       title="API reference"
-      description={`Every endpoint in the CSQ product API. Base URL: ${API_BASE_URL}`}
+      description={`Every endpoint in the ATTCos product API. Base URL: ${API_BASE_URL}`}
       toc={toc}
     >
       <div className="prose">

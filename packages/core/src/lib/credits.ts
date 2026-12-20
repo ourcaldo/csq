@@ -1,6 +1,6 @@
 import type { AiCreditSource } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
-import { getTenantEntitlements, monthStartUtc } from "@csq/core/lib/entitlements";
+import prisma from "@attcos/core/lib/db";
+import { getTenantEntitlements, monthStartUtc } from "@attcos/core/lib/entitlements";
 
 // AI credit ledger (PRD 14). One row per charged unit, unique per
 // (tenant, source, ref) so retries and double drains cannot double charge.

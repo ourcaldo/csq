@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Kampanye - CSQ (Demo Interaktif)</title>
+<title>Kampanye - ATTCos (Demo Interaktif)</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/@phosphor-icons/web"></script>
 <style>
@@ -18,7 +18,7 @@
 <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform md:translate-x-0">
   <div class="flex h-16 items-center gap-2 border-b border-slate-100 px-6">
     <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-green-600 text-white"><i class="ph-fill ph-chat-circle-dots text-xl"></i></div>
-    <span class="text-xl font-bold tracking-tight text-slate-900">CSQ</span>
+    <span class="text-xl font-bold tracking-tight text-slate-900">ATTCos</span>
   </div>
   <nav class="flex-1 space-y-4 overflow-y-auto px-3 py-4 text-sm">
     <div>
@@ -248,7 +248,7 @@ var contacts = [
 ];
 var templates = [
   { id: "tp1", key: "promo_diskon", label: "Promo Diskon", kind: "META", body: "Promo {nama}! Diskon {diskon}% sampai akhir pekan ini." },
-  { id: "tp2", key: "ucapan_idul", label: "Ucapan Idul Fitri", kind: "CSQ", body: "Selamat Hari Raya Idul Fitri, mohon maaf lahir dan batin!" }
+  { id: "tp2", key: "ucapan_idul", label: "Ucapan Idul Fitri", kind: "ATTCos", body: "Selamat Hari Raya Idul Fitri, mohon maaf lahir dan batin!" }
 ];
 
 var campaigns = [
@@ -593,7 +593,7 @@ function renderWizard() {
     field("", "Dari template (opsional)", '<select onchange="wiz.templateKey=this.value;renderWizard()" ' + inputCls + ">" +
       '<option value="">Tulis baru</option>' +
       templates.map(function (t) {
-        return '<option value="' + t.key + '" ' + (wiz.templateKey === t.key ? "selected" : "") + ">" + t.label + " (" + (t.kind === "META" ? "Template Meta" : "CSQ") + ")</option>";
+        return '<option value="' + t.key + '" ' + (wiz.templateKey === t.key ? "selected" : "") + ">" + t.label + " (" + (t.kind === "META" ? "Template Meta" : "ATTCos") + ")</option>";
       }).join("") + "</select>" +
       (isMetaTpl ? '<p class="rounded-md border border-blue-500/30 bg-blue-500/10 p-2 text-xs text-blue-700">Template Meta dipilih - teks di bawah tetap wajib (dipakai di saluran Baileys dan pratinjau); pelanggan di luar jendela 24 jam menerima template Meta tersebut.</p>' : "")) +
     field("", "Isi pesan", '<textarea id="w-body" rows="4" placeholder="Tulis isi pesan kampanye..." ' + inputCls + ">" + esc(wiz.body) + "</textarea>" +

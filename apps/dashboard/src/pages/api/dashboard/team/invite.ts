@@ -1,15 +1,15 @@
 import { createHash, randomBytes } from "crypto";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
-import prisma from "@csq/core/lib/db";
-import { logHuman } from "@csq/core/lib/audit";
-import { withTenantContext, withSystemTransaction } from "@csq/core/lib/tenant-context";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { resolveEmailProvider } from "@csq/core/lib/email-config";
-import { sendEmailWithProvider } from "@csq/core/services/email";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
+import prisma from "@attcos/core/lib/db";
+import { logHuman } from "@attcos/core/lib/audit";
+import { withTenantContext, withSystemTransaction } from "@attcos/core/lib/tenant-context";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { resolveEmailProvider } from "@attcos/core/lib/email-config";
+import { sendEmailWithProvider } from "@attcos/core/services/email";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
 // FEA-5 (PRD 16): the owner invites a staff member by email. No account and
 // no password exist after this call - only a one-time TeamInvite whose raw
@@ -180,10 +180,10 @@ export default async function handler(
       try {
         await sendEmailWithProvider(provider, {
           to: email,
-          subject: "Undangan tim CSQ",
+          subject: "Undangan tim ATTCos",
           text:
             `Halo ${parsed.data.name},\n\n` +
-            "Anda diundang bergabung ke tim CSQ. Buka tautan berikut untuk membuat password dan mengaktifkan akun Anda:\n\n" +
+            "Anda diundang bergabung ke tim ATTCos. Buka tautan berikut untuk membuat password dan mengaktifkan akun Anda:\n\n" +
             `${inviteLink}\n\n` +
             "Tautan berlaku 7 hari dan hanya dapat dipakai sekali. Jika Anda tidak merasa diundang, abaikan email ini.",
         });

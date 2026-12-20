@@ -1,5 +1,5 @@
 import { CheckCircle, WarningCircle } from "@phosphor-icons/react";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 import type { ToastState } from "./types";
 
 export function Toast({ toast }: { toast: ToastState | null }) {

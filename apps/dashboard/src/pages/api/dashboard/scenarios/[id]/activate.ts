@@ -1,14 +1,14 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Scenario } from "@prisma/client";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { requireFeatureApi } from "@csq/core/lib/feature-guard";
-import prisma from "@csq/core/lib/db";
-import { logHuman } from "@csq/core/lib/audit";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { scenarioGraphSchema } from "@csq/core/types/scenario";
-import { validateScenarioGraph } from "@csq/core/lib/scenario-validate";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
+import prisma from "@attcos/core/lib/db";
+import { logHuman } from "@attcos/core/lib/audit";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { scenarioGraphSchema } from "@attcos/core/types/scenario";
+import { validateScenarioGraph } from "@attcos/core/lib/scenario-validate";
 
 // Activate a scenario (DRAFT/PAUSED → ACTIVE). OWNER-only. Runs full graph
 // validation first: a malformed graph (cycle, dangling node, missing branch,

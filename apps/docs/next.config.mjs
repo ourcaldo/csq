@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // @csq/core ships raw TypeScript through the workspace junction; compile it.
-  transpilePackages: ["@csq/core"],
+  // @attcos/core ships raw TypeScript through the workspace junction; compile it.
+  transpilePackages: ["@attcos/core"],
 };
 
 export default nextConfig;

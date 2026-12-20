@@ -1,16 +1,16 @@
-import { executeTool } from "@csq/core/tools/execute";
-import { listTools } from "@csq/core/tools";
-import { zodToJsonSchema, type JsonSchema } from "@csq/core/lib/zod-to-json";
-import { buildUserContent } from "@csq/core/lib/vision";
-import { recordLlmUsage } from "@csq/core/lib/llm-usage";
-import type { ExecuteOutcome } from "@csq/core/types/tools";
+import { executeTool } from "@attcos/core/tools/execute";
+import { listTools } from "@attcos/core/tools";
+import { zodToJsonSchema, type JsonSchema } from "@attcos/core/lib/zod-to-json";
+import { buildUserContent } from "@attcos/core/lib/vision";
+import { recordLlmUsage } from "@attcos/core/lib/llm-usage";
+import type { ExecuteOutcome } from "@attcos/core/types/tools";
 import {
   chatCompletionResponseSchema,
   type ChatCompletionResponse,
   type ChatMessage,
   type RunResult,
   type ToolCallRecord,
-} from "@csq/core/types/chat";
+} from "@attcos/core/types/chat";
 
 // Direct OpenAI-compatible agent loop. No sidecar, no per-tenant cells: the
 // app itself drives POST /v1/chat/completions on any OpenAI-compatible
@@ -159,7 +159,7 @@ function serializeOutcome(o: ExecuteOutcome): string {
 
 export type RunConversationArgs = {
   tenantId: string;
-  agentId: string; // CSQ Agent.id UUID - keys executeTool/capability lookup
+  agentId: string; // ATTCos Agent.id UUID - keys executeTool/capability lookup
   conversationId: string;
   channelId?: string; // G1: routing context for approval follow-ups
   systemPrompt?: string;

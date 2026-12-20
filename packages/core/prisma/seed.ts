@@ -36,7 +36,7 @@ export async function seedDemo(): Promise<void> {
     create: {
       name: "Toko Kopi Nusantara",
       slug: "toko-kopi-nusantara",
-      webhookVerifyToken: "csq-demo-seed-token-do-not-use-in-prod",
+      webhookVerifyToken: "attcos-demo-seed-token-do-not-use-in-prod",
     },
   });
 

@@ -12,8 +12,8 @@ import { memo } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { WhatsAppText } from "@/components/dashboard/inbox/rich-text";
 import { MagnifyingGlass, Faders, Plus, WhatsappLogo, CheckCircle } from "@phosphor-icons/react";
-import { cn } from "@csq/ui/lib/utils";
-import type { ConversationListItem } from "@csq/core/types/inbox";
+import { cn } from "@attcos/ui/lib/utils";
+import type { ConversationListItem } from "@attcos/core/types/inbox";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import {

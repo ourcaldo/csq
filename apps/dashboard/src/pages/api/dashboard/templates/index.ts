@@ -1,17 +1,17 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import {
   listTemplates,
   saveTemplates,
   messageTemplateSchema,
   SYSTEM_TEMPLATE_KEYS,
   type MessageTemplate,
-} from "@csq/core/lib/message-templates";
+} from "@attcos/core/lib/message-templates";
 import crypto from "crypto";
 
 // CRUD for per-tenant message templates (Tenant.settings.messageTemplates).
@@ -51,15 +51,15 @@ export default async function handler(
       if (!parsed.success) {
         return respondError(res, "VALIDATION_ERROR", parsed.error.message);
       }
-      // META templates are owned by Meta sync - a PUT can only change CSQ
+      // META templates are owned by Meta sync - a PUT can only change ATTCos
       // quick messages; existing META entries are preserved server-side.
-      const incomingCsq = parsed.data.filter((t) => t.kind === "CSQ");
-      if (incomingCsq.some((t) => !t.body.trim())) {
+      const incomingAttcos = parsed.data.filter((t) => t.kind === "ATTCos");
+      if (incomingAttcos.some((t) => !t.body.trim())) {
         return respondError(res, "VALIDATION_ERROR", "Isi pesan wajib diisi.");
       }
       const existing = await listTemplates(tenantId);
       const metaEntries = existing.filter((t) => t.kind === "META");
-      const next = [...incomingCsq, ...metaEntries];
+      const next = [...incomingAttcos, ...metaEntries];
       await saveTemplates(tenantId, next);
       return res
         .status(200)
@@ -77,7 +77,7 @@ export default async function handler(
       if (!parsed.success) {
         return respondError(res, "VALIDATION_ERROR", parsed.error.message);
       }
-      if (parsed.data.kind !== "CSQ") {
+      if (parsed.data.kind !== "ATTCos") {
         return respondError(
           res,
           "VALIDATION_ERROR",

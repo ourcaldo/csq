@@ -4,7 +4,7 @@ import { Empty, PageHead, headFor, TableCard } from "@/components/console";
 import { audit } from "@/lib/data";
 
 export const Route = createFileRoute("/audit")({
-  head: () => headFor("Audit", "Log aktivitas tenant dan aksi admin di platform CSQ."),
+  head: () => headFor("Audit", "Log aktivitas tenant dan aksi admin di platform ATTCos."),
   component: Audit,
 });
 

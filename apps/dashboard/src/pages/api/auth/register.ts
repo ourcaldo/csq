@@ -1,13 +1,13 @@
 import { randomUUID } from "crypto";
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { createTenantWithOwner } from "@csq/core/lib/provision-tenant";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
-import { registerSchema } from "@csq/core/types/auth";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
-import { checkRateLimit } from "@csq/core/lib/rate-limit";
-import { isLocked, recordFailure, reset } from "@csq/core/lib/login-throttle";
-import { clientIp } from "@csq/core/lib/client-ip";
+import prisma from "@attcos/core/lib/db";
+import { createTenantWithOwner } from "@attcos/core/lib/provision-tenant";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { registerSchema } from "@attcos/core/types/auth";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { checkRateLimit } from "@attcos/core/lib/rate-limit";
+import { isLocked, recordFailure, reset } from "@attcos/core/lib/login-throttle";
+import { clientIp } from "@attcos/core/lib/client-ip";
 
 function slugify(s: string): string {
   return s

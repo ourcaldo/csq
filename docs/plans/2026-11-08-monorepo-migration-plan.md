@@ -31,7 +31,7 @@ deployable. Two problems with the planned escalation:
 ## 2. Target layout
 
 ```text
-csq/
+attcos/
 ├── package.json                # workspace root: scripts only, no deps
 ├── package-lock.json
 ├── apps/
@@ -53,7 +53,7 @@ csq/
 │       │   │                   # sheets, whatsapp
 │       │   ├── tools/          # tool registry + handlers (PRD 17)
 │       │   └── types/          # shared TS types + Zod schemas
-│       └── package.json        # name: @csq/core
+│       └── package.json        # name: @attcos/core
 ├── docker/                     # compose files updated to new build ctx
 ├── scripts/                     # self-checks + encoding guard (paths upd.)
 └── docs/
@@ -68,7 +68,7 @@ csq/
 - **Pages Router stays.** No App Router migration is part of this plan.
 - **One database, one schema.** Prisma lives in packages/core; apps never
   declare their own Prisma dependency, they import the client through
-  `@csq/core/lib/db`.
+  `@attcos/core/lib/db`.
 - **Dependency direction (hard rule):** packages/core must never import
   from any app. Apps may import core and their own code. Apps never
   import each other.
@@ -119,18 +119,18 @@ committed, and must leave production deployable at every step.
 1. `git mv` prisma/, src/lib, src/services, src/tools, src/types into
    packages/core (src/lib keeps only app-browser code if any, e.g.
    api-client stays in the app until apps/web needs it).
-2. packages/core package.json: name `@csq/core`, main/exports map,
+2. packages/core package.json: name `@attcos/core`, main/exports map,
    dependencies it truly needs (prisma, zod, baileys, googleapis,
    exceljs, node-cron, next-auth for the auth helpers).
     Dated note 2026-11-09 (PRD 16 OPS-9): the main/exports map was NOT
-    added - every consumer resolves `@csq/core/*` through the root
+    added - every consumer resolves `@attcos/core/*` through the root
     tsconfig paths plus `transpilePackages`, and an exports map on raw
     TypeScript sources would break tsx (worker) and Next transpilation
     for no gain. This line is historical; the code is the truth.
 3. Mechanical import rewrite in apps/dashboard: `@/lib/x` ->
-   `@csq/core/lib/x`, `@/services/x` -> `@csq/core/services/x`,
-   `@/tools/x` -> `@csq/core/tools/x`, `@/types/x` ->
-   `@csq/core/types/x`. Pages/components imports of UI code stay `@/`.
+   `@attcos/core/lib/x`, `@/services/x` -> `@attcos/core/services/x`,
+   `@/tools/x` -> `@attcos/core/tools/x`, `@/types/x` ->
+   `@attcos/core/types/x`. Pages/components imports of UI code stay `@/`.
 4. Root `"prisma.schema"` key now points at `packages/core/prisma/schema.prisma`.
 5. tsconfig per package: core compiled via the app's Next build for now
    (no separate tsc build step - YAGNI); `transpilePackages` in
@@ -141,7 +141,7 @@ committed, and must leave production deployable at every step.
 
 1. Scaffold apps/web as its own Next.js Pages Router app.
 2. Static/minimally dynamic marketing pages per PRD 20A; may import
-   `@csq/core/types` only. No Prisma, no channels, no tenant data.
+   `@attcos/core/types` only. No Prisma, no channels, no tenant data.
 3. Render: second web service pointed at the same repo with a root
    directory / filtered build (`npm run build -w apps/web`), or a static
    export - decide when the content is real.

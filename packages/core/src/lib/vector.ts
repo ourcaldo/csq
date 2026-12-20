@@ -1,5 +1,5 @@
-﻿import prisma from "@csq/core/lib/db";
-import { tenantRaw } from "@csq/core/lib/tenant-context";
+﻿import prisma from "@attcos/core/lib/db";
+import { tenantRaw } from "@attcos/core/lib/tenant-context";
 
 // ALL pgvector reads and writes go through this module. No raw vector SQL
 // anywhere else. Prisma declares the embedding column as Unsupported("vector");

@@ -1,15 +1,15 @@
 import { z } from "zod";
 import crypto from "crypto";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 import type { Prisma } from "@prisma/client";
-import { cloudApiConfigSchema, type MetaMessageTemplate } from "@csq/core/types/whatsapp";
-import { createCloudApiTemplate, listCloudApiTemplates } from "@csq/core/services/whatsapp";
+import { cloudApiConfigSchema, type MetaMessageTemplate } from "@attcos/core/types/whatsapp";
+import { createCloudApiTemplate, listCloudApiTemplates } from "@attcos/core/services/whatsapp";
 
 // Per-tenant message templates, stored in Tenant.settings.messageTemplates
 // (Json column) - same pattern as emailProvider/googleSheets.
 //
 // Two kinds:
-// - CSQ: internal quick-message templates. Free-form text shortcuts the
+// - ATTCos: internal quick-message templates. Free-form text shortcuts the
 //   system or staff sends INSIDE the 24h WhatsApp customer-service window
 //   (session-close greeting, agent fallback, slash commands, etc.). No Meta
 //   approval needed.
@@ -17,7 +17,7 @@ import { createCloudApiTemplate, listCloudApiTemplates } from "@csq/core/service
 //   Graph API. Read-only in the dashboard; Meta is the source of truth for
 //   name, language, status, category and components.
 
-export const templateKindSchema = z.enum(["CSQ", "META"]);
+export const templateKindSchema = z.enum(["ATTCos", "META"]);
 export type TemplateKind = z.infer<typeof templateKindSchema>;
 
 export const messageTemplateSchema = z.object({
@@ -31,7 +31,7 @@ export const messageTemplateSchema = z.object({
     .regex(/^[a-z0-9_]+$/, "huruf kecil, angka, underscore"),
   label: z.string().min(1).max(80),
   kind: templateKindSchema,
-  // CSQ: the literal message body. META: extracted BODY preview (optional).
+  // ATTCos: the literal message body. META: extracted BODY preview (optional).
   body: z.string().max(65536),
   // META: template identity and synced metadata from Meta.
   metaName: z.string().min(1).max(512).optional(),
@@ -104,7 +104,7 @@ export async function getTemplateBody(
   fallback?: string
 ): Promise<string | undefined> {
   const templates = await listTemplates(tenantId);
-  const t = templates.find((x) => x.key === key && x.kind === "CSQ");
+  const t = templates.find((x) => x.key === key && x.kind === "ATTCos");
   return t?.body ?? fallback;
 }
 
@@ -203,7 +203,7 @@ export async function createMetaTemplate(
 }
 
 // Pull message templates from every connected Cloud API channel's WABA and
-// replace the stored META entries with Meta's current state. Internal CSQ
+// replace the stored META entries with Meta's current state. Internal ATTCos
 // quick messages are untouched. If one WABA fails, entries synced from that
 // WABA before are preserved so a transient Graph error cannot wipe them.
 export async function syncMetaTemplates(tenantId: string): Promise<MetaTemplateSyncResult> {
@@ -259,7 +259,7 @@ export async function syncMetaTemplates(tenantId: string): Promise<MetaTemplateS
   return { synced, wabaCount: fetchedByWaba.size, errors };
 }
 
-// Pure merge used by syncMetaTemplates: CSQ quick messages are preserved,
+// Pure merge used by syncMetaTemplates: ATTCos quick messages are preserved,
 // META entries are replaced by Meta's current list, entries from failed
 // WABAs are kept, and existing META ids/keys/labels survive matching by
 // template id or (name, language).
@@ -268,7 +268,7 @@ export function mergeSyncedMetaTemplates(
   fetchedByWaba: Map<string, MetaMessageTemplate[]>,
   failedWaba: Set<string> = new Set()
 ): MessageTemplate[] {
-  const internal = existing.filter((t) => t.kind === "CSQ");
+  const internal = existing.filter((t) => t.kind === "ATTCos");
   const existingMeta = existing.filter((t) => t.kind === "META");
   const nextMeta: MessageTemplate[] = existingMeta.filter(
     (t) => !!t.metaWabaId && failedWaba.has(t.metaWabaId)

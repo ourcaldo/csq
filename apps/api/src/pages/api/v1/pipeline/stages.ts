@@ -1,8 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { assignRequestId } from "@csq/core/lib/request-id";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
-import { getOrCreatePipeline } from "@csq/core/lib/pipeline";
+import { assignRequestId } from "@attcos/core/lib/request-id";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { getOrCreatePipeline } from "@attcos/core/lib/pipeline";
 import { requireTenantFeature } from "./_guard";
 
 // GET /api/v1/pipeline/stages (PRD 25) - the tenant's stages so callers can

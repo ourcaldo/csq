@@ -28,7 +28,7 @@ self.addEventListener("push", (event) => {
       });
       const visible = clients.some((c) => c.visibilityState === "visible");
       if (visible) return;
-      await self.registration.showNotification(data.title || "CSQ", {
+      await self.registration.showNotification(data.title || "ATTCos", {
         body: data.body || "Pesan baru masuk",
         tag: data.tag,
         icon: "/icon.svg",

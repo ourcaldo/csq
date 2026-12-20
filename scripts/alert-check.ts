@@ -3,7 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { z } from "zod";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 
 // Cross-service alert check (PRD 09, metrics + alerting). Run every 5 minutes
 // from Render Cron, a systemd timer, or any external scheduler:
@@ -26,7 +26,7 @@ const API_URL = (process.env.API_URL ?? "https://csq-api.onrender.com").replace(
 const WORKER_URL = (process.env.WORKER_URL ?? "https://csq-worker.onrender.com").replace(/\/$/, "");
 const WEBHOOK = process.env.ALERT_WEBHOOK_URL?.trim();
 const COOLDOWN_MS = 30 * 60 * 1000;
-const STATE_PATH = path.join(os.tmpdir(), "csq-alert-state.json");
+const STATE_PATH = path.join(os.tmpdir(), "attcos-alert-state.json");
 
 const healthSchema = z.object({
   success: z.boolean(),
@@ -144,7 +144,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const message = `CSQ alert: ${failures
+  const message = `ATTCos alert: ${failures
     .map((f) => `${f.service}: ${f.error}`)
     .join("; ")}`;
   try {

@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { Button } from "@csq/ui/components/ui/button";
-import { Input } from "@csq/ui/components/ui/input";
-import { Label } from "@csq/ui/components/ui/label";
+import { Button } from "@attcos/ui/components/ui/button";
+import { Input } from "@attcos/ui/components/ui/input";
+import { Label } from "@attcos/ui/components/ui/label";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { apiFetch, apiSend } from "@/lib/api-client";
 
@@ -116,7 +116,7 @@ export default function AcceptInvitePage() {
   return (
     <AuthShell
       title="Aktifkan Akun"
-      subtitle="Anda diundang bergabung ke tim CSQ. Buat password untuk mengaktifkan akun Anda."
+      subtitle="Anda diundang bergabung ke tim ATTCos. Buat password untuk mengaktifkan akun Anda."
     >
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         {error && (

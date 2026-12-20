@@ -1,4 +1,4 @@
-# CSQ Agent Runtime — Gap Closure Status
+# ATTCos Agent Runtime — Gap Closure Status
 
 **Date:** 2026-08-21
 **Scope:** Status of all 10 gaps identified in the agent-flow audit. All are closed in code and deployed. This report supersedes the original open-gap report (deleted).

@@ -1,4 +1,4 @@
-import { buildOpenApiDocument } from "@csq/core/lib/openapi-doc";
+import { buildOpenApiDocument } from "@attcos/core/lib/openapi-doc";
 
 // Self-check for the generated OpenAPI contract (PRD 09). Run with:
 //   npm run check:openapi

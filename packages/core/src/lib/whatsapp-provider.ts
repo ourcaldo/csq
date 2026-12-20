@@ -1,8 +1,8 @@
 import type { Channel } from "@prisma/client";
-import type { WhatsAppProvider } from "@csq/core/types/whatsapp";
-import { baileysConfigSchema, cloudApiConfigSchema } from "@csq/core/types/whatsapp";
-import { BaileysProvider } from "@csq/core/services/baileys";
-import { CloudApiProvider } from "@csq/core/services/whatsapp";
+import type { WhatsAppProvider } from "@attcos/core/types/whatsapp";
+import { baileysConfigSchema, cloudApiConfigSchema } from "@attcos/core/types/whatsapp";
+import { BaileysProvider } from "@attcos/core/services/baileys";
+import { CloudApiProvider } from "@attcos/core/services/whatsapp";
 
 // Single switch point between Cloud API and Baileys. Given a Channel record,
 // parse its provider-specific `config` (Zod - no `as`) and return a provider

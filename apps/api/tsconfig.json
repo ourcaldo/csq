@@ -15,7 +15,7 @@
     "incremental": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@csq/core/*": ["../../packages/core/src/*"]
+      "@attcos/core/*": ["../../packages/core/src/*"]
     },
     "plugins": [{ "name": "next" }]
   },

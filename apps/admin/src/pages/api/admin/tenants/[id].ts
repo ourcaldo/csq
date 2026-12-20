@@ -1,13 +1,13 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
 import { z } from "zod";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
-import { hashPassword } from "@csq/core/lib/password";
-import { resolveEmailProvider } from "@csq/core/lib/email-config";
-import { sendEmailWithProvider } from "@csq/core/services/email";
-import { createChannelCommand, awaitChannelCommand } from "@csq/core/lib/channel-commands";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { hashPassword } from "@attcos/core/lib/password";
+import { resolveEmailProvider } from "@attcos/core/lib/email-config";
+import { sendEmailWithProvider } from "@attcos/core/services/email";
+import { createChannelCommand, awaitChannelCommand } from "@attcos/core/lib/channel-commands";
 
 // Tenant detail (GET) + actions (POST): suspend/activate, reset_password
 // (owner request 2026-11-11), delete. Reset sets a new password for one user
@@ -137,10 +137,10 @@ export default async function handler(
             const loginUrl = (process.env.DASHBOARD_URL ?? "https://csq-dashboard.onrender.com").replace(/\/$/, "");
             await sendEmailWithProvider(provider, {
               to: user.email,
-              subject: "Password CSQ Anda telah direset",
+              subject: "Password ATTCos Anda telah direset",
               text:
                 `Halo ${user.name ?? user.email},\n\n` +
-                `Password akun CSQ Anda (${user.email}) telah direset oleh admin platform.\n\n` +
+                `Password akun ATTCos Anda (${user.email}) telah direset oleh admin platform.\n\n` +
                 `Masuk di: ${loginUrl}\n` +
                 `Email: ${user.email}\n` +
                 `Password baru: ${newPassword}\n\n` +

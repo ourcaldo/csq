@@ -1,10 +1,10 @@
-import prisma from "@csq/core/lib/db";
-import { tenantRaw } from "@csq/core/lib/tenant-context";
+import prisma from "@attcos/core/lib/db";
+import { tenantRaw } from "@attcos/core/lib/tenant-context";
 import {
   isPlanFeature,
   type TenantEntitlements,
   type TenantUsage,
-} from "@csq/core/types/entitlements";
+} from "@attcos/core/types/entitlements";
 
 // PRD 14 amendment 2026-11-28: there is no unlimited legacy tier. A tenant
 // with NO plan gets exactly the Free entitlements (1 channel, 0 staff, 250

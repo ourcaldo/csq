@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { ToolDefinition, ToolResult } from "@csq/core/types/tools";
-import { events } from "@csq/core/lib/events";
+import type { ToolDefinition, ToolResult } from "@attcos/core/types/tools";
+import { events } from "@attcos/core/lib/events";
 
 // conversation.* tools. conversation.handoff transfers the current conversation
 // from the AI to a human (FR-AS-003 / FR-HD-001): it sets `assigneeUserId` to

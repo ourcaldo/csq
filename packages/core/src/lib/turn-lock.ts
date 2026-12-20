@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
-import prisma from "@csq/core/lib/db";
-import { tenantRaw } from "@csq/core/lib/tenant-context";
+import prisma from "@attcos/core/lib/db";
+import { tenantRaw } from "@attcos/core/lib/tenant-context";
 
 // Per-conversation turn lease (D1). Replaces the old pattern of wrapping the
 // whole agent turn - including LLM HTTP latency - in a Postgres transaction

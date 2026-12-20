@@ -12,7 +12,7 @@ export type Guide = {
 
 const API = API_BASE_URL;
 
-const INTRODUCTION = `The CSQ API lets you drive the platform programmatically: exchange credentials for tokens, list the tools your AI agent can use, and execute those tools against your store's data through the same permission-checked Tool Gateway the agent uses.
+const INTRODUCTION = `The ATTCos API lets you drive the platform programmatically: exchange credentials for tokens, list the tools your AI agent can use, and execute those tools against your store's data through the same permission-checked Tool Gateway the agent uses.
 
 Everything lives under one base URL:
 
@@ -58,7 +58,7 @@ const QUICKSTART = `This walks you from zero to a working API call in a couple o
 
 ## 1. Create an API key
 
-Sign in to the CSQ dashboard, open **Settings -> Kunci API**, give the key a name, and click **Buat Kunci**.
+Sign in to the ATTCos dashboard, open **Settings -> Kunci API**, give the key a name, and click **Buat Kunci**.
 
 The full token is shown **exactly once** - copy it immediately. Only its hash is stored on our side, so a lost token cannot be recovered; you would revoke it and create a new one.
 
@@ -69,7 +69,7 @@ Store the token server-side (environment variable or secret manager). Never ship
 List the tools registered for your agent:
 
 \`\`\`bash
-curl -H "Authorization: Bearer $CSQ_API_KEY" \\
+curl -H "Authorization: Bearer $ATTCOS_API_KEY" \\
   ${API}/api/v1/tools
 \`\`\`
 
@@ -95,7 +95,7 @@ Call a tool with your agent's ID and the tool parameters. Parameters are validat
 
 \`\`\`bash
 curl -X POST "${API}/api/v1/tools/get_product" \\
-  -H "Authorization: Bearer $CSQ_API_KEY" \\
+  -H "Authorization: Bearer $ATTCOS_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"agentId": "YOUR_AGENT_ID", "params": {"sku": "KOPI-001"}}'
 \`\`\`
@@ -126,7 +126,7 @@ A tenant API key represents your business, not a person. Rules worth knowing:
 - A key belongs to exactly one tenant and can never reach another tenant's data.
 
 \`\`\`bash
-curl -H "Authorization: Bearer $CSQ_API_KEY" \\
+curl -H "Authorization: Bearer $ATTCOS_API_KEY" \\
   ${API}/api/v1/tools
 \`\`\`
 
@@ -145,7 +145,7 @@ Permissions are enforced per tool by the Tool Gateway, not by the token type alo
 - [User sessions](/sessions) - the JWT exchange and refresh flow.
 - [API reference](/reference) - per-endpoint schemas.`;
 
-const SESSIONS = `User sessions let an integration act as a specific CSQ user. The flow is a standard access/refresh pair.
+const SESSIONS = `User sessions let an integration act as a specific ATTCos user. The flow is a standard access/refresh pair.
 
 ## Exchange credentials for tokens
 
@@ -249,13 +249,13 @@ Responses carry an \`X-Request-Id\` header. Include it when reporting an issue -
 
 Retry on \`429\`, \`500\`, and network timeouts with exponential backoff and jitter. Do **not** retry \`400\`, \`401\`, \`403\`, or \`404\` - the request or credential must change first. A rotated refresh token (\`401\` on refresh) must never be retried; persist the new token instead.`;
 
-const MESSAGES = `Send a WhatsApp message from your own systems through your tenant's connected channel: a text, an image, an image with a caption, or a document. The message appears in the CSQ inbox thread exactly like a reply typed there.
+const MESSAGES = `Send a WhatsApp message from your own systems through your tenant's connected channel: a text, an image, an image with a caption, or a document. The message appears in the ATTCos inbox thread exactly like a reply typed there.
 
 ## Text message
 
 \`\`\`bash
 curl -X POST "${API}/api/v1/messages" \\
-  -H "Authorization: Bearer $CSQ_API_KEY" \\
+  -H "Authorization: Bearer $ATTCOS_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "to": "628123456789",
@@ -269,7 +269,7 @@ curl -X POST "${API}/api/v1/messages" \\
 
 \`\`\`bash
 curl -X POST "${API}/api/v1/messages" \\
-  -H "Authorization: Bearer $CSQ_API_KEY" \\
+  -H "Authorization: Bearer $ATTCOS_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "to": "628123456789",
@@ -284,7 +284,7 @@ When \`media\` is present, \`text\` becomes the caption - one WhatsApp message, 
 
 \`\`\`bash
 curl -X POST "${API}/api/v1/messages" \\
-  -H "Authorization: Bearer $CSQ_API_KEY" \\
+  -H "Authorization: Bearer $ATTCOS_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "to": "628123456789",
@@ -300,7 +300,7 @@ Send a PDF or other document file. \`media.kind\` must be \`"document"\` and \`f
 
 \`\`\`bash
 curl -X POST "${API}/api/v1/messages" \\
-  -H "Authorization: Bearer $CSQ_API_KEY" \\
+  -H "Authorization: Bearer $ATTCOS_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "to": "628123456789",
@@ -362,7 +362,7 @@ All endpoints require a tenant API key (or user JWT) and the **pipeline** featur
 Stage names are per-tenant (defaults: Baru, Tertarik, Penawaran, Pesanan, Menang, Kalah). List them before moving anything:
 
 \`\`\`bash
-curl -H "Authorization: Bearer $CSQ_API_KEY" \\
+curl -H "Authorization: Bearer $ATTCOS_API_KEY" \\
   ${API}/api/v1/pipeline/stages
 \`\`\`
 
@@ -381,7 +381,7 @@ curl -H "Authorization: Bearer $CSQ_API_KEY" \\
 ## List deals
 
 \`\`\`bash
-curl -H "Authorization: Bearer $CSQ_API_KEY" \\
+curl -H "Authorization: Bearer $ATTCOS_API_KEY" \\
   "${API}/api/v1/pipeline/deals?stage=Baru&pageSize=50"
 \`\`\`
 
@@ -392,7 +392,7 @@ Each item carries the deal's stage, value, the customer's phone, the contact nam
 \`PATCH\` with the deal's \`conversationId\` (it is in every list item and in the response of a message send):
 
 \`\`\`bash
-curl -X PATCH -H "Authorization: Bearer $CSQ_API_KEY" \\
+curl -X PATCH -H "Authorization: Bearer $ATTCOS_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{ "stage": "Penawaran", "value": 250000, "reason": "placement test completed" }' \\
   ${API}/api/v1/pipeline/deals/CONVERSATION_ID
@@ -406,7 +406,7 @@ curl -X PATCH -H "Authorization: Bearer $CSQ_API_KEY" \\
 ## Create a lead
 
 \`\`\`bash
-curl -X POST -H "Authorization: Bearer $CSQ_API_KEY" \\
+curl -X POST -H "Authorization: Bearer $ATTCOS_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{ "phone": "08123456789", "name": "Budi", "stage": "Tertarik", "value": 250000 }' \\
   ${API}/api/v1/pipeline/deals
@@ -438,7 +438,7 @@ export const GUIDES: Record<string, Guide> = {
     eyebrow: "Get started",
     title: "Introduction",
     description:
-      "The CSQ API for programmatic access to your WhatsApp AI agent and your store's business data.",
+      "The ATTCos API for programmatic access to your WhatsApp AI agent and your store's business data.",
     markdown: INTRODUCTION,
   },
   quickstart: {

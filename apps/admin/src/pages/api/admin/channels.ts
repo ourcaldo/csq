@@ -1,10 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
+import prisma from "@attcos/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
-import { createChannelCommand } from "@csq/core/lib/channel-commands";
+import { createChannelCommand } from "@attcos/core/lib/channel-commands";
 import { z } from "zod";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
 
 // Channel fleet (PRD 13 Phase 3): every channel across tenants.
 // Operator actions reuse the Phase 6 ChannelCommand machinery.

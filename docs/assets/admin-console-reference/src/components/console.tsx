@@ -33,7 +33,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       <aside className={`sticky top-2 flex h-[calc(100vh-1rem)] shrink-0 flex-col transition-[width] ${collapsed ? "w-14" : "w-60"}`}>
         <div className="flex h-12 items-center gap-2 px-3">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary text-[11px] font-bold text-primary-foreground">C</span>
-          {!collapsed && <span className="text-[15px] font-semibold tracking-tight">CSQ <span className="font-normal text-muted-foreground">Console</span></span>}
+          {!collapsed && <span className="text-[15px] font-semibold tracking-tight">ATTCos <span className="font-normal text-muted-foreground">Console</span></span>}
         </div>
         <nav className="mt-3 flex-1 overflow-y-auto px-2">
           {nav.map((g) => (
@@ -219,9 +219,9 @@ export const pad = (n: number) => String(n).padStart(2, "0");
 export function headFor(title: string, description: string) {
   return {
     meta: [
-      { title: `${title} — CSQ Console` },
+      { title: `${title} — ATTCos Console` },
       { name: "description", content: description },
-      { property: "og:title", content: `${title} — CSQ Console` },
+      { property: "og:title", content: `${title} — ATTCos Console` },
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

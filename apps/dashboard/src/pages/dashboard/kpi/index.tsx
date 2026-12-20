@@ -1,5 +1,5 @@
 // KPI page (PRD 17): OWNER-only. Redesign 2026-11-19 (docs/demo/
-// kpi_csq_performance_targets.html): metric cards, live report card grid
+// kpi_attcos_performance_targets.html): metric cards, live report card grid
 // with SLA bars and history, management table with scope chips + status
 // tabs, slide-over create/edit drawers. Wired to the existing
 // /api/dashboard/kpi/report and /api/dashboard/kpi/targets routes.
@@ -19,12 +19,12 @@ import {
   X,
   XCircle,
 } from "@phosphor-icons/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import type { KpiReportRow, KpiMetricName, KpiPeriodName } from "@csq/core/types/kpi";
+import type { KpiReportRow, KpiMetricName, KpiPeriodName } from "@attcos/core/types/kpi";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 type TeamMember = {
   id: string;

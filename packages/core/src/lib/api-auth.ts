@@ -1,10 +1,10 @@
 import type { NextApiRequest } from "next";
-import prisma from "@csq/core/lib/db";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
-import { hashApiToken } from "@csq/core/lib/api-tokens";
-import { verifyAccessToken } from "@csq/core/lib/api-jwt";
-import { loadUserRealm } from "@csq/core/lib/user-permissions";
-import type { PermissionKey } from "@csq/core/lib/permissions-catalog";
+import prisma from "@attcos/core/lib/db";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { hashApiToken } from "@attcos/core/lib/api-tokens";
+import { verifyAccessToken } from "@attcos/core/lib/api-jwt";
+import { loadUserRealm } from "@attcos/core/lib/user-permissions";
+import type { PermissionKey } from "@attcos/core/lib/permissions-catalog";
 
 // Bearer-token auth for the /api/v1 surface (PRD 23C Phase 7). Three kinds:
 // - SERVICE: platform-internal tokens from the API_SERVICE_TOKENS env

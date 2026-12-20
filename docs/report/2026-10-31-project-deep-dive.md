@@ -1,4 +1,4 @@
-# CSQ — Project Deep Dive
+# ATTCos — Project Deep Dive
 
 **Date:** 2026-10-31
 **Status of the defects below: RESOLVED — 2026-11-01.** All ten (D1–D10, including every item in the
@@ -13,7 +13,7 @@ so future work starts from evidence instead of assumption.
 
 ---
 
-## 1. What CSQ is, in one paragraph
+## 1. What ATTCos is, in one paragraph
 
 A self-hosted, multi-tenant platform that puts an AI customer-service agent on a UMKM's existing WhatsApp number.
 The owner connects the data they already have (manual entry, Excel/CSV, Google Sheets), adds FAQs/policies,

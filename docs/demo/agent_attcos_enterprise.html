@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Agent — CSQ Enterprise</title>
+<title>Agent — ATTCos Enterprise</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
@@ -87,7 +87,7 @@
       <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white">
         <i class="ph-fill ph-chat-circle-dots text-base"></i>
       </div>
-      <span class="text-lg font-bold tracking-tight text-slate-900">CSQ</span>
+      <span class="text-lg font-bold tracking-tight text-slate-900">ATTCos</span>
     </div>
     <button onclick="toggleSidebar(false)" aria-label="Tutup menu" class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 md:hidden">
       <i class="ph ph-x text-base"></i>
@@ -417,8 +417,8 @@
                 <div>
                   <label for="af-model" class="block text-xs font-medium text-slate-700">Profil Penalaran</label>
                   <select id="af-model" class="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none">
-                    <option value="CSQ-Balanced (Cepat & Akurat)">CSQ-Balanced (Cepat &amp; Akurat)</option>
-                    <option value="CSQ-Strict (Kepatuhan Tinggi)">CSQ-Strict (Kepatuhan Tinggi)</option>
+                    <option value="ATTCos-Balanced (Cepat & Akurat)">ATTCos-Balanced (Cepat &amp; Akurat)</option>
+                    <option value="ATTCos-Strict (Kepatuhan Tinggi)">ATTCos-Strict (Kepatuhan Tinggi)</option>
                   </select>
                 </div>
               </div>
@@ -446,7 +446,7 @@
                 <span id="af-char-count" class="font-mono text-[11px] text-slate-400">0 karakter</span>
               </div>
               <textarea id="af-instructions" rows="7" required oninput="updateInstructionCounter()" placeholder="Tuliskan peran, nada bicara, dan aturan operasional agent…" class="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-xs leading-relaxed text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"></textarea>
-              <p class="mt-1.5 text-[11px] text-slate-400">Guardrail keamanan CSQ aktif secara otomatis untuk mencegah kebocoran prompt internal dan halusinasi harga.</p>
+              <p class="mt-1.5 text-[11px] text-slate-400">Guardrail keamanan ATTCos aktif secara otomatis untuk mencegah kebocoran prompt internal dan halusinasi harga.</p>
             </div>
           </div>
 
@@ -504,7 +504,7 @@ let agents = [
     name: "CS Utama Toko Kopi",
     status: "ACTIVE",
     channel: "Toko Utama (Cloud API)",
-    model: "CSQ-Balanced (Cepat & Akurat)",
+    model: "ATTCos-Balanced (Cepat & Akurat)",
     updatedAt: "22 Nov 2026, 14:15",
     createdAt: "02 Nov 2026",
     instructions: "Kamu adalah asisten layanan pelanggan resmi Toko Kopi Nusantara. Jawab pertanyaan produk, harga, dan stok secara ramah, ringkas, dan sopan dalam Bahasa Indonesia. Selalu gunakan data katalog terbaru dan eskalasikan komplain kerusakan paket ke tiket bantuan.",
@@ -524,7 +524,7 @@ let agents = [
     name: "Asisten Grosir & Reseller",
     status: "PAUSED",
     channel: "WA Pribadi (Baileys)",
-    model: "CSQ-Strict (Kepatuhan Tinggi)",
+    model: "ATTCos-Strict (Kepatuhan Tinggi)",
     updatedAt: "20 Nov 2026, 09:40",
     createdAt: "10 Nov 2026",
     instructions: "Layani pertanyaan mitra reseller terkait minimum order kuantitas (MOQ), ketersediaan stok grosir biji kopi sangrai, dan pencatatan draf pesanan B2B.",
@@ -544,7 +544,7 @@ let agents = [
     name: "Bot Promo Akhir Tahun",
     status: "DRAFT",
     channel: "Semua Saluran",
-    model: "CSQ-Balanced (Cepat & Akurat)",
+    model: "ATTCos-Balanced (Cepat & Akurat)",
     updatedAt: "21 Nov 2026, 17:05",
     createdAt: "21 Nov 2026",
     instructions: "Bantu pelanggan memilih paket bundling hampers kopi akhir tahun sesuai anggaran dan catat alamat pengiriman.",
@@ -897,7 +897,7 @@ function openCreate() {
 
   document.getElementById("af-name").value = "";
   document.getElementById("af-channel").value = "Toko Utama (Cloud API)";
-  document.getElementById("af-model").value = "CSQ-Balanced (Cepat & Akurat)";
+  document.getElementById("af-model").value = "ATTCos-Balanced (Cepat & Akurat)";
   document.getElementById("af-instructions").value = "";
   updateInstructionCounter();
   switchView("form");

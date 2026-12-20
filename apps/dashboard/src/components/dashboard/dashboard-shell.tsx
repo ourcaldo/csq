@@ -1,5 +1,5 @@
-// CSQ dashboard shell - clean CRM look matching the reference design.
-// White sidebar (w-64) with grouped Phosphor-icon nav + CSQ wordmark; top header
+// ATTCos dashboard shell - clean CRM look matching the reference design.
+// White sidebar (w-64) with grouped Phosphor-icon nav + ATTCos wordmark; top header
 // with search, action icons, and an avatar menu (role + Keluar). Each page wraps
 // its content with this shell; the title/description/actions render in a page
 // header inside main, not the global header.
@@ -41,10 +41,10 @@ import {
   Target,
   SidebarSimple,
 } from "@phosphor-icons/react";
-import { cn } from "@csq/ui/lib/utils";
-import { Seo } from "@csq/ui/components/seo";
-import type { PlanFeature } from "@csq/core/types/entitlements";
-import type { PermissionKey } from "@csq/core/lib/permissions-catalog";
+import { cn } from "@attcos/ui/lib/utils";
+import { Seo } from "@attcos/ui/components/seo";
+import type { PlanFeature } from "@attcos/core/types/entitlements";
+import type { PermissionKey } from "@attcos/core/lib/permissions-catalog";
 import { useApi } from "@/hooks/use-api";
 import {
   EntitlementsProvider,
@@ -149,11 +149,11 @@ export function DashboardShell({ title, description, actions, headerExtra, flush
   // shows icon-only items with title tooltips.
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
-    setCollapsed(localStorage.getItem("csq-sidebar-collapsed") === "1");
+    setCollapsed(localStorage.getItem("attcos-sidebar-collapsed") === "1");
   }, []);
   function toggleCollapsed() {
     setCollapsed((v) => {
-      localStorage.setItem("csq-sidebar-collapsed", v ? "0" : "1");
+      localStorage.setItem("attcos-sidebar-collapsed", v ? "0" : "1");
       return !v;
     });
   }
@@ -204,7 +204,7 @@ export function DashboardShell({ title, description, actions, headerExtra, flush
       <NotificationsProvider>
       <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-800">
       {/* Document title + meta for this dashboard route. Auth-gated pages are
-          noindex; the title prop becomes the browser-tab title ("… - CSQ"). */}
+          noindex; the title prop becomes the browser-tab title ("… - ATTCos"). */}
       <Seo title={title} description={description} path={router.pathname} noindex />
       {/* Sidebar (PRD 28 Part E: collapsible - w-64 expanded, w-16 icon rail
           collapsed; persisted per browser via localStorage). Width animates
@@ -254,7 +254,7 @@ export function DashboardShell({ title, description, actions, headerExtra, flush
               <ChatCircleDots size={20} weight="fill" />
             )}
           </button>
-          {!collapsed && <span className="text-xl font-bold tracking-tight text-slate-900">CSQ</span>}
+          {!collapsed && <span className="text-xl font-bold tracking-tight text-slate-900">ATTCos</span>}
           {!collapsed && (
             <button
               onClick={toggleCollapsed}

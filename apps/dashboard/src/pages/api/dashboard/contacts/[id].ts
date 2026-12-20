@@ -1,12 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Contact } from "@prisma/client";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import prisma from "@csq/core/lib/db";
-import { withTenantContext, withTenantTransaction } from "@csq/core/lib/tenant-context";
-import { logHuman } from "@csq/core/lib/audit";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { contactUpdateSchema } from "@csq/core/types/contact";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import prisma from "@attcos/core/lib/db";
+import { withTenantContext, withTenantTransaction } from "@attcos/core/lib/tenant-context";
+import { logHuman } from "@attcos/core/lib/audit";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { contactUpdateSchema } from "@attcos/core/types/contact";
 
 export default async function handler(
   req: NextApiRequest,

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>CSQ Admin Console — Enterprise Control Plane</title>
+<title>ATTCos Admin Console — Enterprise Control Plane</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
@@ -92,7 +92,7 @@
         <i class="ph-fill ph-chat-circle-dots text-base"></i>
       </div>
       <div class="flex items-center gap-1.5">
-        <span class="text-lg font-bold tracking-tight text-slate-900">CSQ</span>
+        <span class="text-lg font-bold tracking-tight text-slate-900">ATTCos</span>
         <span class="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-600">Admin</span>
       </div>
     </div>
@@ -123,7 +123,7 @@
         <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">OP</div>
         <div class="min-w-0">
           <p class="truncate text-xs font-semibold text-slate-900">Operator Prima</p>
-          <p class="truncate font-mono text-[10px] text-slate-500">operator@csq.id</p>
+          <p class="truncate font-mono text-[10px] text-slate-500">operator@attcos.com</p>
         </div>
       </div>
       <span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700">ROOT</span>
@@ -219,7 +219,7 @@ const TENANTS = [
   {
     id: "a1",
     name: "Toko Kopi Nusantara",
-    slug: "csq7xk2m9p",
+    slug: "attcos7xk2m9p",
     status: "ACTIVE",
     createdAt: "2026-08-14",
     users: 4,
@@ -255,7 +255,7 @@ const TENANTS = [
   {
     id: "a2",
     name: "Titik Nol English Course",
-    slug: "csq3hf8w2r",
+    slug: "attcos3hf8w2r",
     status: "ACTIVE",
     createdAt: "2026-09-02",
     users: 3,
@@ -284,7 +284,7 @@ const TENANTS = [
   {
     id: "a3",
     name: "Warung Sate Pak Man",
-    slug: "csq9dke4tz",
+    slug: "attcos9dke4tz",
     status: "SUSPENDED",
     createdAt: "2026-09-19",
     users: 2,
@@ -307,7 +307,7 @@ const TENANTS = [
   {
     id: "a4",
     name: "Bengkel Jaya Motor",
-    slug: "csq5tb7q3n",
+    slug: "attcos5tb7q3n",
     status: "ACTIVE",
     createdAt: "2026-10-05",
     users: 5,
@@ -335,11 +335,11 @@ const TENANTS = [
 ];
 
 const CHANNELS = [
-  { id: "c1", tenant: "Toko Kopi Nusantara", slug: "csq7xk2m9p", tstatus: "ACTIVE", label: "Kopi WA Utama", number: "6281234500011", provider: "BAILEYS", type: "WHATSAPP", status: "CONNECTED", held: true, until: "14:32", token: "f3a1b2c3", upd: "2026-11-22 14:02" },
-  { id: "c2", tenant: "Toko Kopi Nusantara", slug: "csq7xk2m9p", tstatus: "ACTIVE", label: "WA Cloud Trial", number: null, waba: "109384756", provider: "CLOUD_API", type: "WHATSAPP", status: "DISCONNECTED", held: false, until: null, token: null, upd: "2026-11-20 09:14" },
-  { id: "c3", tenant: "Titik Nol English Course", slug: "csq3hf8w2r", tstatus: "ACTIVE", label: "Titik Nol CS", number: "6289876500123", provider: "CLOUD_API", type: "WHATSAPP", status: "CONNECTED", held: true, until: "14:35", token: "8e2d4c1a", upd: "2026-11-22 14:05" },
-  { id: "c4", tenant: "Warung Sate Pak Man", slug: "csq9dke4tz", tstatus: "SUSPENDED", label: "Warung Sate", number: "6281345600987", provider: "BAILEYS", type: "WHATSAPP", status: "DISCONNECTED", held: false, until: null, token: null, upd: "2026-11-18 16:40" },
-  { id: "c5", tenant: "Bengkel Jaya Motor", slug: "csq5tb7q3n", tstatus: "ACTIVE", label: "Bengkel Service", number: "6285673400021", provider: "BAILEYS", type: "WHATSAPP", status: "CONNECTING", held: false, until: null, token: null, upd: "2026-11-22 13:58" }
+  { id: "c1", tenant: "Toko Kopi Nusantara", slug: "attcos7xk2m9p", tstatus: "ACTIVE", label: "Kopi WA Utama", number: "6281234500011", provider: "BAILEYS", type: "WHATSAPP", status: "CONNECTED", held: true, until: "14:32", token: "f3a1b2c3", upd: "2026-11-22 14:02" },
+  { id: "c2", tenant: "Toko Kopi Nusantara", slug: "attcos7xk2m9p", tstatus: "ACTIVE", label: "WA Cloud Trial", number: null, waba: "109384756", provider: "CLOUD_API", type: "WHATSAPP", status: "DISCONNECTED", held: false, until: null, token: null, upd: "2026-11-20 09:14" },
+  { id: "c3", tenant: "Titik Nol English Course", slug: "attcos3hf8w2r", tstatus: "ACTIVE", label: "Titik Nol CS", number: "6289876500123", provider: "CLOUD_API", type: "WHATSAPP", status: "CONNECTED", held: true, until: "14:35", token: "8e2d4c1a", upd: "2026-11-22 14:05" },
+  { id: "c4", tenant: "Warung Sate Pak Man", slug: "attcos9dke4tz", tstatus: "SUSPENDED", label: "Warung Sate", number: "6281345600987", provider: "BAILEYS", type: "WHATSAPP", status: "DISCONNECTED", held: false, until: null, token: null, upd: "2026-11-18 16:40" },
+  { id: "c5", tenant: "Bengkel Jaya Motor", slug: "attcos5tb7q3n", tstatus: "ACTIVE", label: "Bengkel Service", number: "6285673400021", provider: "BAILEYS", type: "WHATSAPP", status: "CONNECTING", held: false, until: null, token: null, upd: "2026-11-22 13:58" }
 ];
 
 const PLANS = [
@@ -365,27 +365,27 @@ const INVOICES = [
 const NEEDS = [{ tenant: "Bengkel Jaya Motor", plan: "Basic", price: 199000 }];
 
 const REQUESTS = [
-  { id: "r1", tenant: "Toko Kopi Nusantara", slug: "csq7xk2m9p", plan: "Enterprise", price: 1499000, note: "Butuh API access untuk integrasi POS", status: "NEW", created: "18 Nov 2026" },
-  { id: "r2", tenant: "Bengkel Jaya Motor", slug: "csq5tb7q3n", plan: "Growth", price: 499000, note: "Channel kedua untuk cabang baru", status: "CONTACTED", created: "14 Nov 2026" }
+  { id: "r1", tenant: "Toko Kopi Nusantara", slug: "attcos7xk2m9p", plan: "Enterprise", price: 1499000, note: "Butuh API access untuk integrasi POS", status: "NEW", created: "18 Nov 2026" },
+  { id: "r2", tenant: "Bengkel Jaya Motor", slug: "attcos5tb7q3n", plan: "Growth", price: 499000, note: "Channel kedua untuk cabang baru", status: "CONTACTED", created: "14 Nov 2026" }
 ];
 
 const APIKEYS = [
-  { id: "k1", name: "POS Integration", prefix: "csqk_7f3a", tenant: "Toko Kopi Nusantara", slug: "csq7xk2m9p", lastUsed: "21 Nov 2026", revoked: false },
-  { id: "k2", name: "Backup sync", prefix: "csqk_b2c8", tenant: "Toko Kopi Nusantara", slug: "csq7xk2m9p", lastUsed: null, revoked: false },
-  { id: "k3", name: "Old webhook", prefix: "csqk_d9e1", tenant: "Titik Nol English Course", slug: "csq3hf8w2r", lastUsed: "2 Oct 2026", revoked: true }
+  { id: "k1", name: "POS Integration", prefix: "attcos_7f3a", tenant: "Toko Kopi Nusantara", slug: "attcos7xk2m9p", lastUsed: "21 Nov 2026", revoked: false },
+  { id: "k2", name: "Backup sync", prefix: "attcos_b2c8", tenant: "Toko Kopi Nusantara", slug: "attcos7xk2m9p", lastUsed: null, revoked: false },
+  { id: "k3", name: "Old webhook", prefix: "attcos_d9e1", tenant: "Titik Nol English Course", slug: "attcos3hf8w2r", lastUsed: "2 Oct 2026", revoked: true }
 ];
 
 const ADMINS = [
-  { id: "me", name: "Operator Prima", email: "operator@csq.id", since: "1 Sep 2026" },
-  { id: "ad2", name: "Sinta Nurdini", email: "sinta@csq.id", since: "12 Oct 2026" }
+  { id: "me", name: "Operator Prima", email: "operator@attcos.com", since: "1 Sep 2026" },
+  { id: "ad2", name: "Sinta Nurdini", email: "sinta@attcos.com", since: "12 Oct 2026" }
 ];
 
 const ADMINLOG = [
-  { id: "m1", time: "22 Nov, 14:02", action: "tenant", suffix: "create", admin: "Operator Prima", email: "operator@csq.id", target: "Tenant #a1b2c3d4", before: null, after: { name: "Toko Kopi Nusantara", slug: "csq7xk2m9p" } },
-  { id: "m2", time: "22 Nov, 13:48", action: "plan", suffix: "assign", admin: "Operator Prima", email: "operator@csq.id", target: "Tenant #a1b2c3d4", before: { planId: null }, after: { planId: "p2" } },
-  { id: "m3", time: "22 Nov, 11:17", action: "tenant", suffix: "suspend", admin: "Sinta Nurdini", email: "sinta@csq.id", target: "Tenant #c4d5e6f7", before: { status: "ACTIVE" }, after: { status: "SUSPENDED" } },
-  { id: "m4", time: "21 Nov, 17:33", action: "invoice", suffix: "paid", admin: "Operator Prima", email: "operator@csq.id", target: "Invoice #i1e2f3a4", before: { status: "ISSUED" }, after: { status: "PAID", method: "TRANSFER" } },
-  { id: "m5", time: "21 Nov, 09:05", action: "apikey", suffix: "revoke", admin: "Sinta Nurdini", email: "sinta@csq.id", target: "ApiKey #k9l0m1n2", before: null, after: { prefix: "csqk_d9e1" } }
+  { id: "m1", time: "22 Nov, 14:02", action: "tenant", suffix: "create", admin: "Operator Prima", email: "operator@attcos.com", target: "Tenant #a1b2c3d4", before: null, after: { name: "Toko Kopi Nusantara", slug: "attcos7xk2m9p" } },
+  { id: "m2", time: "22 Nov, 13:48", action: "plan", suffix: "assign", admin: "Operator Prima", email: "operator@attcos.com", target: "Tenant #a1b2c3d4", before: { planId: null }, after: { planId: "p2" } },
+  { id: "m3", time: "22 Nov, 11:17", action: "tenant", suffix: "suspend", admin: "Sinta Nurdini", email: "sinta@attcos.com", target: "Tenant #c4d5e6f7", before: { status: "ACTIVE" }, after: { status: "SUSPENDED" } },
+  { id: "m4", time: "21 Nov, 17:33", action: "invoice", suffix: "paid", admin: "Operator Prima", email: "operator@attcos.com", target: "Invoice #i1e2f3a4", before: { status: "ISSUED" }, after: { status: "PAID", method: "TRANSFER" } },
+  { id: "m5", time: "21 Nov, 09:05", action: "apikey", suffix: "revoke", admin: "Sinta Nurdini", email: "sinta@attcos.com", target: "ApiKey #k9l0m1n2", before: null, after: { prefix: "attcos_d9e1" } }
 ];
 
 const TENANTLOG = [
@@ -989,7 +989,7 @@ function submitNewTenant(e) {
   const ownerName = document.getElementById("nt-owner-name").value.trim();
   const ownerEmail = document.getElementById("nt-owner-email").value.trim();
   const plan = document.querySelector('input[name="nt-plan"]:checked')?.value || "Basic";
-  const slug = "csq" + Math.random().toString(36).slice(2, 10);
+  const slug = "attcos" + Math.random().toString(36).slice(2, 10);
 
   TENANTS.unshift({
     id: "t_" + Date.now(),
@@ -2015,7 +2015,7 @@ function renderBillingSettingsTab() {
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-700">Account Holder</label>
-            <input type="text" value="PT CSQ Indonesia" class="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-xs" />
+            <input type="text" value="PT ATTCos Indonesia" class="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-xs" />
           </div>
         </div>
       </div>
@@ -2141,7 +2141,7 @@ function viewEmail() {
         <p class="mt-1 text-xs text-slate-500">Global fallback mail relay for tenant invitations, password resets, and scenario email actions.</p>
       </div>
       <div class="flex items-center gap-3">
-        ${statusDot(state.emailConfigured ? "ok" : "warn", state.emailConfigured ? "Connected (smtp.csq.id:587)" : "Not Configured")}
+        ${statusDot(state.emailConfigured ? "ok" : "warn", state.emailConfigured ? "Connected (smtp.attcos.com:587)" : "Not Configured")}
         ${state.emailConfigured ? `<button type="button" onclick="state.emailConfigured=false; showToast('Platform SMTP disconnected'); render()" class="text-xs font-medium text-red-600 hover:underline">Disconnect</button>` : ""}
       </div>
     </div>
@@ -2156,7 +2156,7 @@ function viewEmail() {
           <div class="grid grid-cols-3 gap-3">
             <div class="col-span-2">
               <label class="block text-xs font-medium text-slate-700">SMTP Host</label>
-              <input type="text" required value="smtp.csq.id" class="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-white px-3 font-mono text-xs" />
+              <input type="text" required value="smtp.attcos.com" class="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-white px-3 font-mono text-xs" />
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-700">Port</label>
@@ -2166,7 +2166,7 @@ function viewEmail() {
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label class="block text-xs font-medium text-slate-700">Username</label>
-              <input type="text" required value="no-reply@csq.id" class="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-xs" />
+              <input type="text" required value="no-reply@attcos.com" class="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-xs" />
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-700">Password</label>
@@ -2175,13 +2175,13 @@ function viewEmail() {
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-700">Default From Address</label>
-            <input type="email" required value="no-reply@csq.id" class="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-xs" />
+            <input type="email" required value="no-reply@attcos.com" class="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-xs" />
           </div>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center justify-end gap-2.5 py-5">
-        <button type="button" ${!state.emailConfigured ? "disabled" : ""} onclick="showToast('Test email dispatched to operator@csq.id')" class="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">Send Test Email</button>
+        <button type="button" ${!state.emailConfigured ? "disabled" : ""} onclick="showToast('Test email dispatched to operator@attcos.com')" class="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">Send Test Email</button>
         <button type="submit" class="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700">Save Platform SMTP</button>
       </div>
     </form>
@@ -2194,7 +2194,7 @@ function viewAdmins() {
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 class="text-xl font-semibold tracking-tight text-slate-900">Platform Operators</h1>
-        <p class="mt-1 text-xs text-slate-500">Manage root-level administrators authorized to access the CSQ Control Plane.</p>
+        <p class="mt-1 text-xs text-slate-500">Manage root-level administrators authorized to access the ATTCos Control Plane.</p>
       </div>
       <button type="button" onclick="state.showAddAdmin = !state.showAddAdmin; render()" class="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700">
         <i class="ph ph-user-plus text-sm"></i>Add Operator
@@ -2210,7 +2210,7 @@ function viewAdmins() {
           </div>
           <div class="sm:col-span-4">
             <label class="block text-xs font-medium text-slate-700">Email Address</label>
-            <input id="na-email" type="email" required placeholder="name@csq.id" class="mt-1 h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs" />
+            <input id="na-email" type="email" required placeholder="name@attcos.com" class="mt-1 h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs" />
           </div>
           <div class="sm:col-span-4 flex items-center gap-2">
             <button type="submit" class="h-8 rounded-md bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700">Create</button>

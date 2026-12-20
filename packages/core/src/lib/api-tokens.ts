@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 
 // API token minting for the /api/v1 realm (PRD 23C Phase 7). Format:
-// "csq_" + 43 base64url chars (~256 bits). The plaintext exists exactly once
+// "attcos_" + 43 base64url chars (~256 bits). The plaintext exists exactly once
 // - in the mint response the owner sees. Storage keeps only the sha256 hash
 // plus a display prefix. Exported for the self-check.
 
@@ -12,7 +12,7 @@ export function generateApiToken(): {
   hash: string;
   prefix: string;
 } {
-  const token = `csq_${randomBytes(32).toString("base64url")}`;
+  const token = `attcos_${randomBytes(32).toString("base64url")}`;
   return {
     token,
     hash: hashApiToken(token),

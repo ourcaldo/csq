@@ -37,7 +37,7 @@ Single Next.js application (Pages Router). One process, one repository, one
 deployable. Separation happens at the directory level inside the app.
 
 ``` text
-csq/
+attcos/
 ├── prisma/
 │   ├── schema.prisma           # all models, tenant_id from day one
 │   ├── migrations/             # includes pgvector extension setup

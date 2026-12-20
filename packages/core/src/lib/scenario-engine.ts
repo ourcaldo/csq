@@ -1,27 +1,27 @@
 ﻿import { Prisma } from "@prisma/client";
 import type { ScenarioRunStatus } from "@prisma/client";
-import prisma from "@csq/core/lib/db";
+import prisma from "@attcos/core/lib/db";
 import {
   withSystemContext,
   withTenantContext,
-} from "@csq/core/lib/tenant-context";
-import { tenantActive } from "@csq/core/lib/tenant-status";
-import { getProvider } from "@csq/core/lib/whatsapp-provider";
-import { logAction, toJsonValue } from "@csq/core/lib/audit";
-import { CLOUD_API_WINDOW_MS, assignConversation, findOrCreateConversation } from "@csq/core/lib/inbox";
-import { setConversationStage } from "@csq/core/lib/pipeline";
-import { generateText, isTextLlmConfigured } from "@csq/core/services/llm";
-import { sendEmailWithProvider } from "@csq/core/services/email";
-import { resolveEmailProvider } from "@csq/core/lib/email-config";
-import { getTenantEntitlements } from "@csq/core/lib/entitlements";
-import { chargeCredits, getCreditStatus } from "@csq/core/lib/credits";
-import { events } from "@csq/core/lib/events";
+} from "@attcos/core/lib/tenant-context";
+import { tenantActive } from "@attcos/core/lib/tenant-status";
+import { getProvider } from "@attcos/core/lib/whatsapp-provider";
+import { logAction, toJsonValue } from "@attcos/core/lib/audit";
+import { CLOUD_API_WINDOW_MS, assignConversation, findOrCreateConversation } from "@attcos/core/lib/inbox";
+import { setConversationStage } from "@attcos/core/lib/pipeline";
+import { generateText, isTextLlmConfigured } from "@attcos/core/services/llm";
+import { sendEmailWithProvider } from "@attcos/core/services/email";
+import { resolveEmailProvider } from "@attcos/core/lib/email-config";
+import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
+import { chargeCredits, getCreditStatus } from "@attcos/core/lib/credits";
+import { events } from "@attcos/core/lib/events";
 import type {
   ConversationNewEvent,
   OrderPurchasedEvent,
   ConversationTaggedEvent,
   ConversationHandoffEvent,
-} from "@csq/core/lib/events";
+} from "@attcos/core/lib/events";
 import {
   scenarioGraphSchema,
   runContextSchema,
@@ -31,7 +31,7 @@ import {
   type RunContext,
   type ScenarioTriggerType,
   type TriggerConfig,
-} from "@csq/core/types/scenario";
+} from "@attcos/core/types/scenario";
 
 // Scenario execution engine. Fire-and-forget: a scenario injects outbound
 // messages at trigger times and never owns the conversation - the AI agent

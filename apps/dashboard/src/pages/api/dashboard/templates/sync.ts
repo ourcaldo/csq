@@ -1,12 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import {
   syncMetaTemplates,
   type MetaTemplateSyncResult,
-} from "@csq/core/lib/message-templates";
+} from "@attcos/core/lib/message-templates";
 
 // Pull the tenant's Meta message templates into the dashboard. Owner-only
 // (template.kelola), same gate as template mutations.

@@ -4,9 +4,9 @@
 import { useEffect, useState } from "react";
 import type { GetServerSideProps } from "next";
 import { useRouter } from "next/router";
-import { withFeature } from "@csq/core/lib/auth";
+import { withFeature } from "@attcos/core/lib/auth";
 import { apiFetch } from "@/lib/api-client";
-import type { CampaignRow } from "@csq/core/types/campaign";
+import type { CampaignRow } from "@attcos/core/types/campaign";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { StateNotice } from "@/components/dashboard/state-notice";
 import { CampaignWizard } from "@/components/dashboard/campaigns/campaign-wizard";

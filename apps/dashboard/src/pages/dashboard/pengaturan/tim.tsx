@@ -1,5 +1,5 @@
 ﻿// /dashboard/pengaturan/tim - Tim & Hak Akses (reference: docs/demo/
-// manajemen_tim_csq_enterprise.html). Inline invite composer (no modal),
+// manajemen_tim_attcos_enterprise.html). Inline invite composer (no modal),
 // telemetry strip, tabs: Anggota Aktif / Riwayat Undangan / Matriks Peran.
 // All wired to the existing team APIs.
 import { useMemo, useState } from "react";
@@ -8,12 +8,12 @@ import type { GetServerSideProps } from "next";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { CheckCircle, Funnel, UserPlus, X } from "@phosphor-icons/react";
-import { withAuth } from "@csq/core/lib/auth";
+import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
 import { SettingsShell } from "@/components/dashboard/settings/settings-shell";
 import { ReadOnlyBanner, useCanEdit } from "@/components/dashboard/settings/settings-access";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 type TeamMember = {
   id: string;

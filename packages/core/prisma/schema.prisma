@@ -1,4 +1,4 @@
-// Prisma schema - CSQ.
+// Prisma schema - ATTCos.
 // Multi-tenant from day one: every model carries tenant_id; all queries filter
 // server-side by tenantId (Postgres RLS is the second enforcement layer).
 //

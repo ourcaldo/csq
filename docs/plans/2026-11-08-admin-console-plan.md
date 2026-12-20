@@ -12,7 +12,7 @@ Date: 2026-11-08
 
 PRD: `docs/prd/13-admin-console.md` (the SaaS-operator section). The
 console is a UI + BFF over the same Postgres, in the tenant dashboard's
-design language, on `@csq/ui`. Every phase leaves the build green and the
+design language, on `@attcos/ui`. Every phase leaves the build green and the
 stack deployable; each phase is one or more commits.
 
 ## Phase 0 - shared UI package (already approved, runs first)
@@ -29,18 +29,18 @@ is the PRD 12 plan, unchanged - listed here only to fix the order.
    targetType, targetId, before/after JSON, createdAt) - one migration.
    Platform tables: no tenantId, no tenant RLS policy (documented
    exception, PRD 13).
-2. `apps/admin` workspace app: Pages Router, `@csq/core` + `@csq/ui`
+2. `apps/admin` workspace app: Pages Router, `@attcos/core` + `@attcos/ui`
    deps, its own NextAuth credentials provider against AdminUser (its own
    secret, its own cookie, its own login page), tsconfig path mappings
-   like the dashboard's, `transpilePackages: [@csq/core, @csq/ui]`.
-3. Shell + nav from `@csq/ui` in the tenant dashboard's visual language;
+   like the dashboard's, `transpilePackages: [@attcos/core, @attcos/ui]`.
+3. Shell + nav from `@attcos/ui` in the tenant dashboard's visual language;
    all v1 menu slots stubbed with empty states.
 4. `admin:create` CLI (tsx script) to bootstrap the first operator.
 5. Deploy as the `csq-admin` Render service (standard, Singapore,
    monorepo branch): DB pair, NEXTAUTH_URL/SECRET, NODE_VERSION.
 6. Acceptance: admin login works with zero tenant-credential crossover
    (a tenant session cookie does nothing against admin routes), the
-   shell renders from `@csq/ui`, the service is live.
+   shell renders from `@attcos/ui`, the service is live.
 
 ## Phase 2 - tenants: list, detail, create, suspend/activate (scope M-L)
 

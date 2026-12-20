@@ -1,6 +1,6 @@
-import prisma from "@csq/core/lib/db";
-import { getTool } from "@csq/core/tools";
-import type { PermissionResult } from "@csq/core/types/tools";
+import prisma from "@attcos/core/lib/db";
+import { getTool } from "@attcos/core/tools";
+import type { PermissionResult } from "@attcos/core/types/tools";
 
 // Capability resolution (SDD §4.4 / §6.2 step 3). An AgentCapability override
 // for (agentId, tool) wins; otherwise the tool's defaultPermission applies.

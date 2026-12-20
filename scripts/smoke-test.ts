@@ -229,7 +229,7 @@ async function adminChecks(): Promise<void> {
       body: JSON.stringify({
         name: "Smoke Scratch",
         slug: scratchSlug,
-        ownerEmail: "smoke-scratch@csq.local",
+        ownerEmail: "smoke-scratch@attcos.local",
         ownerName: "Smoke Scratch",
         ownerPassword: "smoke-scratch-password",
       }),
@@ -274,7 +274,7 @@ async function adminChecks(): Promise<void> {
         "content-type": "application/x-www-form-urlencoded",
         cookie: scratchHeader(),
       },
-      body: new URLSearchParams({ csrfToken: scratchCsrf, email: "smoke-scratch@csq.local", password: "smoke-scratch-password", json: "true" }).toString(),
+      body: new URLSearchParams({ csrfToken: scratchCsrf, email: "smoke-scratch@attcos.local", password: "smoke-scratch-password", json: "true" }).toString(),
       redirect: "manual",
     });
     absorbScratch(scratchLogin);

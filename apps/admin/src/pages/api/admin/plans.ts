@@ -1,10 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import prisma from "@csq/core/lib/db";
-import { apiError, apiOk, type ApiResponse } from "@csq/core/types/api";
-import { PLAN_FEATURE_KEYS } from "@csq/core/types/entitlements";
+import prisma from "@attcos/core/lib/db";
+import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { PLAN_FEATURE_KEYS } from "@attcos/core/types/entitlements";
 import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
 import { z } from "zod";
-import { withSystemContext } from "@csq/core/lib/tenant-context";
+import { withSystemContext } from "@attcos/core/lib/tenant-context";
 
 // Plans (PRD 13): the entitlement catalog. No payments; assignment is manual.
 // NULL on a limit means unlimited; features are opt-in keys from the shared

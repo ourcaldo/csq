@@ -1,5 +1,5 @@
 {
-  "name": "@csq/web",
+  "name": "@attcos/web",
   "version": "4.1.0",
   "private": true,
   "engines": {
@@ -11,7 +11,7 @@
     "start": "next start"
   },
   "dependencies": {
-    "@csq/ui": "*",
+    "@attcos/ui": "*",
     "@phosphor-icons/react": "^2.1.10",
     "next": "14.2",
     "react": "18.3.1",

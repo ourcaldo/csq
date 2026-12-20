@@ -1,4 +1,4 @@
-"""Render the single CSQ flow to docs/diagrams/csq-flow.png via kroki.io.
+"""Render the single ATTCos flow to docs/diagrams/attcos-flow.png via kroki.io.
 
 The mermaid source lives here (inline) — no markdown file involved.
 Run: python scripts/render-diagrams.py
@@ -11,7 +11,7 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = Path(__file__).parent.parent
-DEST = ROOT / "docs" / "diagrams" / "csq-flow.png"
+DEST = ROOT / "docs" / "diagrams" / "attcos-flow.png"
 DEST.parent.mkdir(parents=True, exist_ok=True)
 
 MERMAID = """flowchart LR
@@ -37,7 +37,7 @@ MERMAID = """flowchart LR
 req = urllib.request.Request(
     "https://kroki.io/mermaid/png",
     data=MERMAID.strip().encode("utf-8"),
-    headers={"Content-Type": "text/plain", "User-Agent": "csq-docs/1.0"},
+    headers={"Content-Type": "text/plain", "User-Agent": "attcos-docs/1.0"},
     method="POST",
 )
 with urllib.request.urlopen(req, timeout=120) as r:

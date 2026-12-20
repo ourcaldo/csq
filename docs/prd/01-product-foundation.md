@@ -1,6 +1,6 @@
 # PRD: Self-Hosted UMKM AI Agent Platform
 
-**Working title:** CSQ\
+**Working title:** ATTCos\
 **HackFest category:** Customer Service\
 **Primary agent:** AI Customer Service Agent\
 **Runtime:** OpenClaw (superseded - see the dated note below)\

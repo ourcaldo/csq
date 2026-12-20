@@ -1,12 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession } from "@csq/core/lib/auth";
-import { requireFeatureApi } from "@csq/core/lib/feature-guard";
-import prisma from "@csq/core/lib/db";
-import { requireTenant, respondError } from "@csq/core/lib/queries";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
-import { canRunCampaigns } from "@csq/core/lib/campaign-access";
-import { campaignPreviewSchema } from "@csq/core/types/campaign";
+import { getAuthSession } from "@attcos/core/lib/auth";
+import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
+import prisma from "@attcos/core/lib/db";
+import { requireTenant, respondError } from "@attcos/core/lib/queries";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
+import { canRunCampaigns } from "@attcos/core/lib/campaign-access";
+import { campaignPreviewSchema } from "@attcos/core/types/campaign";
 
 // Audience preview (plan 3.6): the wizard's live recipient count. The count is
 // advisory - the engine resolves the audience fresh at every fire, so it can

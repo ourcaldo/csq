@@ -245,7 +245,7 @@ export default function PlatformEmailPage() {
                 id="smtp-from"
                 type="email"
                 required
-                placeholder="no-reply@csq.id"
+                placeholder="no-reply@attcos.com"
                 className="mt-1.5 h-9 w-full rounded-md border border-slate-300 bg-card px-3 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
                 {...bind("from")}
               />

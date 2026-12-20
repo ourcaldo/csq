@@ -4,7 +4,7 @@ import {
   emailProviderSchema,
   assertPublicSmtpHost,
   type EmailProviderConfig,
-} from "@csq/core/lib/email-config";
+} from "@attcos/core/lib/email-config";
 
 // Per-tenant email delivery for the scenario Email module - transactional
 // customer email (order confirmations, receipts, follow-ups) sent through the

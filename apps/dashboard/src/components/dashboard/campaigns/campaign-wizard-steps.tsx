@@ -2,19 +2,19 @@
 // no step navigation). Each section carries a numbered badge and a dashed
 // separator, in the saluran stepper's visual language.
 import type { ChangeEvent } from "react";
-import type { Category, Contact, Tag } from "@csq/core/types/dashboard";
-import { Button } from "@csq/ui/components/ui/button";
-import { Input } from "@csq/ui/components/ui/input";
-import { Label } from "@csq/ui/components/ui/label";
-import { Select } from "@csq/ui/components/ui/select";
-import { Textarea } from "@csq/ui/components/ui/textarea";
+import type { Category, Contact, Tag } from "@attcos/core/types/dashboard";
+import { Button } from "@attcos/ui/components/ui/button";
+import { Input } from "@attcos/ui/components/ui/input";
+import { Label } from "@attcos/ui/components/ui/label";
+import { Select } from "@attcos/ui/components/ui/select";
+import { Textarea } from "@attcos/ui/components/ui/textarea";
 import { WEEKDAYS, localDateTimeString } from "./format";
 
 export type MessageTemplateRow = {
   id: string;
   key: string;
   label: string;
-  kind: "CSQ" | "META";
+  kind: "ATTCos" | "META";
   body: string;
   metaName?: string;
   metaLanguage?: string;

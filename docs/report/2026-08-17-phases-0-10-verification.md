@@ -1,6 +1,6 @@
 # Phases 0–10 Implementation Verification Report
 
-**Project:** CSQ (HackFest MVP)
+**Project:** ATTCos (HackFest MVP)
 **Date:** 2026-08-17
 **Audited commit:** `e3ee67f` (Merge phases 0-10 implementation) on `main`
 **Method:** Five parallel verification agents, each reading its phase plan file(s) in full and opening the actual implementation files to confirm every checklist item. Build/lint gates run where the sandbox allowed; type-correctness verified by inspection where the sandbox OOM'd on `tsc`/`next build`.

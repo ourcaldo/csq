@@ -11,7 +11,7 @@ const checks: Array<[string, boolean]> = [];
 
 const a = generateApiToken();
 const b = generateApiToken();
-checks.push(["token uses the csq_ prefix", a.token.startsWith("csq_")]);
+checks.push(["token uses the attcos_ prefix", a.token.startsWith("attcos_")]);
 checks.push([
   "hash is 64-char sha256 hex",
   /^[0-9a-f]{64}$/.test(a.hash) && a.hash === hashApiToken(a.token),

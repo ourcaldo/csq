@@ -1,20 +1,20 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Scenario } from "@prisma/client";
 import { z } from "zod";
-import { getAuthSession, requirePermission } from "@csq/core/lib/auth";
-import { requireFeatureApi } from "@csq/core/lib/feature-guard";
-import prisma from "@csq/core/lib/db";
-import { logHuman } from "@csq/core/lib/audit";
-import { withTenantContext } from "@csq/core/lib/tenant-context";
-import { paginate, requireTenant, respondError } from "@csq/core/lib/queries";
-import { apiOk, type ApiResponse } from "@csq/core/types/api";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
+import prisma from "@attcos/core/lib/db";
+import { logHuman } from "@attcos/core/lib/audit";
+import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { paginate, requireTenant, respondError } from "@attcos/core/lib/queries";
+import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import {
   scenarioGraphSchema,
   triggerTypeSchema,
   triggerConfigSchema,
   type ScenarioGraph,
   type TriggerConfig,
-} from "@csq/core/types/scenario";
+} from "@attcos/core/types/scenario";
 
 // Scenario list + create. Scenarios are tenant-scoped; tenantId always from
 // the session, never the body. Staff can create drafts; activation is

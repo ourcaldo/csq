@@ -4,7 +4,7 @@
 // OS-level toasts are controlled.
 import { useState } from "react";
 import { useNotifications, type InboxNotifyScope } from "./notifications-context";
-import { cn } from "@csq/ui/lib/utils";
+import { cn } from "@attcos/ui/lib/utils";
 
 const OPTIONS: { value: InboxNotifyScope; label: string }[] = [
   { value: "all", label: "Semua" },
@@ -28,9 +28,9 @@ export function NotificationPrefsMenu() {
         return;
       }
       const reg = await navigator.serviceWorker.register("/sw.js");
-      await reg.showNotification("Tes Notifikasi CSQ", {
+      await reg.showNotification("Tes Notifikasi ATTCos", {
         body: "Kalau ini muncul, notifikasi berfungsi dengan benar.",
-        tag: "csq-test",
+        tag: "attcos-test",
         icon: "/icon.svg",
         silent: false,
         data: {},
@@ -75,7 +75,7 @@ export function NotificationPrefsMenu() {
       )}
       {permission === "denied" && (
         <p className="mt-1.5 text-[10px] leading-snug text-red-600">
-          Diblokir browser - izinkan CSQ di pengaturan situs (ikon kunci).
+          Diblokir browser - izinkan ATTCos di pengaturan situs (ikon kunci).
         </p>
       )}
       {permission === "default" && (

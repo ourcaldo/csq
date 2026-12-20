@@ -36,7 +36,7 @@ The inbox chat panel's Template button previously required hand-typing the name
 of a Meta-approved template. It now lists the tenant's saved templates
 (Template Pesan page, `Tenant.settings.messageTemplates`):
 
-- **CSQ kind** (free text the owner wrote): sent as a normal reply through the
+- **ATTCos kind** (free text the owner wrote): sent as a normal reply through the
   regular send path - the 24h Cloud API window applies, same as typing it.
 - **META kind** (name of a template approved in Meta Business Manager): sent
   through the template route - the only compliant path outside the 24h window.
@@ -49,7 +49,7 @@ Pesan page.
 Owner request 2026-12-20: Meta templates must sync from Meta, not be typed
 manually; internal templates / quick messages stay.
 
-- **Internal / quick message (kind `CSQ`)**: unchanged free-form text owned
+- **Internal / quick message (kind `ATTCos`)**: unchanged free-form text owned
   by the tenant, edited on the Template Pesan page, sent as a normal reply
   inside the 24h window. Also used as the inbox `/` picker shortcut.
 - **Meta (kind `META`)**: read-only in the dashboard, populated by

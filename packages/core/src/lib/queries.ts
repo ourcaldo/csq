@@ -1,6 +1,6 @@
 import type { NextApiResponse } from "next";
 import type { Session } from "next-auth";
-import { apiError, type ErrorCode } from "@csq/core/types/api";
+import { apiError, type ErrorCode } from "@attcos/core/types/api";
 
 // Tenant is NEVER read from the request body/query - always from the session.
 // Called after getAuthSession has confirmed a session exists. A missing
