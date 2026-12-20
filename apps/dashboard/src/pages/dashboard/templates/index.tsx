@@ -9,6 +9,7 @@ import {
   LockSimple,
   MagnifyingGlass,
   Notepad,
+  PaperPlaneTilt,
   PencilSimple,
   Plus,
   Sparkle,
@@ -88,6 +89,15 @@ export default function TemplatesPage() {
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Meta create-template drawer state
+  const [metaOpen, setMetaOpen] = useState(false);
+  const [metaName, setMetaName] = useState("");
+  const [metaLanguage, setMetaLanguage] = useState("id");
+  const [metaCategory, setMetaCategory] = useState<"UTILITY" | "MARKETING" | "AUTHENTICATION">("UTILITY");
+  const [metaBody, setMetaBody] = useState("");
+  const [metaError, setMetaError] = useState<string | null>(null);
+  const [metaBusy, setMetaBusy] = useState(false);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -224,6 +234,55 @@ export default function TemplatesPage() {
     }
   }
 
+  function openMetaForm() {
+    setMetaName("");
+    setMetaLanguage("id");
+    setMetaCategory("UTILITY");
+    setMetaBody("");
+    setMetaError(null);
+    setMetaOpen(true);
+  }
+
+  function setMetaCategorySafe(value: string) {
+    if (value === "UTILITY" || value === "MARKETING" || value === "AUTHENTICATION") {
+      setMetaCategory(value);
+    }
+  }
+
+  async function onCreateMeta(e: FormEvent) {
+    e.preventDefault();
+    setMetaError(null);
+    const name = metaName.trim();
+    if (!/^[a-z0-9_]+$/.test(name)) {
+      setMetaError("Nama template hanya boleh huruf kecil, angka, dan underscore (_).");
+      return;
+    }
+    if (!metaBody.trim()) {
+      setMetaError("Isi pesan wajib diisi.");
+      return;
+    }
+    if (metaBody.includes("{{")) {
+      setMetaError("Variabel {{1}} belum didukung di form ini. Buat di WhatsApp Manager.");
+      return;
+    }
+    setMetaBusy(true);
+    try {
+      await apiSend("/api/dashboard/templates/meta", "POST", {
+        name,
+        language: metaLanguage,
+        category: metaCategory,
+        body: metaBody.trim(),
+      });
+      setMetaOpen(false);
+      refresh();
+      showToast("Template Meta dikirim ke Meta (menunggu persetujuan)");
+    } catch (e) {
+      setMetaError(errMsg(e, "Gagal membuat template Meta."));
+    } finally {
+      setMetaBusy(false);
+    }
+  }
+
   function copyContent(t: MessageTemplate) {
     const text = t.kind === "META" ? t.metaName ?? "" : t.body ?? "";
     void navigator.clipboard.writeText(text);
@@ -247,10 +306,17 @@ export default function TemplatesPage() {
             </button>
             <button
               onClick={() => openForm(null)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-green-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 active:scale-[0.99]"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:opacity-50"
             >
               <Plus size={14} weight="bold" />
               <span>Tambah Quick Message</span>
+            </button>
+            <button
+              onClick={openMetaForm}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-green-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 active:scale-[0.99]"
+            >
+              <PaperPlaneTilt size={14} weight="bold" />
+              <span>Tambah Template Meta</span>
             </button>
           </div>
         ) : undefined
@@ -582,6 +648,117 @@ export default function TemplatesPage() {
               className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-green-700 disabled:opacity-50"
             >
               <CheckCircle size={14} /> {busy ? "Menyimpan..." : "Simpan Template"}
+            </button>
+          </DrawerFooter>
+        </form>
+      </Drawer>
+
+      {/* ═══════════ Meta Create Drawer ═══════════ */}
+      <Drawer
+        open={metaOpen}
+        onClose={() => setMetaOpen(false)}
+        title="Tambah Template Meta"
+        subtitle="Dikirim ke Meta untuk ditinjau (status PENDING sampai disetujui)"
+      >
+        <form className="flex flex-1 flex-col overflow-hidden" onSubmit={onCreateMeta}>
+          <div className="flex-1 space-y-4 overflow-y-auto p-6">
+            {metaError && <FormError msg={metaError} />}
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                Nama Template
+              </label>
+              <input
+                required
+                value={metaName}
+                onChange={(e) => setMetaName(e.target.value)}
+                placeholder="mis. konfirmasi_pesanan"
+                pattern="[a-z0-9_]+"
+                title="huruf kecil, angka, underscore"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Huruf kecil, angka, underscore. Unik per bahasa di akun WhatsApp Business.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Bahasa</label>
+                <select
+                  value={metaLanguage}
+                  onChange={(e) => setMetaLanguage(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="id">Indonesia (id)</option>
+                  <option value="en_US">English (en_US)</option>
+                  <option value="en_GB">English (en_GB)</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Kategori</label>
+                <select
+                  value={metaCategory}
+                  onChange={(e) => setMetaCategorySafe(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="UTILITY">Utility</option>
+                  <option value="MARKETING">Marketing</option>
+                  <option value="AUTHENTICATION">Authentication</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="block text-xs font-medium text-slate-700">Isi Pesan</label>
+                <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                  {metaBody.length} karakter
+                </span>
+              </div>
+              <textarea
+                required
+                rows={5}
+                value={metaBody}
+                onChange={(e) => setMetaBody(e.target.value)}
+                placeholder="Tulis pesan template tanpa variabel..."
+                className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Variabel {"{{1}}"} belum didukung di form ini. Template tanpa variabel langsung bisa
+                ditinjau Meta.
+              </p>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50/70">
+              <div className="flex items-center justify-between border-b border-slate-200/80 px-3.5 py-2 text-[11px] font-medium text-slate-500">
+                <span className="flex items-center gap-1.5">
+                  <WhatsappLogo size={13} weight="fill" className="text-green-600" /> Pratinjau
+                  Tampilan
+                </span>
+                <span className="font-mono text-[10px] text-slate-400">Meta Template</span>
+              </div>
+              <div className="p-3.5">
+                <div className="ml-auto max-w-[90%] whitespace-pre-line rounded-xl rounded-tr-xs border border-green-200 bg-green-50 p-3 text-xs leading-relaxed text-slate-800 shadow-xs">
+                  {metaBody.trim() || "Pratinjau isi template Meta akan tampil di sini..."}
+                </div>
+              </div>
+            </div>
+          </div>
+          <DrawerFooter>
+            <button
+              type="button"
+              onClick={() => setMetaOpen(false)}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={metaBusy}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-green-700 disabled:opacity-50"
+            >
+              <CheckCircle size={14} /> {metaBusy ? "Mengirim..." : "Kirim ke Meta"}
             </button>
           </DrawerFooter>
         </form>

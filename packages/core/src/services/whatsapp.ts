@@ -223,6 +223,63 @@ export async function listCloudApiTemplates(
   throw new Error("Terlalu banyak halaman template Meta untuk disinkronkan.");
 }
 
+// Create one body-only template on a WABA. Meta reviews it asynchronously
+// (status PENDING until approved/rejected); the caller refreshes via sync.
+export async function createCloudApiTemplate(
+  config: CloudApiConfig,
+  wabaId: string,
+  input: { name: string; language: string; category: string; body: string }
+): Promise<{ id: string; status: string | null; category: string | null }> {
+  const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(wabaId)}/message_templates`;
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${config.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: input.name,
+        language: input.language,
+        category: input.category,
+        components: [{ type: "BODY", text: input.body }],
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new Error("Tidak dapat menghubungi Meta untuk membuat template.");
+  }
+  const json: unknown = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const errSchema = z.object({
+      error: z.object({
+        message: z.string().optional(),
+        error_user_msg: z.string().optional(),
+      }),
+    });
+    const parsedErr = errSchema.safeParse(json);
+    const detail = parsedErr.success
+      ? parsedErr.data.error.error_user_msg || parsedErr.data.error.message || "Gagal membuat template."
+      : "Gagal membuat template.";
+    throw new Error(`Meta menolak template (${res.status}): ${detail.slice(0, 300)}`);
+  }
+  const okSchema = z.object({
+    id: z.string().min(1),
+    status: z.string().optional(),
+    category: z.string().optional(),
+  });
+  const parsed = okSchema.safeParse(json);
+  if (!parsed.success) {
+    throw new Error("Respon Meta untuk pembuatan template tidak dikenal.");
+  }
+  return {
+    id: parsed.data.id,
+    status: parsed.data.status ?? null,
+    category: parsed.data.category ?? null,
+  };
+}
+
 export class CloudApiProvider implements WhatsAppProvider {
   private readonly config: CloudApiConfig;
 

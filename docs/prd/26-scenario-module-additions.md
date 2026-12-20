@@ -69,6 +69,16 @@ manually; internal templates / quick messages stay.
   when fields are left blank.
 - Campaigns using a synced Meta template may leave the campaign body blank;
   the synced BODY text is used for Baileys/preview.
-- Not in this amendment: creating/submitting templates to Meta from the
-  dashboard, template variable components on send, and webhook-driven status
-  refresh (Sync button refreshes status).
+- **Create Meta template from dashboard (amendment 2026-12-20)**: the
+  Template Pesan page has a `Tambah Template Meta` form (name, language,
+  category, body) posting to `POST /api/dashboard/templates/meta` (owner,
+  `template.kelola`). The server calls `POST /{wabaId}/message_templates` on
+  the tenant's single connected Cloud API WABA, then runs the normal sync so
+  the new template appears immediately as `PENDING` until Meta approves or
+  rejects it. Body-only templates without `{{variables}}` are accepted; the
+  form rejects variable text because Meta requires sample values for each
+  variable. More than one connected WABA is rejected until a WABA picker
+  exists.
+- Not in this amendment: template variable components on create or send,
+  buttons/header/media components, and webhook-driven status refresh (Sync
+  button refreshes status).

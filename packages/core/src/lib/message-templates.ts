@@ -3,7 +3,7 @@ import crypto from "crypto";
 import prisma from "@csq/core/lib/db";
 import type { Prisma } from "@prisma/client";
 import { cloudApiConfigSchema, type MetaMessageTemplate } from "@csq/core/types/whatsapp";
-import { listCloudApiTemplates } from "@csq/core/services/whatsapp";
+import { createCloudApiTemplate, listCloudApiTemplates } from "@csq/core/services/whatsapp";
 
 // Per-tenant message templates, stored in Tenant.settings.messageTemplates
 // (Json column) - same pattern as emailProvider/googleSheets.
@@ -138,6 +138,69 @@ export type MetaTemplateSyncResult = {
   wabaCount: number;
   errors: string[];
 };
+
+export const createMetaTemplateInputSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    .regex(/^[a-z0-9_]+$/, "Nama template hanya huruf kecil, angka, dan underscore"),
+  language: z.string().trim().min(2).max(16).default("id"),
+  category: z.enum(["UTILITY", "MARKETING", "AUTHENTICATION"]),
+  body: z.string().trim().min(1).max(1024),
+});
+export type CreateMetaTemplateInput = z.infer<typeof createMetaTemplateInputSchema>;
+
+// Create a Meta template on the tenant's connected WABA, then sync so the
+// PENDING row appears in Template Pesan immediately. Body-only templates for
+// now; templates with {{variables}} are rejected here until parameter input
+// is built (Meta requires example values for variables).
+export async function createMetaTemplate(
+  tenantId: string,
+  input: CreateMetaTemplateInput
+): Promise<{ id: string; status: string | null; name: string; language: string; category: string }> {
+  if (input.body.includes("{{")) {
+    throw new Error(
+      "Template dengan variabel {{1}} belum didukung di form ini. Buat di WhatsApp Manager."
+    );
+  }
+  const channels = await prisma.channel.findMany({
+    where: { tenantId, provider: "CLOUD_API", status: "CONNECTED", archivedAt: null },
+    select: { id: true, label: true, config: true, wabaId: true },
+  });
+  const targets = new Map<string, { config: ReturnType<typeof cloudApiConfigSchema.parse>; label: string }>();
+  for (const channel of channels) {
+    const cfg = cloudApiConfigSchema.safeParse(channel.config);
+    if (!cfg.success) continue;
+    const wabaId = channel.wabaId ?? cfg.data.businessAccountId;
+    if (!wabaId) continue;
+    if (!targets.has(wabaId)) {
+      targets.set(wabaId, { config: cfg.data, label: channel.label || channel.id });
+    }
+  }
+  if (targets.size === 0) {
+    throw new Error("Belum ada saluran Cloud API dengan WABA ID. Isi WABA ID di Saluran dulu.");
+  }
+  if (targets.size > 1) {
+    throw new Error("Ada lebih dari satu WABA terhubung. Fitur ini belum memilih WABA tujuan.");
+  }
+  const [wabaId, target] = [...targets.entries()][0];
+  const created = await createCloudApiTemplate(target.config, wabaId, {
+    name: input.name,
+    language: input.language,
+    category: input.category,
+    body: input.body,
+  });
+  await syncMetaTemplates(tenantId).catch(() => undefined);
+  return {
+    id: created.id,
+    status: created.status,
+    name: input.name,
+    language: input.language,
+    category: input.category,
+  };
+}
 
 // Pull message templates from every connected Cloud API channel's WABA and
 // replace the stored META entries with Meta's current state. Internal CSQ

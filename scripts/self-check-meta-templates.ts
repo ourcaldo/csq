@@ -1,6 +1,8 @@
 import assert from "assert";
-import { listCloudApiTemplates } from "@csq/core/services/whatsapp";
+import { z } from "zod";
+import { createCloudApiTemplate, listCloudApiTemplates } from "@csq/core/services/whatsapp";
 import {
+  createMetaTemplateInputSchema,
   extractTemplateBody,
   mergeSyncedMetaTemplates,
   type MessageTemplate,
@@ -13,11 +15,35 @@ import type { CloudApiConfig } from "@csq/core/types/whatsapp";
 
 const config: CloudApiConfig = { phoneNumberId: "123", token: "test-token" };
 const requested: string[] = [];
+const createdPayloadSchema = z.object({
+  name: z.string(),
+  language: z.string(),
+  category: z.string(),
+  components: z.array(z.object({ type: z.string(), text: z.string() })),
+});
+let createdPayload: z.infer<typeof createdPayloadSchema> | null = null;
+let failCreate = false;
 const originalFetch = globalThis.fetch;
 
-globalThis.fetch = async (input) => {
+globalThis.fetch = async (input, init) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   requested.push(url);
+  if (init?.method === "POST") {
+    const parsedBody = createdPayloadSchema.safeParse(JSON.parse(String(init.body)));
+    createdPayload = parsedBody.success ? parsedBody.data : null;
+    if (failCreate) {
+      return new Response(
+        JSON.stringify({
+          error: { message: "Invalid parameter", error_user_msg: "Template sudah ada" },
+        }),
+        { status: 400, headers: { "content-type": "application/json" } }
+      );
+    }
+    return new Response(
+      JSON.stringify({ id: "3003", status: "PENDING", category: "UTILITY" }),
+      { status: 200, headers: { "content-type": "application/json" } }
+    );
+  }
   const after = new URL(url).searchParams.get("after");
   const payload = after
     ? {
@@ -134,6 +160,58 @@ try {
   assert.strictEqual(added.key, "meta_2002");
   assert.ok(!meta.some((t) => t.metaTemplateId === "9999"), "stale template dropped");
   assert.ok(meta.some((t) => t.metaTemplateId === "8888"), "failed WABA entry preserved");
+
+  const created = await createCloudApiTemplate(config, "WABA_999", {
+    name: "konfirmasi_pesanan",
+    language: "id",
+    category: "UTILITY",
+    body: "Pesanan Anda sudah diterima.",
+  });
+  assert.strictEqual(created.id, "3003");
+  assert.strictEqual(created.status, "PENDING");
+  assert.ok(createdPayload, "POST body sent");
+  assert.strictEqual(createdPayload.name, "konfirmasi_pesanan");
+  assert.strictEqual(createdPayload.language, "id");
+  assert.deepStrictEqual(createdPayload.components, [
+    { type: "BODY", text: "Pesanan Anda sudah diterima." },
+  ]);
+  assert.ok(
+    requested.some((u) => u.endsWith("/WABA_999/message_templates")),
+    "create posts to WABA message_templates"
+  );
+
+  failCreate = true;
+  await assert.rejects(
+    () =>
+      createCloudApiTemplate(config, "WABA_999", {
+        name: "konfirmasi_pesanan",
+        language: "id",
+        category: "UTILITY",
+        body: "Pesanan Anda sudah diterima.",
+      }),
+    /Template sudah ada/,
+    "Meta error_user_msg surfaced"
+  );
+  failCreate = false;
+
+  assert.ok(
+    createMetaTemplateInputSchema.safeParse({
+      name: "konfirmasi_pesanan",
+      language: "id",
+      category: "UTILITY",
+      body: "Pesanan Anda sudah diterima.",
+    }).success,
+    "valid create input accepted"
+  );
+  assert.ok(
+    !createMetaTemplateInputSchema.safeParse({
+      name: "Nama Salah",
+      language: "id",
+      category: "UTILITY",
+      body: "Isi",
+    }).success,
+    "invalid name rejected"
+  );
   console.log("meta template sync self-check ok");
 } finally {
   globalThis.fetch = originalFetch;

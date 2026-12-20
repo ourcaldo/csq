@@ -81,7 +81,7 @@ export default async function handler(
         return respondError(
           res,
           "VALIDATION_ERROR",
-          "Template Meta disinkronkan dari Meta, tidak bisa ditambah manual."
+          "Gunakan tombol Tambah Template Meta untuk membuat template di Meta."
         );
       }
       if (!parsed.data.body.trim()) {
