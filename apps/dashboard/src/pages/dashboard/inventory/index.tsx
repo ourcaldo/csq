@@ -25,8 +25,6 @@ const PAGE_SIZE = 10;
 
 const SOURCE_LABEL: Record<string, string> = {
   MANUAL: "Manual",
-  EXCEL: "Excel",
-  GOOGLE_SHEETS: "Google Sheets",
 };
 
 function formatDate(iso: string): string {
@@ -252,13 +250,9 @@ export default function InventoryPage() {
           <div>
             <h1 className="text-xl font-semibold tracking-tight text-slate-900">Inventaris</h1>
             <p className="mt-1 text-xs text-slate-500">
-              Pantau posisi stok lintas sumber (Excel, Google Sheets, Manual) dan kelola penyesuaian kuantitas pada halaman detail.
+              Pantau posisi stok dan kelola penyesuaian kuantitas pada halaman detail.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-500">
-            <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
-            Prioritas: Excel -&gt; Google Sheets -&gt; Manual
-          </span>
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">

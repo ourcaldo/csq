@@ -3,14 +3,13 @@ import type { InventorySource } from "@prisma/client";
 import { z } from "zod";
 import prisma from "@csq/core/lib/db";
 
-// G8: source-priority resolution (PRD §13). The tenant's `sourcePriority`
-// (an ordered array of source names on Tenant.settings) decides which source's
-// stock quantity wins when multiple sources disagree for the same product. This
-// module is the single source of truth for reading/interpreting that setting;
-// the dashboard route imports from here.
+// G8: source-priority resolution (PRD 13). Owner request 2026-12-20: the
+// Excel/Google Sheets sources are gone, so MANUAL is the only source and
+// priority resolution always picks the manual snapshot. The setting shape is
+// kept readable so legacy stored values do not throw.
 
-const DEFAULT_PRIORITY: readonly string[] = ["MANUAL", "EXCEL", "GOOGLE_SHEETS"];
-const VALID_PRIORITY: readonly string[] = ["MANUAL", "EXCEL", "GOOGLE_SHEETS"];
+const DEFAULT_PRIORITY: readonly string[] = ["MANUAL"];
+const VALID_PRIORITY: readonly string[] = ["MANUAL"];
 
 // Permissive read shape for stored settings (any strings allowed, then filtered).
 // Resilient to legacy stored values outside the valid set (e.g. an old

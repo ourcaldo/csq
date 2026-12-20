@@ -27,7 +27,7 @@ import { FaqCta } from "@/components/landing/faq-cta";
 import { Pricing, type PublicPlan } from "@/components/landing/pricing";
 
 const STEPS = [
-  { n: "01", title: "Sambungkan data", body: "Masukkan Excel atau CSV, sambungkan Google Sheets, atau mengetik manual. Agent langsung membaca stok, produk, harga, dan aturan dari data yang sudah ada." },
+  { n: "01", title: "Ajarkan bisnis Anda", body: "Tambahkan produk, harga, stok, FAQ, dan kebijakan toko dari halaman Pengetahuan atau input manual. Agent langsung membaca data yang sudah ada." },
   { n: "02", title: "Atur izin dan ajarkan", body: "Pilih apa yang boleh dibaca dan diubah per tool. Tambahkan FAQ dan aturan. Aksi sensitif butuh persetujuan Anda. Default-nya: hanya membaca." },
   { n: "03", title: "Deploy ke WhatsApp", body: "Pilih Cloud API resmi atau nomor WhatsApp sendiri. Agent membantu pelanggan, sementara Anda memantau dan mengambil alih dari inbox kapan saja." },
 ];
@@ -243,7 +243,7 @@ function Channels() {
     <section className="border-y border-slate-100 bg-white/60 py-7">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-2 px-6 text-center">
         <span className="font-mono-data text-xs font-medium uppercase tracking-[0.14em] text-slate-500">Terhubung ke</span>
-        {["WhatsApp", "Google Sheets", "Excel / CSV", "PDF", "Input manual"].map((c) => (
+        {["WhatsApp", "PDF / DOCX", "Input manual"].map((c) => (
           <span key={c} className="text-sm font-medium text-slate-500">{c}</span>
         ))}
       </div>

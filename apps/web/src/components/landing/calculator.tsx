@@ -9,10 +9,9 @@ import { Check } from "@phosphor-icons/react";
 import { cn } from "@csq/ui/lib/utils";
 
 type HostTier = "vps" | "cloud";
-type AddonKey = "sheets" | "baileys" | "staff";
+type AddonKey = "baileys" | "staff";
 
 const ADDONS: { key: AddonKey; label: string }[] = [
-  { key: "sheets", label: "Sinkronisasi Google Sheets" },
   { key: "baileys", label: "Nomor WA sendiri (Baileys)" },
   { key: "staff", label: "Multi-staff (tim)" },
 ];
@@ -40,7 +39,6 @@ function calculateWhatsApp(conversations: number): number {
 export function Calculator() {
   const [conversations, setConversations] = useState(10);
   const [addons, setAddons] = useState<Record<AddonKey, boolean>>({
-    sheets: false,
     baileys: false,
     staff: false,
   });

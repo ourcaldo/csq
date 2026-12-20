@@ -75,8 +75,7 @@ async function main(): Promise<void> {
         owner.isOwner &&
         owner.tenantId === tenantId &&
         typeof tenant.settings === "object" &&
-        tenant.settings !== null &&
-        "sourcePriority" in tenant.settings,
+        tenant.settings !== null,
       `status ${tenant.status}, owner ${owner.isOwner}`
     );
 

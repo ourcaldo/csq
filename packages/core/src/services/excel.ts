@@ -182,7 +182,7 @@ export function applyMappingWithStats(
 }
 
 // Backward-compatible wrapper: returns only the products (callers that don't
-// need the skipped count, e.g. sheets/confirm, scheduler.syncOne, keep using
+// need the skipped count, e.g. the contacts import, keep using
 // this). New callers should prefer applyMappingWithStats to surface skips.
 export function applyMapping(rows: Record<string, unknown>[], mapping: ColumnMapping): MappedProduct[] {
   return applyMappingWithStats(rows, mapping).products;

@@ -32,7 +32,6 @@ type Detail = {
   agents: { id: string; name: string; status: string }[];
   channels: { id: string; provider: string; type: string; status: string }[];
   campaigns: { id: string; name: string; status: string }[];
-  dataSources: { id: string; name: string; type: string; status: string }[];
   apiKeys: { id: string; name: string; prefix: string; lastUsedAt: string | null; revokedAt: string | null; createdAt: string }[];
 };
 
@@ -381,8 +380,8 @@ export default function TenantDetailPage({ id }: { id: string }) {
             </div>
           </div>
 
-          {/* Agents / Channels / Data sources grid */}
-          <div className="grid grid-cols-1 divide-y divide-slate-200 border-b border-slate-200 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+          {/* Agents / Channels grid */}
+          <div className="grid grid-cols-1 divide-y divide-slate-200 border-b border-slate-200 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
             <div className="py-5 lg:pr-6">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">AI Agents ({d.agents.length})</h3>
               <div className="mt-3 divide-y divide-slate-100">
@@ -395,7 +394,7 @@ export default function TenantDetailPage({ id }: { id: string }) {
                 {d.agents.length === 0 && <p className="py-3 text-xs text-slate-400">No agents configured.</p>}
               </div>
             </div>
-            <div className="py-5 lg:px-6">
+            <div className="py-5 lg:pl-6">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Channels ({d.channels.length})</h3>
               <div className="mt-3 divide-y divide-slate-100">
                 {d.channels.map((c) => (
@@ -411,20 +410,6 @@ export default function TenantDetailPage({ id }: { id: string }) {
                   </div>
                 ))}
                 {d.channels.length === 0 && <p className="py-3 text-xs text-slate-400">No channels attached.</p>}
-              </div>
-            </div>
-            <div className="py-5 lg:pl-6">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Data Sources ({d.dataSources.length})</h3>
-              <div className="mt-3 divide-y divide-slate-100">
-                {d.dataSources.map((s) => (
-                  <div key={s.id} className="flex items-center justify-between py-2 text-xs">
-                    <span className="font-medium text-slate-800">
-                      {s.name} <span className="font-mono text-[10px] text-slate-400">({s.type})</span>
-                    </span>
-                    <StatusLabel tone={s.status === "ACTIVE" ? "ok" : "bad"}>{s.status}</StatusLabel>
-                  </div>
-                ))}
-                {d.dataSources.length === 0 && <p className="py-3 text-xs text-slate-400">No data sources synced.</p>}
               </div>
             </div>
           </div>

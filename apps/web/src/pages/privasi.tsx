@@ -1,8 +1,8 @@
 // Kebijakan Privasi for Attcos. Drafted with the privacy-policy-generator
 // skill (lawve-ai: GDPR/CNIL structure) and localized to UU PDP No. 27/2022,
 // grounded in the real stack: hosted multi-tenant Postgres (Neon, Singapore),
-// WhatsApp via Meta Cloud API or Baileys, Google Sheets OAuth, an
-// OpenAI-compatible LLM provider, payments via Polar.
+// WhatsApp via Meta Cloud API or Baileys, an OpenAI-compatible LLM provider,
+// payments via Polar.
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { LegalPage } from "@/components/legal";
@@ -39,7 +39,7 @@ export default function PrivacyPage() {
               <p className="font-semibold text-slate-900">a. Data akun dan identitas</p>
               <p>Nama, alamat email, kata sandi (disimpan dalam bentuk hash), nama badan usaha, peran pengguna (pemilik atau staf), dan pengaturan preferensi.</p>
               <p className="mt-2 font-semibold text-slate-900">b. Data bisnis</p>
-              <p>Produk, harga, stok, FAQ, kebijakan toko, dan dokumen pendukung yang Anda unggah melalui Excel/CSV, PDF, Google Sheets, atau input manual. Data ini diperlukan agar agent dapat menjawab pelanggan sesuai informasi yang benar.</p>
+              <p>Produk, harga, stok, FAQ, kebijakan toko, dan dokumen pendukung (PDF atau DOCX) yang Anda unggah atau masukkan melalui halaman Pengetahuan atau input manual. Data ini diperlukan agar agent dapat menjawab pelanggan sesuai informasi yang benar.</p>
               <p className="mt-2 font-semibold text-slate-900">c. Data pelanggan dan percakapan</p>
               <p>Nomor WhatsApp, nama profil, isi pesan, lampiran, status percakapan, dan catatan yang dibuat staf Anda. Data ini timbul dari interaksi pelanggan dengan kanal yang Anda sambungkan.</p>
               <p className="mt-2 font-semibold text-slate-900">d. Data teknis</p>
@@ -59,7 +59,7 @@ export default function PrivacyPage() {
               <li><strong className="text-slate-900">Dari Anda</strong>: saat mendaftar, mengunggah data bisnis, menghubungi dukungan, atau berlangganan.</li>
               <li><strong className="text-slate-900">Dari penggunaan Layanan</strong>: log akses, log audit, dan data teknis yang terbentuk otomatis.</li>
               <li><strong className="text-slate-900">Dari kanal yang Anda sambungkan</strong>: pesan dan profil pelanggan dari WhatsApp Cloud API atau Baileys.</li>
-              <li><strong className="text-slate-900">Dari penyedia pihak ketiga</strong>: status pembayaran dari Polar dan data spreadsheet dari Google Sheets bila Anda menghubungkannya.</li>
+              <li><strong className="text-slate-900">Dari penyedia pihak ketiga</strong>: status pembayaran dari Polar.</li>
             </ul>
           ),
         },
@@ -99,7 +99,6 @@ export default function PrivacyPage() {
                 <li><strong className="text-slate-900">Penyedia infrastruktur dan basis data</strong> (Render dan Neon) untuk menjalankan aplikasi dan menyimpan data. Server kami berada di wilayah Singapura.</li>
                 <li><strong className="text-slate-900">Penyedia model AI</strong> untuk menghasilkan respons agent.</li>
                 <li><strong className="text-slate-900">Meta</strong> bila Anda menggunakan WhatsApp Cloud API, untuk pengiriman dan penerimaan pesan.</li>
-                <li><strong className="text-slate-900">Google</strong> bila Anda menghubungkan Google Sheets, untuk membaca dan menyinkronkan spreadsheet.</li>
                 <li><strong className="text-slate-900">Polar</strong> sebagai pemroses pembayaran untuk memproses langganan dan tagihan.</li>
                 <li><strong className="text-slate-900">Penyedia email</strong> untuk mengirim email transaksional seperti verifikasi, tagihan, dan pemberitahuan keamanan.</li>
               </ul>

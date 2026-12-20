@@ -2,8 +2,8 @@ import { randomUUID } from "crypto";
 import prisma from "@csq/core/lib/db";
 
 // Cross-instance cron mutual exclusion (D10d). startScheduler() boots from
-// the health endpoint on EVERY instance, so a second instance would duplicate
-// Sheets syncs, scenario runs, and session-close messages.
+// the worker process, so a second instance would duplicate
+// scenario runs and session-close messages.
 //
 // The lock is a lease with a TTL, not a mutex held forever: a tick that
 // crashes without releasing self-heals as soon as its TTL expires, so a
@@ -11,7 +11,7 @@ import prisma from "@csq/core/lib/db";
 // never release a lease another tick has already re-acquired after an expiry.
 //
 // Usage:
-//   const result = await withSystemLock("sheets-sync", 240, syncAll);
+//   const result = await withSystemLock("scenario-tick", 90, runTick);
 //   // result === null -> another instance is running this tick; skip.
 //
 // The TTL must be LONGER than the tick it guards (so a slow tick is not

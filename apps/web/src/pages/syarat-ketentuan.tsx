@@ -50,7 +50,7 @@ export default function TermsPage() {
         {
           title: "3. Layanan Attcos",
           body: paras([
-            "Attcos membantu badan usaha melayani pelanggan di WhatsApp menggunakan agen AI yang membaca Data Bisnis Anda. Layanan mencakup dashboard, inbox bersama, pengaturan izin per aksi, pencatatan audit, kampanye, dan integrasi data dari unggahan berkas, Google Sheets, atau input manual.",
+            "Attcos membantu badan usaha melayani pelanggan di WhatsApp menggunakan agen AI yang membaca Data Bisnis Anda. Layanan mencakup dashboard, inbox bersama, pengaturan izin per aksi, pencatatan audit, kampanye, dan pengelolaan pengetahuan dari input manual atau unggahan dokumen.",
             "Attcos tersedia dalam dua model: (a) hosted, yaitu Layanan yang kami jalankan untuk Anda; dan (b) self-host, yaitu perangkat lunak yang Anda pasang dan jalankan pada server Anda sendiri. Pada model self-host, ketersediaan, keamanan infrastruktur, dan pencadangan data sepenuhnya menjadi tanggung jawab Anda.",
             "Kami dapat menambah, mengubah, atau menghentikan fitur dari waktu ke waktu. Fitur yang ditandai uji coba atau beta dapat berubah atau dihentikan tanpa jaminan keberlanjutan.",
           ]),
@@ -85,7 +85,7 @@ export default function TermsPage() {
         {
           title: "6. Kanal WhatsApp dan layanan pihak ketiga",
           body: paras([
-            "Attcos terhubung dengan layanan pihak ketiga yang memiliki ketentuan sendiri, antara lain WhatsApp Cloud API dari Meta, Google Sheets, penyedia model AI, dan pemroses pembayaran. Penggunaan layanan pihak ketiga tersebut tunduk pada ketentuan masing-masing penyedia, dan Anda bertanggung jawab mematuhinya.",
+            "Attcos terhubung dengan layanan pihak ketiga yang memiliki ketentuan sendiri, antara lain WhatsApp Cloud API dari Meta, penyedia model AI, dan pemroses pembayaran. Penggunaan layanan pihak ketiga tersebut tunduk pada ketentuan masing-masing penyedia, dan Anda bertanggung jawab mematuhinya.",
             "Untuk WhatsApp Cloud API, Anda wajib memiliki akun WhatsApp Business yang sah dan mematuhi kebijakan Meta, termasuk aturan jendela balasan 24 jam, persetujuan penerima untuk pesan templat, dan kebijakan konten. Pelanggaran dapat menyebabkan pembatasan atau pemblokiran nomor oleh Meta, yang berada di luar kendali kami.",
             "Untuk kanal Baileys yang menggunakan nomor pribadi, Anda memahami dan menerima risiko pemblokiran nomor oleh WhatsApp. Attcos menyediakan opsi ini sebagai alternatif dengan peringatan yang jelas; keputusan penggunaan dan risikonya sepenuhnya milik Anda.",
             "Kami tidak mengendalikan dan tidak bertanggung jawab atas perubahan kebijakan, gangguan, atau penghentian layanan pihak ketiga yang memengaruhi Layanan.",

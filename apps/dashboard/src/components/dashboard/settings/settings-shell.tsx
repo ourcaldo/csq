@@ -12,7 +12,6 @@ import { useSession } from "next-auth/react";
 import {
   ArrowLeft,
   Buildings,
-  Stack,
   EnvelopeSimple,
   Timer,
   Key,
@@ -33,7 +32,6 @@ import { NotificationsProvider } from "@/components/dashboard/notifications/noti
 
 export type SettingsSectionKey =
   | "umum"
-  | "sumber-data"
   | "tim"
   | "peran"
   | "email"
@@ -51,7 +49,6 @@ const SECTIONS: {
   permission?: string;
 }[] = [
   { key: "umum", label: "Umum & Identitas", group: "Organisasi", icon: <Buildings size={16} />, permission: "pengaturan.kelola" },
-  { key: "sumber-data", label: "Hierarki Sumber Data", group: "Organisasi", icon: <Stack size={16} />, permission: "sumberdata.kelola" },
   { key: "tim", label: "Tim & Hak Akses", group: "Organisasi", icon: <Users size={16} />, permission: "pengaturan.tim" },
   { key: "peran", label: "Peran & Izin", group: "Organisasi", icon: <ShieldCheck size={16} />, permission: "peran.kelola" },
   { key: "email", label: "Gateway Email", group: "Komunikasi & SLA", icon: <EnvelopeSimple size={16} />, permission: "pengaturan.kelola" },
@@ -64,7 +61,6 @@ const SECTIONS: {
 
 const SECTION_LABELS: Record<SettingsSectionKey, string> = {
   umum: "Umum & Identitas",
-  "sumber-data": "Hierarki Sumber Data",
   tim: "Tim & Hak Akses",
   peran: "Peran & Izin",
   email: "Gateway Email",
@@ -78,7 +74,6 @@ const SECTION_LABELS: Record<SettingsSectionKey, string> = {
 // Quick-jump search mapping (mirrors the reference's keyword table).
 function jumpTarget(q: string): SettingsSectionKey | null {
   const s = q.toLowerCase();
-  if (s.includes("sumber") || s.includes("excel") || s.includes("sheet")) return "sumber-data";
   if (s.includes("email") || s.includes("smtp") || s.includes("resend")) return "email";
   if (s.includes("sesi") || s.includes("sla") || s.includes("tutup")) return "sesi";
   if (s.includes("api") || s.includes("token") || s.includes("kunci")) return "api";

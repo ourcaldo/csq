@@ -302,3 +302,7 @@ ask for human clarification rather than inventing an answer.
 
 ------------------------------------------------------------------------
 
+
+## Amendment 2026-12-20 (owner decision: remove Excel/CSV and Google Sheets data sources)
+
+The Excel/CSV upload and Google Sheets OAuth data-source features (Sumber Data) were removed from the product. The focus moves to branches; knowledge lives only in the Pengetahuan (Knowledge) tab: manual FAQ/policy/business-info entries and PDF/DOCX document uploads with pgvector retrieval. Removed with the feature: the Sumber Data page and settings priority matrix (Hierarki Sumber Data), the import/sheets/sources API routes, the source.search agent tool, the sheets-sync worker tick, the Google OAuth credential table (TenantCredential), the DataSource/SourceRow/SyncLog tables, and the GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI env vars. InventorySource shrinks to MANUAL; existing EXCEL/GOOGLE_SHEETS inventory attribution is cleaned by migration 20261220120000_remove_data_sources. Contact bulk import (Excel/CSV) is a separate feature and stays. Supersedes sections 8.2 and 8.3 of this document.

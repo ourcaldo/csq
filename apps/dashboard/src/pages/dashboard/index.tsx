@@ -23,7 +23,6 @@ import {
   ArrowRight,
   Robot,
   WhatsappLogo,
-  Database,
 } from "@phosphor-icons/react";
 
 type ApprovalItem = {
@@ -40,7 +39,6 @@ type ApprovalItem = {
 // list responses - only the fields the overview cards render.
 type AgentSummary = { status: string };
 type ChannelSummary = { status: string };
-type SourceSummary = { status: string; lastSyncAt: string | null };
 type ActivitySummary = { id: string; action: string; createdAt: string };
 
 function timeLabel(iso: string): string {
@@ -63,10 +61,9 @@ export default function DashboardIndex() {
   // route; we just don't render the approvals card for non-owners.
   const approvals = useApi<ListResult<ApprovalItem>>("/api/dashboard/approvals?pageSize=5");
 
-  // FEA-7 (PRD 16): agent / channel / source health + last agent actions.
+  // FEA-7 (PRD 16): agent / channel health + last agent actions.
   const agents = useApi<{ items: AgentSummary[] }>("/api/dashboard/agents");
   const channels = useApi<{ items: ChannelSummary[] }>("/api/dashboard/channels");
-  const sources = useApi<ListResult<SourceSummary>>("/api/dashboard/sources?pageSize=100");
   const agentActivity = useApi<ListResult<ActivitySummary>>(
     "/api/dashboard/activity?pageSize=10"
   );
@@ -82,14 +79,6 @@ export default function DashboardIndex() {
   const connectedChannels = channelItems.filter((c) => c.status === "CONNECTED").length;
   const allChannelsConnected =
     channelItems.length > 0 && connectedChannels === channelItems.length;
-
-  const sourceItems = sources.data?.items ?? [];
-  const activeSources = sourceItems.filter((s) => s.status === "ACTIVE").length;
-  const errorSources = sourceItems.filter((s) => s.status === "ERROR").length;
-  let lastSync: string | null = null;
-  for (const s of sourceItems) {
-    if (s.lastSyncAt && (!lastSync || s.lastSyncAt > lastSync)) lastSync = s.lastSyncAt;
-  }
 
   return (
     <DashboardShell title="Ringkasan" description="Pintasan ke setiap bagian dashboard.">
@@ -142,15 +131,6 @@ export default function DashboardIndex() {
           hint={`${connectedChannels} dari ${channelItems.length} saluran terhubung`}
           icon={<WhatsappLogo size={18} />}
           tone={allChannelsConnected ? "green" : "amber"}
-        />
-        <StatCard
-          label="Sumber Data"
-          value={sources.loading ? "…" : activeSources}
-          hint={`${errorSources} error - sinkron terakhir ${
-            lastSync ? timeLabel(lastSync) : "-"
-          }`}
-          icon={<Database size={18} />}
-          tone="default"
         />
       </div>
 

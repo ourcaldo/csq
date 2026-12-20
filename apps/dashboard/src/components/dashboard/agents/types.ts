@@ -41,7 +41,6 @@ export const TOOL_GROUPS: { label: string; tools: string[] }[] = [
   { label: "Pengetahuan", tools: ["knowledge.search"] },
   { label: "Percakapan", tools: ["conversation.handoff"] },
   { label: "Ingatan", tools: ["memory.search", "memory.create"] },
-  { label: "Sumber Data", tools: ["source.search"] },
   { label: "Pipeline", tools: ["deal.setStage"] },
   { label: "Dukungan", tools: ["support.create_ticket"] },
 ];

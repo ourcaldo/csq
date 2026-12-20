@@ -56,13 +56,12 @@ export default async function handler(
 
     if (req.method === "GET") {
       const cutoff30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-      const [users, channels, agents, campaigns, dataSources, mediaAssets, messageCount30d, conversationCount, apiKeys] =
+      const [users, channels, agents, campaigns, mediaAssets, messageCount30d, conversationCount, apiKeys] =
         await Promise.all([
           prisma.user.findMany({ where: { tenantId: id }, select: { id: true, email: true, name: true, role: true } }),
           prisma.channel.findMany({ where: { tenantId: id }, select: { id: true, provider: true, status: true, type: true } }),
           prisma.agent.findMany({ where: { tenantId: id }, select: { id: true, name: true, status: true } }),
           prisma.campaign.findMany({ where: { tenantId: id }, select: { id: true, name: true, status: true, scheduleKind: true } }),
-          prisma.dataSource.findMany({ where: { tenantId: id }, select: { id: true, name: true, type: true, status: true, lastSyncAt: true } }),
           prisma.mediaAsset.aggregate({ where: { tenantId: id }, _sum: { byteSize: true } }),
           prisma.message.count({ where: { tenantId: id, createdAt: { gte: cutoff30d } } }),
           prisma.conversation.count({ where: { tenantId: id } }),
@@ -89,7 +88,6 @@ export default async function handler(
           revokedAt: k.revokedAt?.toISOString() ?? null,
           createdAt: k.createdAt.toISOString(),
         })),
-        dataSources: dataSources.map((d) => ({ ...d, lastSyncAt: d.lastSyncAt?.toISOString() ?? null })),
       }));
     }
 

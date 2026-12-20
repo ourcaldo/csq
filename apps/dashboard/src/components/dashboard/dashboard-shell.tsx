@@ -23,7 +23,6 @@ import {
   Tag,
   Books,
   Brain,
-  Database,
   Robot,
   SealCheck,
   ClockCounterClockwise,
@@ -101,7 +100,6 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/dashboard/knowledge", label: "Pengetahuan", icon: <Books size={18} />, permission: "pengetahuan.kelola" },
       { href: "/dashboard/memory", label: "Memori", icon: <Brain size={18} />, permission: "memori.lihat" },
-      { href: "/dashboard/sources", label: "Sumber Data", icon: <Database size={18} />, permission: "sumberdata.kelola" },
     ],
   },
   {

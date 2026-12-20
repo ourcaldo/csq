@@ -1,6 +1,6 @@
 import cron from "node-cron";
 import { z } from "zod";
-import { InventorySource, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import prisma from "@csq/core/lib/db";
 import {
   withSystemContext,
@@ -8,12 +8,6 @@ import {
 } from "@csq/core/lib/tenant-context";
 import { tenantActive } from "@csq/core/lib/tenant-status";
 import { computeCostUsd } from "@csq/core/lib/llm-usage";
-import { applyImport } from "@csq/core/lib/import-apply";
-import { applyMapping } from "@csq/core/services/excel";
-import { readSheet } from "@csq/core/services/sheets";
-import { sheetsSourceConfigSchema } from "@csq/core/types/sheets";
-import { getGoogleCreds } from "@csq/core/lib/google-connect";
-import { replaceSourceRows } from "@csq/core/lib/source-rows";
 import { startBaileysChannels, startBaileysHeartbeat, fetchContactAvatar } from "@csq/core/services/baileys";
 import {
   registerScenarioEngine,
@@ -29,9 +23,9 @@ import { parseAutoCloseConfig } from "@csq/core/lib/auto-close";
 import { logAction, toJsonValue } from "@csq/core/lib/audit";
 import { OVERDUE_GRACE_DAYS, overdueCutoff } from "@csq/core/lib/billing-overdue";
 
-// In-process periodic sync for Google Sheets sources (PRD §23A - no Redis/queue,
-// node-cron runs inside the Next.js server). Server-only: callers must invoke
-// startScheduler() from a server context; it is a no-op on the client.
+// In-process periodic jobs (PRD 23A - no Redis/queue; node-cron runs inside
+// the worker process). Server-only: callers must invoke startScheduler() from
+// a server context; it is a no-op on the client.
 
 let started = false;
 
@@ -50,18 +44,6 @@ export function startScheduler(): void {
   // Subscribe the scenario engine to the event bus (triggers). Idempotent -
   // safe to call on every health-check ping.
   registerScenarioEngine();
-  // Every 5 minutes - bounds Sheets data freshness for the agent. The owner
-  // can also force a refresh per source via "Sync Sekarang" on the Sumber Data
-  // page (hits /api/import/sheets/sync, which reuses syncOne below). D10d: the
-  // system lock makes the tick single-instance; the TTL (4 min) is shorter than
-  // the cadence so a crashed tick self-heals before the next slot.
-  cron.schedule("*/5 * * * *", () => {
-    void withSystemLock("sheets-sync", 240, syncAllSheetsSources)
-      .catch((err: unknown) => {
-        // Errors are recorded per-source below; log only the top-level ones.
-        console.error("[scheduler] sheets-sync tick threw:", err);
-      });
-  });
   // Every minute - resume scenario runs paused on a Wait node whose resumeAt
   // has passed, plus runs deferred at the concurrency cap; and evaluate the
   // scheduler-driven triggers (ON_SCHEDULE time match, ON_NO_REPLY silence
@@ -692,76 +674,3 @@ async function closeIdleSessions(): Promise<void> {
   }
 }
 
-async function syncAllSheetsSources(): Promise<void> {
-  // Sync ACTIVE sources, and retry ERROR sources so a transient failure (e.g. a
-  // deploy that hit the old mapping:null parse bug, or a one-off Google API
-  // hiccup) self-heals on the next tick instead of forcing the owner to
-  // delete + re-add. syncOne flips status back to ACTIVE on success; on failure
-  // it stays ERROR. Mirrors the Baileys startup-reconnect pattern.
-  const sources = await withSystemContext(async () =>
-    prisma.dataSource.findMany({
-      where: { type: "GOOGLE_SHEETS", status: { in: ["ACTIVE", "ERROR"] } },
-    })
-  );
-  for (const source of sources) {
-    try {
-      // RLS context (PRD 16 SEC-1): the sync writes this tenant's data.
-      await withTenantContext(source.tenantId, () =>
-        syncOne(source.id, source.tenantId, source.config)
-      );
-    } catch {
-      await withSystemContext(async () => {
-        await prisma.dataSource
-          .update({ where: { id: source.id }, data: { status: "ERROR" } })
-          .catch(() => undefined);
-      });
-    }
-  }
-}
-
-// Exported so the manual sync route (/api/import/sheets/sync) can reuse the
-// exact same logic and error handling.
-export async function syncOne(
-  sourceId: string,
-  tenantId: string,
-  rawConfig: unknown
-): Promise<{ created: number; updated: number; errors: string[] }> {
-  // Parse the Json config with Zod - never `as`. A corrupt config throws and
-  // is surfaced by the caller as a sync error (DataSource.status = ERROR).
-  const config = sheetsSourceConfigSchema.parse(rawConfig);
-  const dataType = (config.dataType ?? "produk").trim().toLowerCase();
-  const isProduct = dataType === "produk";
-  // OAuth credentials live on the tenant now (lib/google-connect), not in the
-  // source config. No creds => treat as a sync error (caller marks ERROR).
-  const creds = await getGoogleCreds(tenantId);
-  if (!creds) {
-    throw new Error("Google account not connected");
-  }
-  const range = config.range || config.sheetName;
-  const sheet = await readSheet(creds, config.spreadsheetId, range);
-
-  // Only "produk" sources get structured product/inventory import. Other types
-  // (cabang, staff, ...) are reference data - just refresh the stored rows.
-  let summary: { created: number; updated: number; errors: string[] };
-  if (isProduct && config.mapping) {
-    const products = applyMapping(sheet.rows, config.mapping);
-    summary = await applyImport(
-      tenantId,
-      products,
-      InventorySource.GOOGLE_SHEETS,
-      config.spreadsheetId
-    );
-  } else {
-    summary = { created: 0, updated: 0, errors: [] };
-  }
-
-  await prisma.dataSource.update({
-    where: { id: sourceId },
-    data: { lastSyncAt: new Date(), status: "ACTIVE" },
-  });
-
-  // Refresh the full stored rows so source.search sees the latest sheet content.
-  await replaceSourceRows(tenantId, sourceId, sheet.rows);
-
-  return summary;
-}

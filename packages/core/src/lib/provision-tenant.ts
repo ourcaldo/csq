@@ -33,7 +33,7 @@ export async function createTenantWithOwner(
       name: input.name,
       slug: input.slug,
       status: "ACTIVE",
-      settings: { sourcePriority: ["MANUAL", "GOOGLE_SHEETS", "EXCEL", "MEMORY"] },
+      settings: {},
       // One Meta app per tenant (tenant-own-WABA): the webhook verify token
       // exists from day one so the panel never shows an empty state.
       webhookVerifyToken: generateWebhookVerifyToken(),

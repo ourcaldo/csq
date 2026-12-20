@@ -401,7 +401,7 @@ export default function ProductsPage() {
               <div className="md:col-span-4">
                 <span className="text-xs font-semibold text-slate-900">Identitas Produk</span>
                 <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                  Nama item yang jelas beserta kode SKU unik untuk sinkronisasi Excel &amp; Google Sheets.
+                  Nama item yang jelas beserta kode SKU unik untuk identifikasi produk.
                 </p>
               </div>
               <div className="space-y-3.5 md:col-span-8">

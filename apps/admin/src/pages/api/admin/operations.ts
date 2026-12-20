@@ -10,7 +10,8 @@ import { withSystemContext, systemRaw } from "@csq/core/lib/tenant-context";
 // database, plus the AI reply-time SLA computed from Message timestamps.
 // The operational queues stay: outbox stats, FAILED messages with retry,
 // system locks (incl. the worker heartbeat). The ChannelCommand list and
-// Sheets-sync freshness were removed from this page per the same request.
+// sheets-sync freshness were removed from this page per the same request.
+// The sheets-sync lock itself is gone with the data source feature (2026-12-20).
 // POST = retry a FAILED outbound message (FAILED -> QUEUED).
 
 const retrySchema = z.object({ messageId: z.string().uuid() });

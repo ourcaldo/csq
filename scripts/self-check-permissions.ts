@@ -68,7 +68,7 @@ check(
     const names = [
       "inventory.read", "inventory.update", "support.create_ticket",
       "order.read", "order.list", "order.create", "order.cancel", "order.refund",
-      "deal.setStage", "source.search", "memory.search", "memory.create",
+      "deal.setStage", "memory.search", "memory.create",
       "customer.read", "customer.update", "knowledge.search",
       "product.read", "product.search", "product.update", "conversation.handoff",
     ];

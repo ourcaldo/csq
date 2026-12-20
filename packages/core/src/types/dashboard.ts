@@ -45,7 +45,7 @@ export type Product = {
 export type ProductCategory = { id: string; name: string };
 export type CourseLevel = { id: string; name: string };
 
-export type InventorySource = "MANUAL" | "EXCEL" | "GOOGLE_SHEETS";
+export type InventorySource = "MANUAL";
 
 export type InventoryWithProduct = {
   id: string;
@@ -229,26 +229,4 @@ export type Memory = {
   source: MemorySource;
   importance: MemoryImportance;
   createdAt: string;
-};
-
-export type DataSourceType = "MANUAL" | "EXCEL" | "GOOGLE_SHEETS";
-export type DataSourceStatus = "ACTIVE" | "INACTIVE" | "ERROR";
-
-export type DataSource = {
-  id: string;
-  tenantId: string;
-  type: DataSourceType;
-  name: string;
-  dataType: string;
-  config: unknown;
-  status: DataSourceStatus;
-  lastSyncAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
-export type DataSourceStatusResult = {
-  id: string;
-  status: string;
-  lastSyncAt: string | null;
 };

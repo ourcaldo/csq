@@ -17,7 +17,7 @@ import {
 } from "@csq/core/services/document-extract";
 
 // FEA-1 (PRD 16): knowledge document upload (PDF/DOCX). The file arrives as
-// base64 JSON like the Excel import, so the body parser limit is raised to fit
+// base64 JSON so the body parser limit is raised to fit
 // a 10 MB document (~13.7 MB base64) plus JSON overhead.
 export const config = { api: { bodyParser: { sizeLimit: "15mb" } } };
 

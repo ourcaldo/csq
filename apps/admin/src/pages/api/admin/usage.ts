@@ -150,7 +150,7 @@ export default async function handler(
         prisma.conversation.count({ where: { createdAt: { gte: cutoff7d } } }),
         prisma.channelCommand.count({ where: { status: "PENDING" } }),
         prisma.systemLock.findMany({
-          where: { key: { in: ["campaign-tick", "scenario-tick", "sheets-sync"] } },
+          where: { key: { in: ["campaign-tick", "scenario-tick"] } },
         }),
       ]);
     // Ticks are run-and-release locks: rows exist only while running or when

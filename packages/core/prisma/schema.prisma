@@ -260,22 +260,10 @@ enum ChannelStatus {
   DISCONNECTED
 }
 
-enum DataSourceType {
-  MANUAL
-  EXCEL
-  GOOGLE_SHEETS
-}
-
-enum DataSourceStatus {
-  ACTIVE
-  INACTIVE
-  ERROR
-}
-
+// Owner request 2026-12-20: Excel/Google Sheets data sources removed; stock is
+// manual only. The enum keeps one value so the column stays typed.
 enum InventorySource {
   MANUAL
-  EXCEL
-  GOOGLE_SHEETS
 }
 
 enum OrderStatus {
@@ -445,7 +433,6 @@ model Tenant {
   knowledgeEmbeddings KnowledgeEmbedding[]
   memories            Memory[]
   inventorySnapshots  InventorySnapshot[]
-  dataSources         DataSource[]
   auditLogs           AuditLog[]
   approvals           Approval[]
   conversations       Conversation[]
@@ -459,7 +446,6 @@ model Tenant {
   orderItems          OrderItem[]
   agentCapabilities   AgentCapability[]
   conversationTags    ConversationTag[]
-  sourceRows          SourceRow[]
   pipelines           Pipeline[]
   stages              Stage[]
   deals               Deal[]
@@ -471,7 +457,6 @@ model Tenant {
   campaignRuns        CampaignRun[]
   campaignMessages    CampaignMessage[]
   mediaAssets         MediaAsset[]
-  credentials         TenantCredential[]
   outboundMessages    OutboundMessage[]
   channelCommands     ChannelCommand[]
   apiKeys             ApiKey[]
@@ -484,33 +469,9 @@ model Tenant {
   refunds             Refund[]
   supportTickets      SupportTicket[]
   teamInvites         TeamInvite[]
-  syncLogs            SyncLog[]
   kpiTargets          KpiTarget[]
   kpiSnapshots        KpiSnapshot[]
   plan                Plan?             @relation(fields: [planId], references: [id], onDelete: SetNull)
-}
-
-// D10c: per-tenant external OAuth credentials, SEPARATE from Tenant.settings.
-// Tokens are secrets; settings is a config blob several routes read-merge-write,
-// so keeping tokens there made any future `select settings` a credential leak.
-// Only src/lib/google-connect.ts reads this table. The legacy googleSheets key
-// that lived in Tenant.settings was copied here by migration
-// 20261101000600 and dropped by migration 20261101000900.
-model TenantCredential {
-  id           String    @id @default(uuid())
-  tenantId     String
-  provider     String    @default("google")
-  accessToken  String
-  refreshToken String?
-  expiryDate   DateTime?
-  email        String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@unique([tenantId, provider])
-  @@index([tenantId])
 }
 
 model User {
@@ -962,10 +923,10 @@ model Inventory {
   @@index([tenantId])
 }
 
-// G8: per-source stock snapshot so Tenant.settings.sourcePriority can
-// arbitrate conflicts between sources. One row per (tenant, product, source).
-// The canonical Inventory row holds the resolved quantity; snapshots hold each
-// source's contribution. Resolution lives in src/lib/source-priority.ts.
+// G8: per-source stock snapshot. Owner request 2026-12-20: MANUAL is the only
+// remaining source, so resolution always picks the manual snapshot. One row
+// per (tenant, product, source). The canonical Inventory row holds the
+// resolved quantity; snapshots hold each source's contribution.
 model InventorySnapshot {
   id        String          @id @default(uuid())
   tenantId  String
@@ -1086,49 +1047,6 @@ model Memory {
 
   @@unique([tenantId, agentId, customerPhone, key])
   @@index([tenantId, agentId])
-}
-
-model DataSource {
-  id         String           @id @default(uuid())
-  tenantId   String
-  type       DataSourceType
-  name       String
-  // What kind of data this source holds, e.g. "produk", "cabang", "staff",
-  // or a free label. Only "produk" gets structured import into Product/
-  // Inventory; everything else is reference data the agent reads via
-  // source.search (all columns). Free string so owners can tag any kind of list.
-  dataType   String           @default("produk")
-  config     Json
-  status     DataSourceStatus @default(ACTIVE)
-  lastSyncAt DateTime?
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
-
-  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  sourceRows SourceRow[]
-  syncLogs   SyncLog[]
-
-  @@index([tenantId])
-}
-
-// Full parsed rows from an Excel/Google Sheets source, stored on import and on
-// each sync so the agent can read inside the sumber data via the `source.search`
-// tool - every column, not just the five mapped product fields. Replaced (delete
-// + re-insert) on every sync so it stays in sync with the source. `data` is the
-// row as { column: value }.
-model SourceRow {
-  id           String   @id @default(uuid())
-  tenantId     String
-  dataSourceId String
-  rowIndex     Int
-  data         Json
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  dataSource DataSource @relation(fields: [dataSourceId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId, dataSourceId])
 }
 
 model AgentCapability {
@@ -1836,32 +1754,6 @@ model TeamInvite {
 
   @@index([tenantId])
   @@index([email])
-}
-
-// FEA-7 (PRD 16): one row per source sync so the sources page can show
-// history, not just lastSyncAt. Written by the same code that performs the
-// sync; never updated after creation.
-enum SyncLogStatus {
-  SUCCESS
-  PARTIAL
-  FAILED
-}
-
-model SyncLog {
-  id           String        @id @default(uuid())
-  tenantId     String
-  dataSourceId String
-  status       SyncLogStatus
-  rowsCreated  Int           @default(0)
-  rowsUpdated  Int           @default(0)
-  rowsSkipped  Int           @default(0)
-  message      String?
-  createdAt    DateTime      @default(now())
-
-  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  dataSource DataSource @relation(fields: [dataSourceId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId, dataSourceId, createdAt])
 }
 
 // PRD 17 (staff KPI, 2026-11-10): an OWNER-configured performance target.
