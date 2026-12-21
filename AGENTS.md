@@ -457,6 +457,10 @@ connectors, website chat / Telegram / Messenger channels (future only).
      have (owner correction 2026-12-21). Use our existing domain terms: the
      conversation states are "Status" (Aktif/Menunggu/Selesai), never an
      invented "Sesi". Template messages render as regular chat text.
+  6. NEVER change tenant plan or billing data to make a UI element appear
+     (owner correction 2026-12-21). Plan gating is intentional: if a menu is
+     hidden because the plan lacks the feature, fix the UI so it hides
+     cleanly, do not upgrade the tenant unless explicitly asked.
 - Windows dev machines; deployment target is Linux VPS via Docker Compose + Nginx +
   Certbot (TLS required for WhatsApp webhook).
 - MVP demos a single tenant (Toko Kopi Nusantara) even though the schema is multi-tenant.

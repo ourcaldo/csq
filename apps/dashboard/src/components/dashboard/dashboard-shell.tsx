@@ -200,8 +200,10 @@ export function DashboardShell({ title, description, actions, headerExtra, flush
     cachedEntitlements = fetchedEntitlements;
     setEntitlements(fetchedEntitlements);
   }, [fetchedEntitlements]);
+  // Hide feature-gated entries until the tenant's entitlements are known;
+  // showing them optimistically makes the nav flash then disappear.
   const canUse = (feature?: PlanFeature) =>
-    !feature || !entitlements || entitlements.features.includes(feature);
+    !feature || (!!entitlements && entitlements.features.includes(feature));
   const navGroups = NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) => canUse(item.feature) && hasPerm(item.permission)),
