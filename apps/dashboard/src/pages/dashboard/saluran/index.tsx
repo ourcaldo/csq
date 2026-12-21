@@ -11,6 +11,7 @@ import {
   Copy,
   DeviceMobile,
   DotsThreeVertical,
+  Gear,
   MagnifyingGlass,
   PaperPlaneRight,
   PaperPlaneTilt,
@@ -19,7 +20,6 @@ import {
   QrCode,
   Robot,
   ShieldCheck,
-  SlidersHorizontal,
   Trash,
   Users,
   Warning,
@@ -92,9 +92,16 @@ export default function SaluranPage({
     (a) => a.status === "ACTIVE"
   );
   const agentName = useMemo(() => {
-    const m = new Map(activeAgents.map((a) => [a.id, a.name]));
+    const m = new Map(
+      (agentsData?.items ?? []).map((a) => [
+        a.id,
+        a.status === "ACTIVE"
+          ? a.name
+          : `${a.name} (${a.status === "PAUSED" ? "Dijeda" : "Draft"})`,
+      ])
+    );
     return (id: string | null) => (id ? m.get(id) ?? null : null);
-  }, [activeAgents]);
+  }, [agentsData]);
 
   // ── View state ──
   const [filter, setFilter] = useState<FilterTab>("all");
@@ -107,7 +114,7 @@ export default function SaluranPage({
 
   // ── Modal state ──
   const [modal, setModal] = useState<
-    "add" | "edit" | "qr" | "disconnect" | "archive" | "delete" | null
+    "add" | "qr" | "disconnect" | "archive" | "delete" | null
   >(null);
   const [addStep, setAddStep] = useState<1 | 2 | 3 | 4>(1);
   const [target, setTarget] = useState<ChannelView | null>(null);
@@ -318,15 +325,8 @@ export default function SaluranPage({
     setModalError(null);
   }
 
-  function openEdit(channel: ChannelView) {
-    setTarget(channel);
-    setModal("edit");
-    setModalError(null);
-    setAgentId(channel.agentId ?? "");
-    setCloudForm({
-      ...EMPTY_CLOUD,
-      label: channel.label,
-    });
+  function openSetup(channel: ChannelView) {
+    void router.push(`/dashboard/saluran/${channel.id}`);
   }
 
   function openReconnect(channel: ChannelView) {
@@ -352,57 +352,22 @@ export default function SaluranPage({
     setConnecting(true);
     setModalError(null);
     try {
-      // Editing a Baileys channel saves label + agent through the BAILEYS
-      // path (connect.ts) - never the Meta config payload. A Baileys edit
-      // never re-pairs (that is Tautkan Ulang's job); empty config keeps
-      // the stored creds untouched.
-      const provider: Provider =
-        modal === "edit" && target?.provider === "BAILEYS" ? "BAILEYS" : "CLOUD_API";
       await apiSend<ConnectResult>("/api/dashboard/channels/connect", "POST", {
-        provider,
-        ...(modal === "edit" && target ? { channelId: target.id } : {}),
+        provider: "CLOUD_API",
         label: cloudForm.label.trim(),
         agentId: agentId || undefined,
-        ...(provider === "CLOUD_API"
-          ? {
-              config: {
-                phoneNumberId: cloudForm.phoneNumberId.trim(),
-                token: cloudForm.token.trim(),
-                appSecret: cloudForm.appSecret.trim(),
-                businessAccountId: cloudForm.businessAccountId.trim() || undefined,
-              },
-            }
-          : { config: { tosAcknowledged: true } }),
+        config: {
+          phoneNumberId: cloudForm.phoneNumberId.trim(),
+          token: cloudForm.token.trim(),
+          appSecret: cloudForm.appSecret.trim(),
+          businessAccountId: cloudForm.businessAccountId.trim() || undefined,
+        },
       });
       setModal(null);
       refresh();
-      showToast(modal === "edit" ? "Perubahan konfigurasi disimpan." : "Saluran Meta Cloud API berhasil diverifikasi & terhubung.");
+      showToast("Saluran Meta Cloud API berhasil diverifikasi & terhubung.");
     } catch (e) {
       setModalError(errMsg(e, "Gagal menyambungkan."));
-    } finally {
-      setConnecting(false);
-    }
-  }
-
-  async function saveChannelEdit() {
-    if (!target) return;
-    const label = cloudForm.label.trim();
-    if (!label) {
-      setModalError("Isi nama saluran terlebih dahulu.");
-      return;
-    }
-    setConnecting(true);
-    setModalError(null);
-    try {
-      await apiSend(`/api/dashboard/channels/${target.id}`, "PATCH", {
-        label,
-        ...(agentId ? { agentId } : {}),
-      });
-      setModal(null);
-      refresh();
-      showToast("Perubahan konfigurasi disimpan.");
-    } catch (e) {
-      setModalError(errMsg(e, "Gagal menyimpan perubahan."));
     } finally {
       setConnecting(false);
     }
@@ -829,7 +794,7 @@ export default function SaluranPage({
                     onTestValue={(v) => setTestTo((p) => ({ ...p, [c.id]: v }))}
                     testing={testing === c.id}
                     onSendTest={() => void sendTest(c.id)}
-                    onEdit={() => openEdit(c)}
+                    onEdit={() => openSetup(c)}
                     onReconnect={() => openReconnect(c)}
                     onDisconnect={() => openConfirm("disconnect", c)}
                     onArchive={() => openConfirm("archive", c)}
@@ -1227,71 +1192,6 @@ export default function SaluranPage({
               </div>
             </div>
           )}
-        </div>
-      </Modal>
-
-      {/* Konfigurasi / Edit */}
-      <Modal open={modal === "edit"} onClose={() => setModal(null)} maxWidth="max-w-lg">
-        <ModalHeader
-          title="Konfigurasi Saluran"
-          subtitle={`${target?.label ?? ""}${target?.phoneNumber ? ` (+${target.phoneNumber.replace(/^\+/, "")})` : ""}`}
-          onClose={() => setModal(null)}
-        />
-        <div className="space-y-4 p-6">
-          {modalError && (
-            <p className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-600">
-              {modalError}
-            </p>
-          )}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field
-              label="Nama Saluran"
-              value={cloudForm.label}
-              onChange={(v) => setCloud({ label: v })}
-              disabled={!canAct}
-            />
-            <AgentPicker
-              agents={activeAgents}
-              value={agentId}
-              onChange={setAgentId}
-              disabled={!canAct}
-            />
-          </div>
-          {target?.provider === "CLOUD_API" && (
-            <div className="space-y-2 border-t border-slate-100 pt-4 text-xs">
-              <div className="flex items-center justify-between gap-4">
-                <span className="text-slate-500">Phone Number ID</span>
-                <span className="font-mono text-slate-700">{target.externalId ?? "-"}</span>
-              </div>
-              {target.wabaId && (
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-slate-500">WABA ID</span>
-                  <span className="font-mono text-slate-700">{target.wabaId}</span>
-                </div>
-              )}
-            </div>
-          )}
-          {target?.provider === "BAILEYS" && (
-            <p className="border-t border-slate-100 pt-4 text-xs leading-relaxed text-slate-500">
-              Saluran WhatsApp Pribadi (QR) tidak memakai kredensial API. Gunakan
-              Tautkan Ulang untuk menyambungkan perangkat baru.
-            </p>
-          )}
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-            <button
-              onClick={() => setModal(null)}
-              className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Batal
-            </button>
-            <button
-              onClick={() => void saveChannelEdit()}
-              disabled={connecting || !canAct || !cloudForm.label.trim()}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              {connecting ? "Menyimpan..." : "Simpan Perubahan"}
-            </button>
-          </div>
         </div>
       </Modal>
 
@@ -1723,10 +1623,10 @@ function ChannelCard(props: ChannelCardProps) {
             <button
               onClick={props.onEdit}
               disabled={!props.canConfig}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-blue-600 transition hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[12px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
             >
-              <SlidersHorizontal size={14} />
-              <span>Konfigurasi</span>
+              <Gear size={14} />
+              <span>Pengaturan Saluran</span>
             </button>
 
             <div className="relative">

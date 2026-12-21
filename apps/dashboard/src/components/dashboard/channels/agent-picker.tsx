@@ -8,11 +8,13 @@ export function AgentPicker(props: {
   value: string;
   onChange: (v: string) => void;
   disabled?: boolean;
+  allowNone?: boolean;
+  label?: string;
 }) {
   return (
     <label className="block">
       <span className="mb-1 block text-xs font-medium text-slate-600">
-        Agent yang Membalas
+        {props.label ?? "Agent yang Membalas"}
       </span>
       <Select
         value={props.value}
@@ -20,9 +22,13 @@ export function AgentPicker(props: {
         disabled={props.disabled}
         className={inputCls}
       >
+        {props.allowNone && <option value="">Nonaktif</option>}
         {props.agents.map((a) => (
           <option key={a.id} value={a.id}>
             {a.name}
+            {a.status !== "ACTIVE"
+              ? ` (${a.status === "PAUSED" ? "Dijeda" : "Draft"})`
+              : ""}
           </option>
         ))}
       </Select>
