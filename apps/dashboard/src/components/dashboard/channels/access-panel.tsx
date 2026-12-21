@@ -24,10 +24,12 @@ export function ChannelAccessPanel({
   channelId,
   channelLabel,
   isBaileys,
+  plain,
 }: {
   channelId: string;
   channelLabel: string;
   isBaileys: boolean;
+  plain?: boolean;
 }) {
   const { data, refresh } = useApi<{ items: Grant[] }>(
     `/api/dashboard/channels/${channelId}/access`
@@ -105,7 +107,7 @@ export function ChannelAccessPanel({
   }
 
   return (
-    <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/60 p-4">
+    <div className={plain ? "" : "mt-4 rounded-lg border border-slate-200 bg-slate-50/60 p-4"}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-xs font-semibold text-slate-900">
