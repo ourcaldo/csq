@@ -2,7 +2,7 @@
 // Owns the messages fetch for the selected conversation. Distinguishes customer
 // (received), AI (blue), human reply (green sent), and private note (amber)
 // bubbles. Composer has Reply / Private Note quick actions.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, KeyboardEvent } from "react";
 import {
   PaperPlaneRight,
@@ -69,6 +69,41 @@ function timeLabel(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+}
+
+function dayKey(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function dateSeparatorLabel(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const today = new Date();
+  const startOfDay = (x: Date) =>
+    new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diffDays = Math.round(
+    (startOfDay(today) - startOfDay(d)) / 86_400_000
+  );
+  if (diffDays === 0) return "Hari ini";
+  if (diffDays === 1) return "Kemarin";
+  return d.toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function DateSeparator({ iso }: { iso: string }) {
+  return (
+    <div className="my-3 flex justify-center">
+      <span className="rounded-full bg-white px-3 py-1 text-[11px] font-medium text-slate-500 shadow-sm">
+        {dateSeparatorLabel(iso)}
+      </span>
+    </div>
+  );
 }
 
 function MessageContent({
@@ -774,28 +809,34 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
         {/* Not gated on !loading/!error: a background (SSE) refresh or a
             transient error must never blank the thread - that was the
             "screen refresh" flash. */}
-        {messages?.map((m) => (
-            <MessageBubble
-              key={m.id}
-              m={m}
-              mediaBase={mediaBase}
-              customerInitial={customerInitial}
-              avatarUrl={avatarUrl}
-              myUserId={session?.user?.id ?? null}
-              templates={templates ?? []}
-              onZoom={setZoomUrl}
-              readByAgent={
-                m.direction === "INBOUND" &&
-                !!messages.some(
-                  (later) =>
-                    later.createdAt > m.createdAt &&
-                    (later.senderType === "AGENT" ||
-                      later.senderType === "HUMAN" ||
-                      later.senderType === "API")
-                )
-              }
-            />
-          ))}
+        {messages?.map((m, i) => {
+          const prev = i > 0 ? messages[i - 1] : null;
+          const showDate = !prev || dayKey(prev.createdAt) !== dayKey(m.createdAt);
+          return (
+            <Fragment key={m.id}>
+              {showDate && <DateSeparator iso={m.createdAt} />}
+              <MessageBubble
+                m={m}
+                mediaBase={mediaBase}
+                customerInitial={customerInitial}
+                avatarUrl={avatarUrl}
+                myUserId={session?.user?.id ?? null}
+                templates={templates ?? []}
+                onZoom={setZoomUrl}
+                readByAgent={
+                  m.direction === "INBOUND" &&
+                  !!messages.some(
+                    (later) =>
+                      later.createdAt > m.createdAt &&
+                      (later.senderType === "AGENT" ||
+                        later.senderType === "HUMAN" ||
+                        later.senderType === "API")
+                  )
+                }
+              />
+            </Fragment>
+          );
+        })}
         {/* Agent turn in flight: the last message is a customer inbound with
             no business reply after it yet - the agent loop is processing it
             (webhook fires the loop on ingest). Show WhatsApp-style dots. */}
