@@ -22,7 +22,7 @@ import { Input } from "@attcos/ui/components/ui/input";
 import { Label } from "@attcos/ui/components/ui/label";
 import { Button } from "@attcos/ui/components/ui/button";
 
-type Tab = "assigned" | "unassigned";
+type Tab = "assigned" | "unassigned" | "resolved";
 
 type GlobalFilters = {
   dateFrom: string;
@@ -89,7 +89,8 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsHidden, setDetailsHidden] = useState(false);
-  const [channelId, setChannelId] = useState("");
+  const [status, setStatus] = useState("");
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [filters, setFilters] = useState<GlobalFilters>(EMPTY_FILTERS);
   const [draftFilters, setDraftFilters] = useState<GlobalFilters>(EMPTY_FILTERS);
   const [filtersModalOpen, setFiltersModalOpen] = useState(false);
@@ -124,8 +125,10 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
   // Server-side filters come from the Global Filters modal and the Status
   // dropdown; tab, search, and unread stay client-side over the fetched page.
   const params = new URLSearchParams({ pageSize: "100" });
+  if (status) params.set("status", status);
   if (filters.dateFrom) params.set("dateFrom", filters.dateFrom);
   if (filters.dateTo) params.set("dateTo", filters.dateTo);
+  if (filters.channelId) params.set("channelId", filters.channelId);
   if (filters.roleId) params.set("roleId", filters.roleId);
   if (filters.assigneeUserId) params.set("assigneeUserId", filters.assigneeUserId);
   if (filters.assignedAgentId) params.set("assignedAgentId", filters.assignedAgentId);
@@ -163,6 +166,8 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
 
   const all = data?.items ?? [];
   const tabScoped = all.filter((c) => {
+    if (tab === "resolved") return c.status === "RESOLVED";
+    if (c.status === "RESOLVED") return false;
     if (tab === "assigned") {
       if (!isHumanAssigned(c)) return false;
       if (!isOwner && c.assignee?.id !== myUserId) return false;
@@ -171,7 +176,7 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
     return true;
   });
   const filtered = tabScoped.filter((c) => {
-    if (channelId && c.channelId !== channelId) return false;
+    if (unreadOnly && c.unreadCount === 0) return false;
     if (search) {
       const q = search.toLowerCase();
       return (
@@ -183,12 +188,18 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
   });
 
   const assignedCount = all.filter(
-    (c) => isHumanAssigned(c) && (isOwner || c.assignee?.id === myUserId)
+    (c) =>
+      c.status !== "RESOLVED" &&
+      isHumanAssigned(c) &&
+      (isOwner || c.assignee?.id === myUserId)
   ).length;
   const totals = {
     assigned: assignedCount,
-    unassigned: all.filter((c) => !isHumanAssigned(c)).length,
+    unassigned: all.filter((c) => c.status !== "RESOLVED" && !isHumanAssigned(c)).length,
+    resolved: all.filter((c) => c.status === "RESOLVED").length,
   };
+  const filtersActive = Object.values(filters).some((v) => v !== "");
+
   const selected = selectedId ? all.find((c) => c.id === selectedId) ?? null : null;
 
   function onSelect(id: string) {
@@ -210,20 +221,31 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
   }
 
   function openFiltersModal() {
-    setDraftFilters({ ...filters, channelId });
+    setDraftFilters(filters);
     setFiltersModalOpen(true);
   }
 
   function applyFilters() {
-    setChannelId(draftFilters.channelId);
-    setFilters({ ...draftFilters, channelId: "" });
+    setFilters(draftFilters);
     setFiltersModalOpen(false);
   }
 
   function resetFilters() {
     setDraftFilters(EMPTY_FILTERS);
     setFilters(EMPTY_FILTERS);
-    setChannelId("");
+    setStatus("");
+    setUnreadOnly(false);
+  }
+
+  function markRead(ids: string[]) {
+    void Promise.all(
+      ids.map((id) =>
+        apiSend(`/api/dashboard/inbox/conversations/${id}`, "POST").catch(() => undefined)
+      )
+    ).then(() => {
+      refresh();
+      window.dispatchEvent(new Event("attcos-notifications-refresh"));
+    });
   }
 
   function openNewChat() {
@@ -251,8 +273,9 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
       );
       setNewChatOpen(false);
       // Reset the list filters so the new chat is visible, then open it.
+      setStatus("");
+      setUnreadOnly(false);
       setFilters(EMPTY_FILTERS);
-      setChannelId("");
       setSearch("");
       void refresh();
       setSelectedId(res.conversationId);
@@ -272,26 +295,21 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
           loading={loading}
           error={error}
           tab={tab}
-          onTabChange={(t) => {
-            setTab(t);
-            setSearch("");
-          }}
+          onTabChange={setTab}
           search={search}
           onSearchChange={setSearch}
           selectedId={selectedId}
           onSelect={onSelect}
           totals={totals}
           mobileHidden={!!selectedId}
-          filtersOpen={filtersModalOpen}
-          onToggleFilters={openFiltersModal}
+          onOpenFilters={openFiltersModal}
+          filtersActive={filtersActive}
           onNewChat={openNewChat}
-          channels={channels}
-          channelFilter={channelId}
-          onChannelChange={(v) => {
-            setChannelId(v);
-            setFiltersModalOpen(false);
-          }}
-          badgeItems={tabScoped}
+          status={status}
+          onStatusChange={setStatus}
+          unreadOnly={unreadOnly}
+          onToggleUnread={() => setUnreadOnly((v) => !v)}
+          onMarkRead={markRead}
         />
 
         {selected ? (
