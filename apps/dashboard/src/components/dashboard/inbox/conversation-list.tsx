@@ -111,7 +111,7 @@ const ConversationRow = memo(function ConversationRow({
       type="button"
       onClick={() => (selectMode ? onToggleSelect(c.id) : onSelect(c.id))}
       className={cn(
-        "flex w-full items-start gap-3 border-b border-slate-50 p-4 text-left transition-colors",
+        "flex w-full items-start gap-2.5 border-b border-slate-50 p-3 text-left transition-colors",
         active && !selectMode
           ? "border-l-4 border-l-green-500 bg-green-50/50"
           : selected
@@ -122,7 +122,7 @@ const ConversationRow = memo(function ConversationRow({
       {selectMode && (
         <span
           className={cn(
-            "mt-3 flex h-4 w-4 shrink-0 items-center justify-center rounded border",
+            "mt-2.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border",
             selected
               ? "border-blue-600 bg-blue-600 text-white"
               : "border-slate-300 bg-white text-transparent"
@@ -137,29 +137,29 @@ const ConversationRow = memo(function ConversationRow({
           <img
             src={c.avatarUrl}
             alt=""
-            className="h-12 w-12 rounded-full object-cover"
+            className="h-10 w-10 rounded-full object-cover"
             loading="lazy"
           />
         ) : (
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-slate-600">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
             {initials(name)}
           </div>
         )}
-        <div className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-green-500 text-white">
-          <WhatsappLogo size={11} weight="fill" />
+        <div className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-green-500 text-white">
+          <WhatsappLogo size={9} weight="fill" />
         </div>
       </div>
-      <div className="relative min-w-0 flex-1 pr-8">
-        <div className="mb-1 flex items-baseline justify-between">
-          <h4 className="truncate text-sm font-semibold text-slate-900">{name}</h4>
-          <span className="ml-2 shrink-0 text-xs text-slate-400">
+      <div className="relative min-w-0 flex-1 pr-7">
+        <div className="mb-0.5 flex items-baseline justify-between gap-2">
+          <h4 className="truncate text-[13px] font-semibold text-slate-900">{name}</h4>
+          <span className="shrink-0 text-[11px] text-slate-400">
             {timeLabel(c.lastMessageAt)}
           </span>
         </div>
         {c.lastMessage && (
           <p
             className={cn(
-              "truncate text-xs",
+              "truncate text-[11.5px]",
               c.unreadCount > 0 ? "font-medium text-slate-700" : "text-slate-400"
             )}
           >
@@ -179,27 +179,35 @@ const ConversationRow = memo(function ConversationRow({
             />
           </p>
         )}
-        <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-slate-500">
-          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green-500 text-white">
-            <WhatsappLogo size={10} weight="fill" />
-          </span>
-          <span className="truncate">{channelLabel}</span>
+        <div className="mt-1.5 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500">
+            <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-green-500 text-white">
+              <WhatsappLogo size={9} weight="fill" />
+            </span>
+            <span className="truncate">{channelLabel}</span>
+          </div>
+          {c.assignee ? (
+            <span
+              className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-blue-600 shadow-sm"
+              title={`Ditugaskan ke ${c.assignee.name ?? c.assignee.email}`}
+            >
+              Ditugaskan
+            </span>
+          ) : c.assignedAgent ? (
+            <span
+              className="shrink-0 truncate text-[10px] font-medium text-blue-600"
+              title={`AI: ${c.assignedAgent.name}`}
+            >
+              AI: {c.assignedAgent.name}
+            </span>
+          ) : c.status === "RESOLVED" ? (
+            <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+              Selesai
+            </span>
+          ) : null}
         </div>
-        {c.assignee && (
-          <p className="mt-3 text-xs text-slate-500">
-            Ditugaskan ke {c.assignee.name ?? c.assignee.email}
-          </p>
-        )}
-        {c.assignedAgent && !c.assignee && (
-          <p className="text-xs text-blue-600">AI: {c.assignedAgent.name}</p>
-        )}
-        {c.status === "RESOLVED" && (
-          <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
-            Selesai
-          </span>
-        )}
         {c.unreadCount > 0 && (
-          <span className="absolute right-0 top-1/2 flex h-5 min-w-5 -translate-y-1/2 items-center justify-center rounded-full bg-green-500 px-1 text-[11px] font-semibold text-white">
+          <span className="absolute right-0 top-1/2 flex h-4 min-w-4 -translate-y-1/2 items-center justify-center rounded-full bg-green-500 px-1 text-[10px] font-semibold text-white">
             {c.unreadCount > 99 ? "99+" : c.unreadCount}
           </span>
         )}
@@ -308,12 +316,12 @@ export function ConversationList({
     <div
       className={cn(
         "flex h-full min-h-0 shrink-0 flex-col border-r border-slate-200 bg-white",
-        mobileHidden ? "hidden w-[360px] lg:flex" : "w-full lg:w-[360px]"
+        mobileHidden ? "hidden w-[300px] lg:flex" : "w-full lg:w-[300px]"
       )}
     >
-      <div className="border-b border-slate-100 px-4 pt-4">
+      <div className="border-b border-slate-100 px-3 pt-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-[16px] font-bold tracking-tight text-slate-900">
+          <h2 className="text-[15px] font-bold tracking-tight text-slate-900">
             Semua Chat
           </h2>
           <div className="flex items-center gap-1">
@@ -378,7 +386,7 @@ export function ConversationList({
           </form>
         )}
 
-        <div className="relative mt-3 grid grid-cols-3 items-end">
+        <div className="relative mt-2.5 grid grid-cols-3 items-end">
           <span
             aria-hidden
             className="pointer-events-none absolute -bottom-px left-0 top-0 w-1/3 px-0.5 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
@@ -403,7 +411,7 @@ export function ConversationList({
                   exitSelectMode();
                 }}
                 className={cn(
-                  "relative z-10 flex min-w-0 items-center justify-center gap-1 rounded-t-lg border border-b-0 border-transparent px-1.5 py-2 text-[12px] transition-all duration-300 ease-out",
+                  "relative z-10 flex min-w-0 items-center justify-center gap-0.5 rounded-t-lg border border-b-0 border-transparent px-1 py-2 text-[11px] transition-all duration-300 ease-out",
                   active
                     ? "-mb-px scale-100 font-semibold text-slate-900"
                     : "scale-[0.94] font-medium text-slate-500 hover:text-slate-800"
@@ -412,7 +420,7 @@ export function ConversationList({
                 <span className="truncate">{item.label}</span>
                 <span
                   className={cn(
-                    "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md px-1 text-[10.5px] font-semibold tabular-nums transition-colors",
+                    "inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded px-1 text-[10px] font-semibold tabular-nums transition-colors",
                     active
                       ? "bg-blue-50 text-blue-700"
                       : "bg-slate-100 text-slate-500"
@@ -426,7 +434,7 @@ export function ConversationList({
         </div>
       </div>
 
-      <div className="flex min-h-[52px] items-center gap-2 border-b border-slate-100 px-4 py-2.5">
+      <div className="flex min-h-[48px] items-center gap-2 border-b border-slate-100 px-3 py-2">
         {selectMode ? (
           <>
             <div className="flex min-w-0 items-center gap-2 text-[12px] font-medium text-slate-700">
@@ -504,7 +512,7 @@ export function ConversationList({
         )}
       </div>
 
-      <div className="scrollbar-slim min-h-0 flex-1 overflow-y-auto pt-2">
+      <div className="scrollbar-slim min-h-0 flex-1 overflow-y-auto pt-1.5">
         {loading && <LoadingSkeleton rows={5} className="p-3" />}
         {error && <div className="p-4 text-sm text-red-600">{error}</div>}
         {!loading && !error && items.length === 0 && (
