@@ -1195,7 +1195,7 @@ export function ContactDetails({
                 </p>
                 <CaretUp size={14} className="text-slate-400" />
               </div>
-              <div className="mt-3 grid grid-cols-3 border-b border-slate-200">
+              <div className="mt-3 grid grid-cols-3 border-b border-slate-200 px-4">
                 {infoTabs.map((item) => {
                   const active = infoSubTab === item.key;
                   return (
@@ -1204,9 +1204,9 @@ export function ContactDetails({
                       type="button"
                       onClick={() => setInfoSubTab(item.key)}
                       className={cn(
-                        "-mb-px rounded-t-lg border border-b-0 px-1.5 py-2 text-[11px] transition-colors",
+                        "-mb-px border-b-2 px-1.5 py-2 text-[11px] transition-colors",
                         active
-                          ? "border-slate-200 bg-white font-semibold text-slate-900"
+                          ? "border-blue-600 font-semibold text-slate-900"
                           : "border-transparent font-medium text-slate-500 hover:text-slate-800"
                       )}
                     >

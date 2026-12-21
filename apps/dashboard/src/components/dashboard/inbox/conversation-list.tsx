@@ -14,13 +14,27 @@ import {
   MagnifyingGlass,
   Plus,
   WhatsappLogo,
+  X,
 } from "@phosphor-icons/react";
 import { cn } from "@attcos/ui/lib/utils";
 import type { ConversationListItem } from "@attcos/core/types/inbox";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
 import { EmptyState } from "@/components/dashboard/empty-state";
+import { Dialog } from "@attcos/ui/components/ui/dialog";
 
 export type InboxTab = "assigned" | "unassigned" | "resolved";
+
+export type BulkAssigneeOption = {
+  id: string;
+  label: string;
+  type: "AI" | "USER";
+};
+
+export type BulkEditChanges = {
+  status?: "OPEN" | "PENDING" | "RESOLVED";
+  assignee?: { type: "AI" | "USER" | "NONE"; id: string | null };
+  markRead: boolean;
+};
 
 type ConversationListProps = {
   items: ConversationListItem[];
@@ -41,7 +55,8 @@ type ConversationListProps = {
   onStatusChange: (value: string) => void;
   unreadOnly: boolean;
   onToggleUnread: () => void;
-  onMarkRead: (ids: string[]) => void;
+  assignees: BulkAssigneeOption[];
+  onBulkEdit: (ids: string[], changes: BulkEditChanges) => Promise<void>;
 };
 
 type ConversationRowProps = {
@@ -212,11 +227,18 @@ export function ConversationList({
   onStatusChange,
   unreadOnly,
   onToggleUnread,
-  onMarkRead,
+  assignees,
+  onBulkEdit,
 }: ConversationListProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [bulkStatus, setBulkStatus] = useState<"" | "OPEN" | "PENDING" | "RESOLVED">("");
+  const [bulkAssignee, setBulkAssignee] = useState("");
+  const [bulkMarkRead, setBulkMarkRead] = useState(false);
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const [bulkEditError, setBulkEditError] = useState<string | null>(null);
 
   function submitSearch(e: FormEvent) {
     e.preventDefault();
@@ -231,6 +253,49 @@ export function ConversationList({
   function exitSelectMode() {
     setSelectMode(false);
     setSelectedIds([]);
+    setBulkEditOpen(false);
+    setBulkEditError(null);
+  }
+
+  function openBulkEdit() {
+    setBulkStatus("");
+    setBulkAssignee("");
+    setBulkMarkRead(false);
+    setBulkEditError(null);
+    setBulkEditOpen(true);
+  }
+
+  async function submitBulkEdit() {
+    if (bulkSaving || selectedIds.length === 0) return;
+    const changes: BulkEditChanges = { markRead: bulkMarkRead };
+    if (bulkStatus) changes.status = bulkStatus;
+    if (bulkAssignee === "__none__") {
+      changes.assignee = { type: "NONE", id: null };
+    } else if (bulkAssignee) {
+      const sep = bulkAssignee.indexOf(":");
+      const type = bulkAssignee.slice(0, sep);
+      const id = bulkAssignee.slice(sep + 1);
+      if (type === "AI" || type === "USER") {
+        changes.assignee = { type, id };
+      }
+    }
+    if (!changes.status && !changes.assignee && !changes.markRead) {
+      setBulkEditError("Pilih minimal satu perubahan.");
+      return;
+    }
+    setBulkSaving(true);
+    setBulkEditError(null);
+    try {
+      await onBulkEdit(selectedIds, changes);
+      setBulkEditOpen(false);
+      exitSelectMode();
+    } catch (err) {
+      setBulkEditError(
+        err instanceof Error ? err.message : "Gagal menerapkan perubahan."
+      );
+    } finally {
+      setBulkSaving(false);
+    }
   }
 
   const tabs: { key: InboxTab; label: string; count: number; title: string }[] = [
@@ -361,59 +426,81 @@ export function ConversationList({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2.5">
-        <button
-          type="button"
-          onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-          className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition",
-            selectMode
-              ? "border-blue-200 bg-blue-50 text-blue-700"
-              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-          )}
-        >
-          <ListChecks size={14} />
-          {selectMode ? `Pilih (${selectedIds.length})` : "Pilih"}
-        </button>
+      <div className="flex min-h-[52px] items-center gap-2 border-b border-slate-100 px-4 py-2.5">
+        {selectMode ? (
+          <>
+            <div className="flex min-w-0 items-center gap-2 text-[12px] font-medium text-slate-700">
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-blue-600 text-white">
+                <CheckCircle size={12} weight="fill" />
+              </span>
+              <span className="truncate">{selectedIds.length} dipilih</span>
+            </div>
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                disabled={selectedIds.length === 0}
+                onClick={() => setSelectedIds([])}
+                className="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-[12px] font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Batal pilih
+              </button>
+              <button
+                type="button"
+                disabled={selectedIds.length === 0}
+                onClick={openBulkEdit}
+                className="inline-flex h-8 items-center rounded-lg bg-blue-600 px-2.5 text-[12px] font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                onClick={exitSelectMode}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Tutup pilihan"
+                title="Tutup pilihan"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => setSelectMode(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[12px] font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              <ListChecks size={14} />
+              Pilih
+            </button>
 
-        <select
-          value={status}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-            onStatusChange(e.target.value)
-          }
-          aria-label="Filter status"
-          className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-[12px] font-medium text-slate-700 focus:border-slate-300 focus:outline-none"
-        >
-          <option value="">Status</option>
-          <option value="OPEN">Open</option>
-          <option value="PENDING">Pending</option>
-          <option value="RESOLVED">Selesai</option>
-        </select>
+            <select
+              value={status}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                onStatusChange(e.target.value)
+              }
+              aria-label="Filter status"
+              className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-[12px] font-medium text-slate-700 focus:border-slate-300 focus:outline-none"
+            >
+              <option value="">Status</option>
+              <option value="OPEN">Open</option>
+              <option value="PENDING">Pending</option>
+              <option value="RESOLVED">Selesai</option>
+            </select>
 
-        <button
-          type="button"
-          onClick={onToggleUnread}
-          className={cn(
-            "inline-flex h-8 items-center rounded-lg border px-2.5 text-[12px] font-medium transition",
-            unreadOnly
-              ? "border-blue-200 bg-blue-50 text-blue-700"
-              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-          )}
-        >
-          Belum Dibaca
-        </button>
-
-        {selectMode && selectedIds.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              onMarkRead(selectedIds);
-              exitSelectMode();
-            }}
-            className="inline-flex h-8 items-center rounded-lg bg-blue-600 px-2.5 text-[12px] font-semibold text-white hover:bg-blue-700"
-          >
-            Tandai dibaca
-          </button>
+            <button
+              type="button"
+              onClick={onToggleUnread}
+              className={cn(
+                "inline-flex h-8 items-center rounded-lg border px-2.5 text-[12px] font-medium transition",
+                unreadOnly
+                  ? "border-blue-200 bg-blue-50 text-blue-700"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              )}
+            >
+              Belum Dibaca
+            </button>
+          </>
         )}
       </div>
 
@@ -441,6 +528,93 @@ export function ConversationList({
             />
           ))}
       </div>
+
+      <Dialog
+        open={bulkEditOpen}
+        onClose={() => setBulkEditOpen(false)}
+        title="Edit Percakapan"
+        description={`Terapkan perubahan ke ${selectedIds.length} percakapan terpilih.`}
+      >
+        <div className="space-y-3.5">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              Status
+            </label>
+            <select
+              value={bulkStatus}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+                const value = e.target.value;
+                if (
+                  value === "" ||
+                  value === "OPEN" ||
+                  value === "PENDING" ||
+                  value === "RESOLVED"
+                ) {
+                  setBulkStatus(value);
+                }
+              }}
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+            >
+              <option value="">Tidak diubah</option>
+              <option value="OPEN">Aktif</option>
+              <option value="PENDING">Menunggu</option>
+              <option value="RESOLVED">Selesai</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              Ditangani oleh
+            </label>
+            <select
+              value={bulkAssignee}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                setBulkAssignee(e.target.value)
+              }
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+            >
+              <option value="">Tidak diubah</option>
+              <option value="__none__">Tidak ditugaskan</option>
+              {assignees.map((a) => (
+                <option key={`${a.type}-${a.id}`} value={`${a.type}:${a.id}`}>
+                  {a.type === "AI" ? `Agent AI - ${a.label}` : a.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              checked={bulkMarkRead}
+              onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                setBulkMarkRead(e.target.checked)
+              }
+              className="h-4 w-4 rounded border-slate-300"
+            />
+            Tandai sudah dibaca
+          </label>
+          {bulkEditError && (
+            <p className="text-xs text-red-600">{bulkEditError}</p>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setBulkEditOpen(false)}
+              disabled={bulkSaving}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-[13px] font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => void submitBulkEdit()}
+              disabled={bulkSaving || selectedIds.length === 0}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+            >
+              {bulkSaving ? "Menyimpan..." : "Simpan"}
+            </button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }

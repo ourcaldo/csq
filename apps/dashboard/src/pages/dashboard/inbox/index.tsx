@@ -14,6 +14,10 @@ import type { ListResult, Tag } from "@attcos/core/types/dashboard";
 import type { ConversationListItem } from "@attcos/core/types/inbox";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { ConversationList } from "@/components/dashboard/inbox/conversation-list";
+import type {
+  BulkAssigneeOption,
+  BulkEditChanges,
+} from "@/components/dashboard/inbox/conversation-list";
 import { ChatPanel } from "@/components/dashboard/inbox/chat-panel";
 import { ContactDetails } from "@/components/dashboard/inbox/contact-details";
 import { X } from "@phosphor-icons/react";
@@ -163,6 +167,14 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
     "/api/dashboard/channels"
   );
   const channels = channelsData?.items ?? [];
+  const bulkAssignees: BulkAssigneeOption[] = [
+    ...agents.map((a): BulkAssigneeOption => ({ id: a.id, label: a.name, type: "AI" })),
+    ...members.map((m): BulkAssigneeOption => ({
+      id: m.id,
+      label: m.name ?? m.email,
+      type: "USER",
+    })),
+  ];
 
   const all = data?.items ?? [];
   const tabScoped = all.filter((c) => {
@@ -237,15 +249,39 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
     setUnreadOnly(false);
   }
 
-  function markRead(ids: string[]) {
-    void Promise.all(
+  async function markReadNow(ids: string[]) {
+    await Promise.all(
       ids.map((id) =>
         apiSend(`/api/dashboard/inbox/conversations/${id}`, "POST").catch(() => undefined)
       )
-    ).then(() => {
-      refresh();
-      window.dispatchEvent(new Event("attcos-notifications-refresh"));
-    });
+    );
+    refresh();
+    window.dispatchEvent(new Event("attcos-notifications-refresh"));
+  }
+
+  async function applyBulkEdit(ids: string[], changes: BulkEditChanges) {
+    await Promise.all(
+      ids.map(async (id) => {
+        const body: Record<string, unknown> = {};
+        if (changes.status) body.status = changes.status;
+        if (changes.assignee) {
+          if (changes.assignee.type === "AI") {
+            body.assignedAgentId = changes.assignee.id;
+            body.assigneeUserId = null;
+          } else if (changes.assignee.type === "USER") {
+            body.assigneeUserId = changes.assignee.id;
+            body.assignedAgentId = null;
+          } else {
+            body.assignedAgentId = null;
+            body.assigneeUserId = null;
+          }
+        }
+        if (Object.keys(body).length === 0) return;
+        await apiSend(`/api/dashboard/inbox/conversations/${id}`, "PATCH", body);
+      })
+    );
+    if (changes.markRead) await markReadNow(ids);
+    refresh();
   }
 
   function openNewChat() {
@@ -309,7 +345,8 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
           onStatusChange={setStatus}
           unreadOnly={unreadOnly}
           onToggleUnread={() => setUnreadOnly((v) => !v)}
-          onMarkRead={markRead}
+          assignees={bulkAssignees}
+          onBulkEdit={applyBulkEdit}
         />
 
         {selected ? (
