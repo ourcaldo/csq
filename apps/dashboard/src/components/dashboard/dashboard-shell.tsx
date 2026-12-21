@@ -59,6 +59,9 @@ import { NotificationPrefsMenu } from "@/components/dashboard/notifications/noti
 // snaps it back to the top. Module scope survives client-side navigation, so
 // the scroll position is remembered across pages.
 let navScrollTop = 0;
+// Same remount pattern as navScrollTop: cache the last entitlements payload
+// so feature-gated nav entries do not flash in/out on every route change.
+let cachedEntitlements: EntitlementsView | null = null;
 
 type NavItem = {
   href: string;
@@ -184,11 +187,19 @@ export function DashboardShell({ title, description, actions, headerExtra, flush
     !key || !!session?.user?.isOwner || !!session?.user?.permissions?.includes(key);
 
   // Feature visibility follows the tenant's plan. While entitlements load we
-  // show the full nav (no flicker for legacy tenants); a plan without a
-  // feature removes its entry. The page guard is the real gate.
-  const { data: entitlements } = useApi<EntitlementsView>(
+  // reuse the cached payload across route changes; a plan without a feature
+  // removes its entry. The page guard is the real gate.
+  const { data: fetchedEntitlements } = useApi<EntitlementsView>(
     "/api/dashboard/entitlements"
   );
+  const [entitlements, setEntitlements] = useState<EntitlementsView | null>(
+    cachedEntitlements
+  );
+  useEffect(() => {
+    if (!fetchedEntitlements) return;
+    cachedEntitlements = fetchedEntitlements;
+    setEntitlements(fetchedEntitlements);
+  }, [fetchedEntitlements]);
   const canUse = (feature?: PlanFeature) =>
     !feature || !entitlements || entitlements.features.includes(feature);
   const navGroups = NAV_GROUPS.map((group) => ({
