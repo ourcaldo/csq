@@ -208,7 +208,7 @@ function ContactTaxonomyEditor({
       <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
         {label}
       </p>
-      <div className="max-h-24 overflow-y-auto rounded-lg border border-slate-200 p-2">
+      <div className="max-h-24 overflow-y-auto py-1">
         {rows.length === 0 && (
           <p className="px-1 py-0.5 text-xs text-slate-400">
             Belum ada - buat dulu di halaman Tag.
@@ -1191,13 +1191,13 @@ export function ContactDetails({
                   Belum ada tiket untuk percakapan ini.
                 </p>
               ) : (
-                <div className="mt-2 space-y-2">
+                <div className="mt-2">
                   {tickets.slice(0, 2).map((t) => (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => setMainTab("tickets")}
-                      className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2 text-left hover:bg-slate-100"
+                      className="flex w-full items-center justify-between gap-2 border-t border-slate-100 py-2 text-left first:border-t-0 first:pt-0 hover:opacity-80"
                     >
                       <span className="min-w-0 truncate text-xs font-medium text-slate-700">
                         {t.subject}
@@ -1282,7 +1282,7 @@ export function ContactDetails({
                           {visibleNotes.map((n) => (
                             <li
                               key={n.id}
-                              className="rounded-lg border border-amber-100 bg-amber-50/60 p-2.5 text-xs"
+                              className="border-l-2 border-amber-300 pl-2.5 text-xs"
                             >
                               <p className="flex items-baseline justify-between gap-2 font-medium text-amber-800">
                                 <span className="truncate">
@@ -1604,14 +1604,10 @@ export function ContactDetails({
                   {orderPhone ? ` - ${orderPhone}` : ""}
                 </p>
                 {orderError && (
-                  <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                    {orderError}
-                  </p>
+                  <p className="mt-2 text-xs text-red-600">{orderError}</p>
                 )}
                 {orderSuccess && (
-                  <p className="mt-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-700">
-                    {orderSuccess}
-                  </p>
+                  <p className="mt-2 text-xs text-green-700">{orderSuccess}</p>
                 )}
                 {!canViewProducts ? (
                   <p className="mt-2 text-xs text-slate-400">
@@ -1627,9 +1623,9 @@ export function ContactDetails({
                       placeholder="Cari produk..."
                       className="mt-3 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 placeholder-slate-400 focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-200"
                     />
-                    <div className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-slate-100 p-1">
+                    <div className="mt-2 max-h-40 divide-y divide-slate-100 overflow-y-auto border-y border-slate-100">
                       {filteredProducts.length === 0 ? (
-                        <p className="px-2 py-1.5 text-[11px] text-slate-400">
+                        <p className="px-1 py-2 text-[11px] text-slate-400">
                           Produk tidak ditemukan.
                         </p>
                       ) : (
@@ -1638,7 +1634,7 @@ export function ContactDetails({
                             key={p.id}
                             type="button"
                             onClick={() => addProduct(p.id)}
-                            className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left hover:bg-slate-50"
+                            className="flex w-full items-center justify-between gap-2 px-1 py-2 text-left hover:opacity-80"
                           >
                             <span className="min-w-0">
                               <span className="block truncate text-xs font-medium text-slate-700">
@@ -1658,14 +1654,14 @@ export function ContactDetails({
                     </div>
 
                     {orderLines.length > 0 && (
-                      <div className="mt-3 space-y-2">
+                      <div className="mt-3 divide-y divide-slate-100 border-t border-slate-100">
                         {orderLines.map((line) => {
                           const p = productMap.get(line.productId);
                           if (!p) return null;
                           return (
                             <div
                               key={line.productId}
-                              className="flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 p-2"
+                              className="flex items-center gap-2 py-2"
                             >
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-xs font-medium text-slate-700">
@@ -1710,7 +1706,7 @@ export function ContactDetails({
                       </div>
                     )}
 
-                    <div className="mt-3 space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs">
+                    <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-xs">
                       <div className="flex justify-between text-slate-500">
                         <span>Total Item</span>
                         <span className="font-semibold text-slate-700">

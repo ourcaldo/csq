@@ -448,6 +448,11 @@ connectors, website chat / Telegram / Messenger channels (future only).
      revamped Produk/Inventaris/Pesanan pages, not a minimal CRUD page.
   3. Level selectors (Baca/Edit/Penuh) are PER-FEATURE rows
      (`Kontak [Baca|Edit|Penuh]`), never one global radio at the top.
+  4. NO card inside a card (owner correction 2026-12-21, repeated offense).
+     Never put a bordered, rounded, or differently-backed box inside another
+     card, panel, or chat bubble. Bubble content renders directly in the
+     bubble; list rows and form sections inside a card use plain spacing and
+     dividers, not nested boxes.
 - Windows dev machines; deployment target is Linux VPS via Docker Compose + Nginx +
   Certbot (TLS required for WhatsApp webhook).
 - MVP demos a single tenant (Toko Kopi Nusantara) even though the schema is multi-tenant.

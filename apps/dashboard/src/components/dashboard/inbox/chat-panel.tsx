@@ -89,7 +89,7 @@ function MessageContent({
         t.label.toLowerCase() === templateName.toLowerCase()
     );
     return (
-      <div className="rounded-lg bg-black/10 px-2.5 py-2 text-left">
+      <div className="text-left">
         <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide opacity-80">
           <Lightning size={12} weight="fill" /> Template
         </div>
