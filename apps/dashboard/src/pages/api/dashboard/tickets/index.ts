@@ -1,8 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import type { SupportTicket } from "@prisma/client";
+import type { Prisma, SupportTicket } from "@prisma/client";
 import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
 import prisma from "@attcos/core/lib/db";
-import { paginate, requireTenant, respondError } from "@attcos/core/lib/queries";
+import { paginate, requireTenant, respondError, strQuery } from "@attcos/core/lib/queries";
 import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
@@ -40,14 +40,27 @@ export default async function handler(
       return respondError(res, "VALIDATION_ERROR", "Metode tidak didukung.");
     }
     const { skip, take, page, pageSize } = paginate(req.query);
+    const conversationId = strQuery(req.query, "conversationId");
+    const contactPhone = strQuery(req.query, "contactPhone");
+    const where: Prisma.SupportTicketWhereInput = {
+      tenantId,
+      ...(conversationId || contactPhone
+        ? {
+            OR: [
+              ...(conversationId ? [{ conversationId }] : []),
+              ...(contactPhone ? [{ contactPhone }] : []),
+            ],
+          }
+        : {}),
+    };
     const [rows, total] = await Promise.all([
       prisma.supportTicket.findMany({
-        where: { tenantId },
+        where,
         skip,
         take,
         orderBy: { createdAt: "desc" },
       }),
-      prisma.supportTicket.count({ where: { tenantId } }),
+      prisma.supportTicket.count({ where }),
     ]);
 
     // Resolve agent + resolver names for the rows on this page.

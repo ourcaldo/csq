@@ -61,6 +61,7 @@ export default async function handler(
         id: true,
         createdAt: true,
         customerPhone: true,
+        contact: { select: { phone: true } },
         // Deal links Deal.conversationId -> Conversation (1:1), not a dealId
         // column here.
         deal: { select: { id: true } },
@@ -70,11 +71,20 @@ export default async function handler(
       return respondError(res, "NOT_FOUND", "Percakapan tidak ditemukan.");
     }
 
+    // Match orders by the conversation identity or the linked contact phone
+    // (LID threads can have a JID here while orders store the digits phone).
+    const orderPhones = [
+      ...new Set(
+        [conversation.customerPhone, conversation.contact?.phone].filter(
+          (p): p is string => !!p
+        )
+      ),
+    ];
     // All three sources in parallel; each query is tenant-scoped.
     const [orders, stageHistories] = await Promise.all([
-      conversation.customerPhone
+      orderPhones.length
         ? prisma.order.findMany({
-            where: { tenantId, customerPhone: conversation.customerPhone },
+            where: { tenantId, customerPhone: { in: orderPhones } },
             orderBy: { createdAt: "desc" },
             take: HISTORY_LIMIT,
             select: { id: true, createdAt: true, status: true, totalAmount: true },

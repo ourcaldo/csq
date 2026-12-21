@@ -42,9 +42,11 @@ export default async function handler(
       const { skip, take, page, pageSize } = paginate(req.query);
       const statusKey = strQuery(req.query, "status");
       const status = statusKey ? STATUS_BY_KEY[statusKey] : undefined;
+      const customerPhone = strQuery(req.query, "customerPhone");
       const where: Prisma.OrderWhereInput = {
         tenantId,
         ...(status ? { status } : {}),
+        ...(customerPhone ? { customerPhone } : {}),
       };
       const [items, total] = await Promise.all([
         prisma.order.findMany({
