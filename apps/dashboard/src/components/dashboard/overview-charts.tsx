@@ -5,7 +5,7 @@ import { cn } from "@attcos/ui/lib/utils";
 export const CHART_COLORS = [
   "#22c55e",
   "#ec4899",
-  "#3b82f6",
+  "#0f172a",
   "#f59e0b",
   "#8b5cf6",
   "#14b8a6",
@@ -24,7 +24,7 @@ function niceMax(max: number): number {
   return step * 4;
 }
 
-export function LineChart({ points, color = "#3b82f6" }: { points: LinePoint[]; color?: string }) {
+export function LineChart({ points, color = "#0f172a" }: { points: LinePoint[]; color?: string }) {
   const W = 640;
   const H = 220;
   const left = 34;
