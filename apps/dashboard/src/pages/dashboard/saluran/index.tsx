@@ -115,8 +115,8 @@ export default function SaluranPage({
 
   const [agentId, setAgentId] = useState("");
   useEffect(() => {
-    if (!agentId && activeAgents[0]) setAgentId(activeAgents[0].id);
-  }, [activeAgents, agentId]);
+    if (modal === "add" && !agentId && activeAgents[0]) setAgentId(activeAgents[0].id);
+  }, [activeAgents, agentId, modal]);
 
   const [cloudForm, setCloudForm] = useState<CloudForm>(EMPTY_CLOUD);
   const [byoLabel, setByoLabel] = useState("");
@@ -295,6 +295,7 @@ export default function SaluranPage({
     setModal("add");
     setAddStep(1);
     setNewChannelId(null);
+    setAgentId("");
     setTos(false);
     setByoLabel("");
     setCloudForm(EMPTY_CLOUD);
@@ -321,12 +322,10 @@ export default function SaluranPage({
     setTarget(channel);
     setModal("edit");
     setModalError(null);
+    setAgentId(channel.agentId ?? "");
     setCloudForm({
+      ...EMPTY_CLOUD,
       label: channel.label,
-      phoneNumberId: channel.phoneNumberId ?? channel.externalId ?? "",
-      token: "",
-      appSecret: "",
-      businessAccountId: channel.wabaId ?? "",
     });
   }
 
@@ -380,6 +379,30 @@ export default function SaluranPage({
       showToast(modal === "edit" ? "Perubahan konfigurasi disimpan." : "Saluran Meta Cloud API berhasil diverifikasi & terhubung.");
     } catch (e) {
       setModalError(errMsg(e, "Gagal menyambungkan."));
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  async function saveChannelEdit() {
+    if (!target) return;
+    const label = cloudForm.label.trim();
+    if (!label) {
+      setModalError("Isi nama saluran terlebih dahulu.");
+      return;
+    }
+    setConnecting(true);
+    setModalError(null);
+    try {
+      await apiSend(`/api/dashboard/channels/${target.id}`, "PATCH", {
+        label,
+        ...(agentId ? { agentId } : {}),
+      });
+      setModal(null);
+      refresh();
+      showToast("Perubahan konfigurasi disimpan.");
+    } catch (e) {
+      setModalError(errMsg(e, "Gagal menyimpan perubahan."));
     } finally {
       setConnecting(false);
     }
@@ -1211,7 +1234,7 @@ export default function SaluranPage({
       <Modal open={modal === "edit"} onClose={() => setModal(null)} maxWidth="max-w-lg">
         <ModalHeader
           title="Konfigurasi Saluran"
-          subtitle={`${target?.label ?? ""}${target?.phoneNumber ? ` (+${target.phoneNumber})` : ""}`}
+          subtitle={`${target?.label ?? ""}${target?.phoneNumber ? ` (+${target.phoneNumber.replace(/^\+/, "")})` : ""}`}
           onClose={() => setModal(null)}
         />
         <div className="space-y-4 p-6">
@@ -1235,56 +1258,36 @@ export default function SaluranPage({
             />
           </div>
           {target?.provider === "CLOUD_API" && (
-            <>
-              <Field
-                label="Phone Number ID"
-                value={cloudForm.phoneNumberId}
-                onChange={(v) => setCloud({ phoneNumberId: v })}
-                disabled={!canAct}
-              />
-              <Field
-                label="Access Token Baru"
-                value={cloudForm.token}
-                onChange={(v) => setCloud({ token: v })}
-                hint="Kosongkan jika tidak ingin mengubah token"
-                disabled={!canAct}
-                type="password"
-              />
-              <Field
-                label="App Secret"
-                value={cloudForm.appSecret}
-                onChange={(v) => setCloud({ appSecret: v })}
-                hint="Dari aplikasi Meta Anda (Settings > Basic)"
-                disabled={!canAct}
-                type="password"
-              />
-              <Field
-                label="WhatsApp Business Account ID (WABA ID)"
-                value={cloudForm.businessAccountId}
-                onChange={(v) => setCloud({ businessAccountId: v })}
-                hint="Dipakai untuk sinkron template Meta"
-                disabled={!canAct}
-              />
-            </>
+            <div className="space-y-2 border-t border-slate-100 pt-4 text-xs">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-slate-500">Phone Number ID</span>
+                <span className="font-mono text-slate-700">{target.externalId ?? "-"}</span>
+              </div>
+              {target.wabaId && (
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-slate-500">WABA ID</span>
+                  <span className="font-mono text-slate-700">{target.wabaId}</span>
+                </div>
+              )}
+            </div>
           )}
           {target?.provider === "BAILEYS" && (
-            <p className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs leading-relaxed text-zinc-500">
-              Saluran WhatsApp Pribadi (QR) tidak memakai kredensial API.
-              Nama dan agent dapat diubah di atas; gunakan Tautkan Ulang
-              untuk menyambungkan perangkat baru.
+            <p className="border-t border-slate-100 pt-4 text-xs leading-relaxed text-slate-500">
+              Saluran WhatsApp Pribadi (QR) tidak memakai kredensial API. Gunakan
+              Tautkan Ulang untuk menyambungkan perangkat baru.
             </p>
           )}
-          <div className="flex justify-end gap-2 border-t border-zinc-100 pt-4">
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
             <button
               onClick={() => setModal(null)}
-              className="rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+              className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               Batal
             </button>
             <button
-              onClick={() => void connectCloud()}
-              disabled={connecting || !canAct}
-              className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+              onClick={() => void saveChannelEdit()}
+              disabled={connecting || !canAct || !cloudForm.label.trim()}
+              className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {connecting ? "Menyimpan..." : "Simpan Perubahan"}
             </button>
@@ -1296,7 +1299,7 @@ export default function SaluranPage({
       <Modal open={modal === "qr"} onClose={() => setModal(null)} maxWidth="max-w-sm">
         <ModalHeader
           title="Tautkan Ulang Perangkat"
-          subtitle={`${target?.label ?? ""}${target?.phoneNumber ? ` (+${target.phoneNumber})` : ""}`}
+          subtitle={`${target?.label ?? ""}${target?.phoneNumber ? ` (+${target.phoneNumber.replace(/^\+/, "")})` : ""}`}
           onClose={() => setModal(null)}
         />
         <div className="flex flex-col items-center p-6 text-center">
