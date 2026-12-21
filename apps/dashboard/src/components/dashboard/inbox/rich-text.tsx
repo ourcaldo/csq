@@ -12,6 +12,47 @@ import React, { type ReactNode } from "react";
 const TOKEN =
   /```([\s\S]+?)```|\*\*([^*]+?)\*\*|\*([^*\n]+?)\*|~~([^~\n]+?)~~|~([^~\n]+?)~|_([^_\n]+?)_/g;
 
+const MEDIA_PLACEHOLDERS: Record<string, string> = {
+  image: "Mengirim gambar",
+  media: "Mengirim media",
+  document: "Mengirim dokumen",
+  video: "Mengirim video",
+  audio: "Mengirim audio",
+  sticker: "Mengirim stiker",
+  location: "Mengirim lokasi",
+  contact: "Mengirim kontak",
+};
+
+// Placeholder bodies like "[image]" / "[media]" come from providers when a
+// media download failed or the type is not downloaded. Render them as a
+// human-readable attachment label instead of raw bracket text.
+export function mediaPlaceholderLabel(body: string): string | null {
+  const trimmed = body.trim();
+  if (!trimmed) return null;
+  if (/^\[Template:/i.test(trimmed)) return null;
+  const match = trimmed.match(/^\[([a-z_]+)\]$/i);
+  if (!match) return null;
+  return MEDIA_PLACEHOLDERS[match[1].toLowerCase()] ?? "Mengirim media";
+}
+
+export function templateNameFromBody(body: string): string | null {
+  const match = body.trim().match(/^\[Template:\s*(.+?)\]$/i);
+  return match ? match[1].trim() : null;
+}
+
+// Preview text for the conversation list: never leak raw template/media
+// placeholders to the left pane.
+export function messagePreviewText(body: string, kind?: string): string {
+  if (templateNameFromBody(body)) return "Mengirim template";
+  const placeholder = mediaPlaceholderLabel(body);
+  if (placeholder) return placeholder;
+  const trimmed = body.trim();
+  if (trimmed) return trimmed;
+  if (kind === "MEDIA") return "Mengirim media";
+  if (kind === "OTHER") return "Pesan";
+  return "";
+}
+
 export function WhatsAppText({ text }: { text: string }) {
   const nodes: ReactNode[] = [];
   let last = 0;

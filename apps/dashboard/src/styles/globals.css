@@ -14,12 +14,12 @@ body {
     @apply bg-slate-100 font-semibold text-slate-900;
   }
 
-  /* CRM message bubbles (reference: received = slate, sent = light green) */
+  /* CRM message bubbles (received = slate, sent = strong green) */
   .msg-received {
     @apply rounded-[1rem_1rem_1rem_0.25rem] bg-slate-100 text-slate-800;
   }
   .msg-sent {
-    @apply rounded-[1rem_1rem_0.25rem_1rem] bg-green-100 text-green-900 border border-green-200;
+    @apply rounded-[1rem_1rem_0.25rem_1rem] bg-green-600 text-white border border-green-700;
   }
   .msg-ai {
     @apply rounded-[1rem_1rem_1rem_0.25rem] bg-blue-50 text-blue-900 border border-blue-100;
@@ -31,6 +31,26 @@ body {
   .msg-scenario {
     @apply rounded-[1rem_1rem_1rem_0.25rem] bg-violet-50 text-violet-900 border border-violet-100;
   }
+}
+
+@keyframes inbox-tab-pop {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.82);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.inbox-tab-pill {
+  transform-origin: center bottom;
+  animation: inbox-tab-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* Scenario builder: show the edge delete button on hover (n8n-style). */

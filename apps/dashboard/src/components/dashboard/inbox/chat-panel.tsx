@@ -30,7 +30,11 @@ import type { MessageTemplate } from "@attcos/core/lib/message-templates";
 import { useSession } from "next-auth/react";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
 import { EmptyState } from "@/components/dashboard/empty-state";
-import { WhatsAppText } from "@/components/dashboard/inbox/rich-text";
+import {
+  WhatsAppText,
+  mediaPlaceholderLabel,
+  templateNameFromBody,
+} from "@/components/dashboard/inbox/rich-text";
 
 type ChatPanelProps = {
   conversationId: string;
@@ -67,6 +71,47 @@ function timeLabel(iso: string): string {
   return d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
 }
 
+function MessageContent({
+  body,
+  hasMedia,
+  templates,
+}: {
+  body: string;
+  hasMedia: boolean;
+  templates: MessageTemplate[];
+}) {
+  const templateName = templateNameFromBody(body);
+  if (templateName) {
+    const tpl = templates.find(
+      (t) =>
+        (t.kind === "META" && t.metaName === templateName) ||
+        t.key === templateName ||
+        t.label.toLowerCase() === templateName.toLowerCase()
+    );
+    return (
+      <div className="rounded-lg bg-black/10 px-2.5 py-2 text-left">
+        <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide opacity-80">
+          <Lightning size={12} weight="fill" /> Template
+        </div>
+        <p className="mt-0.5 text-xs font-semibold">{tpl?.label ?? templateName}</p>
+        {tpl?.body && (
+          <p className="mt-0.5 whitespace-pre-line text-xs opacity-90">{tpl.body}</p>
+        )}
+      </div>
+    );
+  }
+  const placeholder = mediaPlaceholderLabel(body);
+  if (placeholder) {
+    if (hasMedia) return null;
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+        <Paperclip size={14} /> {placeholder}
+      </span>
+    );
+  }
+  return <WhatsAppText text={body} />;
+}
+
 function MessageBubble({
   m,
   readByAgent,
@@ -74,6 +119,7 @@ function MessageBubble({
   customerInitial,
   avatarUrl,
   myUserId,
+  templates,
   onZoom,
 }: {
   m: Message;
@@ -84,6 +130,7 @@ function MessageBubble({
   // Current session user - a staff reply shows its author's name only to
   // OTHER staff (owner request 2026-11-15).
   myUserId: string | null;
+  templates: MessageTemplate[];
   /** Image click -> zoom overlay (owner request 2026-12-03). */
   onZoom: (url: string) => void;
 }) {
@@ -139,7 +186,11 @@ function MessageBubble({
                 className="mb-1 max-h-64 w-full cursor-zoom-in rounded-md object-cover"
               />
             )}
-            <WhatsAppText text={m.body} />
+            <MessageContent
+              body={m.body}
+              hasMedia={!!m.mediaId}
+              templates={templates}
+            />
           </div>
           <span className="mt-1 ml-1 block text-[10px] text-slate-400">{timeLabel(m.createdAt)}</span>
         </div>
@@ -214,7 +265,11 @@ function MessageBubble({
               className="mb-1 max-h-64 w-full cursor-zoom-in rounded-md object-cover"
             />
           )}
-          <WhatsAppText text={m.body} />
+          <MessageContent
+            body={m.body}
+            hasMedia={!!m.mediaId}
+            templates={templates}
+          />
         </div>
         <span className="mt-1 mr-1 flex items-center justify-end gap-1 text-[10px] text-slate-400">
           {readByAgent && (
@@ -313,6 +368,9 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
   // Last server-side message id we rendered; a silent refresh that grows the
   // thread means the customer (or AI) wrote while this panel is open.
   const lastIdRef = useRef<string | null>(null);
+  const currentConversationRef = useRef(conversationId);
+  const fetchSeqRef = useRef(0);
+  const fetchingRef = useRef(false);
 
   // Stable per-conversation avatar initial, same rule as the left list.
   const customerInitial = customerName.trim().charAt(0).toUpperCase() || "?";
@@ -328,11 +386,16 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
   }
 
   async function loadMessages(showLoading: boolean) {
+    if (fetchingRef.current && !showLoading) return;
+    const cid = conversationId;
+    const seq = ++fetchSeqRef.current;
+    fetchingRef.current = true;
     if (showLoading) setLoading(true);
     try {
       const data = await apiFetch<{ items: Message[] }>(
-        `/api/dashboard/inbox/conversations/${conversationId}/messages?pageSize=200`
+        `/api/dashboard/inbox/conversations/${cid}/messages?pageSize=200`
       );
+      if (seq !== fetchSeqRef.current || currentConversationRef.current !== cid) return;
       setMessages((prev) => {
         // Silent SSE refreshes must keep bubbles whose POST has not
         // resolved yet (optimistic sends), or they flash out mid-flight.
@@ -346,13 +409,19 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
       }
       lastIdRef.current = lastId;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memuat pesan.");
+      if (seq === fetchSeqRef.current && currentConversationRef.current === cid) {
+        setError(err instanceof Error ? err.message : "Gagal memuat pesan.");
+      }
     } finally {
-      if (showLoading) setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        fetchingRef.current = false;
+        if (showLoading) setLoading(false);
+      }
     }
   }
 
   useEffect(() => {
+    currentConversationRef.current = conversationId;
     setMessages(null);
     setDraft("");
     setAttachment(null);
@@ -360,6 +429,21 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
     hadMessagesRef.current = false;
     lastIdRef.current = null;
     void loadMessages(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId]);
+
+  // Fallback poll so the open thread still updates when the SSE connection
+  // is buffered or dropped by a proxy (owner report 2026-12-21).
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void loadMessages(false);
+    };
+    const timer = setInterval(refresh, 3000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
 
@@ -708,6 +792,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
               customerInitial={customerInitial}
               avatarUrl={avatarUrl}
               myUserId={session?.user?.id ?? null}
+              templates={templates ?? []}
               onZoom={setZoomUrl}
               readByAgent={
                 m.direction === "INBOUND" &&

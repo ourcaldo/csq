@@ -15,13 +15,6 @@ import { acquireStreamSlot } from "@/lib/sse-limit";
 
 const POLL_INTERVAL_MS = 3000;
 const HEARTBEAT_INTERVAL_MS = 15000;
-
-// D7: a strict `>` cursor silently drops a second message sent in the same
-// second - inbound rows carry the WhatsApp timestamp, which is SECOND
-// precision. Query with a small overlap window and de-duplicate by id: a
-// repeated event is harmless (the client refetches its full history on every
-// event) while a missed one is not.
-const CURSOR_OVERLAP_MS = 2000;
 // Safety valve so the set can never grow unboundedly on a very long-lived
 // stream; clearing at worst re-emits a few rows once, which the client's
 // idempotent refetch absorbs.
@@ -78,23 +71,23 @@ export default async function handler(
     res.setHeader("X-Accel-Buffering", "no");
     res.flushHeaders?.();
 
-    let lastSeen = new Date();
     const sentIds = new Set<string>();
     let closed = false;
 
     const poll = setInterval(async () => {
       if (closed) return;
       try {
-        const since = new Date(lastSeen.getTime() - CURSOR_OVERLAP_MS);
+        // Newest-first dedupe: inbound rows carry the WhatsApp timestamp,
+        // which can lag server time or arrive out of order, so a time cursor
+        // can silently skip them. Emit the latest slice and track ids.
         const msgs = await prisma.message.findMany({
-          where: { conversationId, tenantId, createdAt: { gte: since } },
-          orderBy: { createdAt: "asc" },
-          take: 100,
+          where: { conversationId, tenantId },
+          orderBy: { createdAt: "desc" },
+          take: 50,
         });
-        for (const m of msgs) {
+        for (const m of [...msgs].reverse()) {
           if (sentIds.has(m.id)) continue;
           sentIds.add(m.id);
-          if (m.createdAt.getTime() > lastSeen.getTime()) lastSeen = m.createdAt;
           res.write(`data: ${JSON.stringify(m)}\n\n`);
         }
         if (sentIds.size > MAX_TRACKED_IDS) sentIds.clear();
@@ -108,12 +101,15 @@ export default async function handler(
       res.write(`:heartbeat\n\n`);
     }, HEARTBEAT_INTERVAL_MS);
 
-    req.on("close", () => {
+    const cleanup = () => {
+      if (closed) return;
       closed = true;
       clearInterval(poll);
       clearInterval(heartbeat);
       releaseSlot();
-      res.end();
-    });
+      if (!res.writableEnded) res.end();
+    };
+    req.on("close", cleanup);
+    res.on("close", cleanup);
   });
 }

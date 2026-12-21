@@ -3,7 +3,10 @@
 // Presentational - the page owns the fetch and filter state.
 import { memo, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { WhatsAppText } from "@/components/dashboard/inbox/rich-text";
+import {
+  WhatsAppText,
+  messagePreviewText,
+} from "@/components/dashboard/inbox/rich-text";
 import {
   CheckCircle,
   Faders,
@@ -93,7 +96,7 @@ const ConversationRow = memo(function ConversationRow({
       type="button"
       onClick={() => (selectMode ? onToggleSelect(c.id) : onSelect(c.id))}
       className={cn(
-        "flex w-full items-start gap-3.5 border-b border-slate-50 p-5 text-left transition-colors",
+        "flex w-full items-start gap-3 border-b border-slate-50 p-4 text-left transition-colors",
         active && !selectMode
           ? "border-l-4 border-l-green-500 bg-green-50/50"
           : selected
@@ -156,23 +159,19 @@ const ConversationRow = memo(function ConversationRow({
                     : c.lastMessage.senderType === "CAMPAIGN"
                       ? "Kampanye: "
                       : ""}
-            {c.lastMessage.body ? (
-              <WhatsAppText text={c.lastMessage.body} />
-            ) : c.lastMessage.kind === "MEDIA" ? (
-              "[Gambar]"
-            ) : (
-              ""
-            )}
+            <WhatsAppText
+              text={messagePreviewText(c.lastMessage.body, c.lastMessage.kind)}
+            />
           </p>
         )}
-        <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-slate-500">
+        <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-slate-500">
           <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green-500 text-white">
             <WhatsappLogo size={10} weight="fill" />
           </span>
           <span className="truncate">{channelLabel}</span>
         </div>
         {c.assignee && (
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-slate-500">
             Ditugaskan ke {c.assignee.name ?? c.assignee.email}
           </p>
         )}
@@ -314,7 +313,19 @@ export function ConversationList({
           </form>
         )}
 
-        <div className="mt-3 grid grid-cols-3 items-end gap-1">
+        <div className="relative mt-3 grid grid-cols-3 items-end">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -bottom-px left-0 top-0 w-1/3 px-0.5 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+            style={{
+              transform: `translateX(${Math.max(0, tabs.findIndex((t) => t.key === tab)) * 100}%)`,
+            }}
+          >
+            <span
+              key={tab}
+              className="inbox-tab-pill block h-full w-full rounded-t-lg border border-b-0 border-slate-200 bg-white"
+            />
+          </span>
           {tabs.map((item) => {
             const active = tab === item.key;
             return (
@@ -327,16 +338,16 @@ export function ConversationList({
                   exitSelectMode();
                 }}
                 className={cn(
-                  "flex min-w-0 items-center justify-center gap-1 rounded-t-lg border border-b-0 px-1.5 py-2 text-[12px] transition-colors",
+                  "relative z-10 flex min-w-0 items-center justify-center gap-1 rounded-t-lg border border-b-0 border-transparent px-1.5 py-2 text-[12px] transition-all duration-300 ease-out",
                   active
-                    ? "-mb-px border-slate-200 bg-white font-semibold text-slate-900"
-                    : "border-transparent font-medium text-slate-500 hover:text-slate-800"
+                    ? "-mb-px scale-100 font-semibold text-slate-900"
+                    : "scale-[0.94] font-medium text-slate-500 hover:text-slate-800"
                 )}
               >
                 <span className="truncate">{item.label}</span>
                 <span
                   className={cn(
-                    "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md px-1 text-[10.5px] font-semibold tabular-nums",
+                    "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md px-1 text-[10.5px] font-semibold tabular-nums transition-colors",
                     active
                       ? "bg-blue-50 text-blue-700"
                       : "bg-slate-100 text-slate-500"
