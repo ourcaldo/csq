@@ -93,7 +93,7 @@ const ConversationRow = memo(function ConversationRow({
       type="button"
       onClick={() => (selectMode ? onToggleSelect(c.id) : onSelect(c.id))}
       className={cn(
-        "flex w-full items-start gap-3 border-b border-slate-50 p-4 text-left transition-colors",
+        "flex w-full items-start gap-3.5 border-b border-slate-50 p-5 text-left transition-colors",
         active && !selectMode
           ? "border-l-4 border-l-green-500 bg-green-50/50"
           : selected
@@ -165,14 +165,14 @@ const ConversationRow = memo(function ConversationRow({
             )}
           </p>
         )}
-        <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-slate-500">
+        <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-slate-500">
           <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green-500 text-white">
             <WhatsappLogo size={10} weight="fill" />
           </span>
           <span className="truncate">{channelLabel}</span>
         </div>
         {c.assignee && (
-          <p className="text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500">
             Ditugaskan ke {c.assignee.name ?? c.assignee.email}
           </p>
         )}
