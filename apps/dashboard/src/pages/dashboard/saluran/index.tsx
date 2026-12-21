@@ -125,6 +125,7 @@ export default function SaluranPage({
     setCloudForm((f) => ({ ...f, ...patch }));
   }
   const [esPin, setEsPin] = useState("");
+  const [manualOpen, setManualOpen] = useState(false);
   const [esLoading, setEsLoading] = useState(false);
   const [esCode, setEsCode] = useState<string | null>(null);
   const [esInfo, setEsInfo] = useState<{ wabaId: string; phoneNumberId: string } | null>(null);
@@ -299,6 +300,7 @@ export default function SaluranPage({
     setByoLabel("");
     setCloudForm(EMPTY_CLOUD);
     setEsPin("");
+    setManualOpen(false);
     setEsLoading(false);
     setEsCode(null);
     setEsInfo(null);
@@ -867,10 +869,10 @@ export default function SaluranPage({
                   </p>
                 </div>
                 <Field
-                  label="PIN Verifikasi 2 Langkah (6 digit)"
+                  label="PIN 6 Digit (Verifikasi 2 Langkah WhatsApp)"
                   value={esPin}
                   onChange={setEsPin}
-                  hint="Dipakai untuk mendaftarkan nomor ke Cloud API"
+                  hint="Pilih 6 angka yang Anda ingat. Meta mewajibkan PIN ini saat mendaftarkan nomor ke Cloud API."
                   disabled={!canAct || esLoading}
                   type="password"
                 />
@@ -892,49 +894,53 @@ export default function SaluranPage({
                   Continue/Finish, lalu kembali ke halaman ini.
                 </p>
               </div>
-              <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
-                <span className="h-px flex-1 bg-zinc-200" />
-                Atau atur manual
-                <span className="h-px flex-1 bg-zinc-200" />
-              </div>
-              <Field
-                label="Phone Number ID"
-                value={cloudForm.phoneNumberId}
-                onChange={(v) => setCloud({ phoneNumberId: v })}
-                hint="103xxxxxxxxxx"
-                disabled={!canAct}
-              />
-              <Field
-                label="Permanent Access Token"
-                value={cloudForm.token}
-                onChange={(v) => setCloud({ token: v })}
-                hint="EAAG..."
-                disabled={!canAct}
-                type="password"
-              />
-              <Field
-                label="App Secret"
-                value={cloudForm.appSecret}
-                onChange={(v) => setCloud({ appSecret: v })}
-                hint="Wajib - dari aplikasi Meta Anda (App Dashboard > Settings > Basic)"
-                disabled={!canAct}
-                type="password"
-              />
-              <Field
-                label="WhatsApp Business Account ID (WABA ID)"
-                value={cloudForm.businessAccountId}
-                onChange={(v) => setCloud({ businessAccountId: v })}
-                hint="Dipakai untuk sinkron template Meta (Business Settings > WhatsApp Business Accounts)"
-                disabled={!canAct}
-              />
-              <div className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
-                <CheckCircle size={14} weight="fill" className="mt-0.5 shrink-0 text-emerald-600" />
-                <span>
-                  Kredensial divalidasi langsung ke Graph API Meta sebelum saluran
-                  diaktifkan. Setelah tersambung, salin Callback URL + Verify Token dari
-                  panel <strong>Webhook Meta</strong> ke aplikasi Meta Anda.
-                </span>
-              </div>
+              {manualOpen && (
+                <>
+                  <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+                    <span className="h-px flex-1 bg-zinc-200" />
+                    Atur manual
+                    <span className="h-px flex-1 bg-zinc-200" />
+                  </div>
+                  <Field
+                    label="Phone Number ID"
+                    value={cloudForm.phoneNumberId}
+                    onChange={(v) => setCloud({ phoneNumberId: v })}
+                    hint="103xxxxxxxxxx"
+                    disabled={!canAct}
+                  />
+                  <Field
+                    label="Permanent Access Token"
+                    value={cloudForm.token}
+                    onChange={(v) => setCloud({ token: v })}
+                    hint="EAAG..."
+                    disabled={!canAct}
+                    type="password"
+                  />
+                  <Field
+                    label="App Secret"
+                    value={cloudForm.appSecret}
+                    onChange={(v) => setCloud({ appSecret: v })}
+                    hint="Wajib - dari aplikasi Meta Anda (App Dashboard > Settings > Basic)"
+                    disabled={!canAct}
+                    type="password"
+                  />
+                  <Field
+                    label="WhatsApp Business Account ID (WABA ID)"
+                    value={cloudForm.businessAccountId}
+                    onChange={(v) => setCloud({ businessAccountId: v })}
+                    hint="Dipakai untuk sinkron template Meta (Business Settings > WhatsApp Business Accounts)"
+                    disabled={!canAct}
+                  />
+                  <div className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
+                    <CheckCircle size={14} weight="fill" className="mt-0.5 shrink-0 text-emerald-600" />
+                    <span>
+                      Kredensial divalidasi langsung ke Graph API Meta sebelum saluran
+                      diaktifkan. Setelah tersambung, salin Callback URL + Verify Token dari
+                      panel <strong>Webhook Meta</strong> ke aplikasi Meta Anda.
+                    </span>
+                  </div>
+                </>
+              )}
               <div className="flex items-center justify-between border-t border-zinc-100 pt-4">
                 <button
                   onClick={() => setAddStep(1)}
@@ -942,13 +948,23 @@ export default function SaluranPage({
                 >
                   Kembali
                 </button>
-                <button
-                  onClick={() => void connectCloud()}
-                  disabled={connecting || !canAct || !cloudForm.appSecret.trim()}
-                  className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
-                >
-                  {connecting ? "Memverifikasi..." : "Verifikasi & Sambungkan"}
-                </button>
+                {manualOpen ? (
+                  <button
+                    onClick={() => void connectCloud()}
+                    disabled={connecting || !canAct || !cloudForm.appSecret.trim()}
+                    className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+                  >
+                    {connecting ? "Memverifikasi..." : "Verifikasi & Sambungkan"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setManualOpen(true)}
+                    className="text-xs font-medium text-zinc-500 underline underline-offset-2 hover:text-zinc-900"
+                  >
+                    Atur manual dengan kredensial sendiri
+                  </button>
+                )}
               </div>
             </div>
           )}
