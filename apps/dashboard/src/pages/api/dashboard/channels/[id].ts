@@ -12,13 +12,18 @@ import { requireTenant, respondError, strQuery } from "@attcos/core/lib/queries"
 import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
-const patchSchema = z.object({
-  agentId: z.string().uuid().nullable(),
-});
+const patchSchema = z
+  .object({
+    agentId: z.string().uuid().nullable().optional(),
+    label: z.string().trim().min(1).max(60).optional(),
+  })
+  .refine((v) => v.agentId !== undefined || v.label !== undefined, {
+    message: "agentId atau label wajib diisi.",
+  });
 
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<ApiResponse<{ id: string; agentId: string | null }>>
+  res: NextApiResponse<ApiResponse<{ id: string; agentId: string | null; label: string }>>
 ) {
   if (req.method !== "PATCH") {
     return respondError(res, "VALIDATION_ERROR", "Metode tidak didukung.");
@@ -52,18 +57,22 @@ export default async function handler(
 
     const updated = await prisma.channel.update({
       where: { id: channel.id },
-      data: { agentId: parsed.data.agentId },
-      select: { id: true, agentId: true },
+      data: {
+        ...(parsed.data.agentId !== undefined ? { agentId: parsed.data.agentId } : {}),
+        ...(parsed.data.label !== undefined ? { label: parsed.data.label } : {}),
+      },
+      select: { id: true, agentId: true, label: true },
     });
 
     await logHuman({
         actorEmail: session.user.email ?? undefined,
       tenantId,
-      action: "channel.agent_assign",
+      action:
+        parsed.data.label !== undefined ? "channel.label_update" : "channel.agent_assign",
       entityType: "Channel",
       entityId: channel.id,
-      beforeValue: { agentId: channel.agentId },
-      afterValue: { agentId: updated.agentId },
+      beforeValue: { agentId: channel.agentId, label: channel.label },
+      afterValue: { agentId: updated.agentId, label: updated.label },
     });
 
     return res.status(200).json(apiOk(updated));

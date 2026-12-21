@@ -17,6 +17,7 @@ import {
   webhookPayloadSchema,
 } from "@attcos/core/types/whatsapp";
 import { recordWebhookDiag } from "@attcos/core/lib/webhook-diagnostics";
+import crypto from "crypto";
 import { z } from "zod";
 import type { z as zType } from "zod";
 
@@ -291,7 +292,9 @@ export type EmbeddedSignupOnboardInput = {
   code: string;
   wabaId: string;
   phoneNumberId: string;
-  pin: string;
+  // Optional existing two-step PIN. When omitted a random 6-digit PIN is
+  // generated and stored by the caller so the tenant never has to type one.
+  pin?: string;
 };
 
 export type EmbeddedSignupOnboardResult = {
@@ -299,6 +302,7 @@ export type EmbeddedSignupOnboardResult = {
   displayNumber: string;
   wabaId: string;
   phoneNumberId: string;
+  pin: string;
 };
 
 const graphErrorSchema = z.object({
@@ -363,6 +367,8 @@ export async function onboardEmbeddedSignup(
     throw new Error("Respon token Meta tidak dikenal.");
   }
   const token = tokenParsed.data.access_token;
+  const pin =
+    input.pin ?? crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
 
   const phonesUrl = new URL(
     `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(input.wabaId)}/phone_numbers`
@@ -435,7 +441,7 @@ export async function onboardEmbeddedSignup(
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ messaging_product: "whatsapp", pin: input.pin }),
+      body: JSON.stringify({ messaging_product: "whatsapp", pin }),
     },
     "Tidak dapat menghubungi Meta untuk mendaftarkan nomor WhatsApp."
   );
@@ -453,6 +459,7 @@ export async function onboardEmbeddedSignup(
     displayNumber: phone.display_phone_number ?? "",
     wabaId: input.wabaId,
     phoneNumberId: input.phoneNumberId,
+    pin,
   };
 }
 

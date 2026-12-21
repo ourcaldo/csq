@@ -252,8 +252,9 @@ for Business, v4) using the platform Meta app. The browser captures the
 exchangeable code plus WABA and phone number IDs; the dashboard server
 exchanges the code for the customer's business token, verifies the number
 belongs to the WABA, subscribes the app to WABA webhooks, and registers the
-phone number with the tenant's 6-digit two-step PIN. The resulting channel
-stores `embeddedSignup: true` and its business token; webhook HMAC for these
+phone number with an auto-generated 6-digit two-step PIN. The resulting channel
+stores `embeddedSignup: true`, its business token, and `registrationPin`;
+webhook HMAC for these
 channels uses the platform `META_APP_SECRET` env on the API service, not a
 per-channel secret. Manual credential paste remains as a fallback for tenants
 connecting their own Meta app. `META_APP_ID` and

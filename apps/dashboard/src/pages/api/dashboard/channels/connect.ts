@@ -31,7 +31,7 @@ const embeddedSignupSchema = z.object({
   code: z.string().min(1),
   wabaId: z.string().min(1),
   phoneNumberId: z.string().min(1),
-  pin: z.string().regex(/^\d{6}$/, "PIN harus 6 digit angka."),
+  pin: z.string().regex(/^\d{6}$/, "PIN harus 6 digit angka.").optional(),
 });
 
 const connectSchema = z.object({
@@ -226,6 +226,7 @@ export default async function handler(
             phoneNumberId: onboarded.phoneNumberId,
             token: onboarded.token,
             embeddedSignup: true,
+            registrationPin: onboarded.pin,
           });
           if (!cfgParsedFinal.success) {
             return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");
@@ -271,8 +272,10 @@ export default async function handler(
         // DB, never env (HMAC would never match another app's secret).
         // Required on a NEW channel; on reconfig an empty field keeps the
         // stored secret (label-only edits must not demand re-entry).
+        const keepEmbedded =
+          prevCfg?.embeddedSignup === true && !cfgParsed.data.appSecret?.trim();
         const appSecret = cfgParsed.data.appSecret?.trim() || prevCfg?.appSecret;
-        if (!appSecret) {
+        if (!appSecret && !keepEmbedded) {
           return respondError(
             res,
             "VALIDATION_ERROR",
@@ -284,8 +287,16 @@ export default async function handler(
         const cfgParsedFinal = cloudApiConfigSchema.safeParse({
           phoneNumberId: cfgParsed.data.phoneNumberId.trim(),
           token,
-          appSecret,
+          ...(appSecret ? { appSecret } : {}),
           ...(businessAccountId ? { businessAccountId } : {}),
+          ...(keepEmbedded
+            ? {
+                embeddedSignup: true,
+                ...(prevCfg?.registrationPin
+                  ? { registrationPin: prevCfg.registrationPin }
+                  : {}),
+              }
+            : {}),
         });
         if (!cfgParsedFinal.success) {
           return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");

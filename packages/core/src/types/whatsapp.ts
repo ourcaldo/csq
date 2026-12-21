@@ -17,6 +17,9 @@ export const cloudApiConfigSchema = z.object({
   // Channels onboarded through Embedded Signup use the platform Meta app, so
   // their webhook HMAC secret comes from META_APP_SECRET on the API service.
   embeddedSignup: z.boolean().optional(),
+  // Auto-generated 6-digit two-step verification PIN for Embedded Signup
+  // channels; kept server-side with the rest of Channel.config.
+  registrationPin: z.string().regex(/^\d{6}$/).optional(),
 });
 export type CloudApiConfig = z.infer<typeof cloudApiConfigSchema>;
 

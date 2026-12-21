@@ -80,6 +80,15 @@ try {
   assert.deepStrictEqual(regBody, { messaging_product: "whatsapp", pin: "123456" });
 
   calls.length = 0;
+  const generated = await onboardEmbeddedSignup({ ...input, pin: undefined });
+  assert.match(generated.pin, /^\d{6}$/, "generated pin is 6 digits");
+  const generatedBody = JSON.parse(calls[3].body ?? "{}");
+  assert.deepStrictEqual(generatedBody, {
+    messaging_product: "whatsapp",
+    pin: generated.pin,
+  });
+
+  calls.length = 0;
   failAt = "register";
   await assert.rejects(() => onboardEmbeddedSignup(input), /Registrasi nomor Meta gagal/);
 

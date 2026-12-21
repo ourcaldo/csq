@@ -111,8 +111,9 @@ export default function SaluranPage({
   const [modal, setModal] = useState<
     "add" | "edit" | "qr" | "disconnect" | "archive" | "delete" | null
   >(null);
-  const [addStep, setAddStep] = useState<1 | 2 | 3>(1);
+  const [addStep, setAddStep] = useState<1 | 2 | 3 | 4>(1);
   const [target, setTarget] = useState<ChannelView | null>(null);
+  const [newChannelId, setNewChannelId] = useState<string | null>(null);
 
   const [agentId, setAgentId] = useState("");
   useEffect(() => {
@@ -124,7 +125,6 @@ export default function SaluranPage({
   function setCloud(patch: Partial<CloudForm>) {
     setCloudForm((f) => ({ ...f, ...patch }));
   }
-  const [esPin, setEsPin] = useState("");
   const [manualOpen, setManualOpen] = useState(false);
   const [esLoading, setEsLoading] = useState(false);
   const [esCode, setEsCode] = useState<string | null>(null);
@@ -296,10 +296,10 @@ export default function SaluranPage({
   function openAdd() {
     setModal("add");
     setAddStep(1);
+    setNewChannelId(null);
     setTos(false);
     setByoLabel("");
     setCloudForm(EMPTY_CLOUD);
-    setEsPin("");
     setManualOpen(false);
     setEsLoading(false);
     setEsCode(null);
@@ -392,14 +392,6 @@ export default function SaluranPage({
       setModalError("Embedded Signup belum dikonfigurasi di server.");
       return;
     }
-    if (!cloudForm.label.trim()) {
-      setModalError("Isi Nama Label Saluran terlebih dahulu.");
-      return;
-    }
-    if (!/^\d{6}$/.test(esPin.trim())) {
-      setModalError("PIN harus 6 digit angka.");
-      return;
-    }
     setModalError(null);
     setEsCode(null);
     setEsInfo(null);
@@ -438,26 +430,50 @@ export default function SaluranPage({
     setEsLoading(true);
     setModalError(null);
     try {
-      await apiSend<ConnectResult>("/api/dashboard/channels/connect", "POST", {
+      const res = await apiSend<ConnectResult>("/api/dashboard/channels/connect", "POST", {
         provider: "CLOUD_API",
-        label: cloudForm.label.trim(),
-        agentId: agentId || undefined,
+        label: "Saluran WhatsApp",
         config: {},
         embeddedSignup: {
           code,
           wabaId: info.wabaId,
           phoneNumberId: info.phoneNumberId,
-          pin: esPin.trim(),
         },
       });
-      setModal(null);
+      setNewChannelId(res.channelId);
+      setCloudForm({ ...EMPTY_CLOUD, label: "Saluran WhatsApp" });
+      setAddStep(4);
       refresh();
-      showToast("Saluran Meta Cloud API berhasil terhubung via Embedded Signup.");
     } catch (e) {
       setModalError(errMsg(e, "Pendaftaran Embedded Signup gagal."));
     } finally {
       setConnecting(false);
       setEsLoading(false);
+    }
+  }
+
+  async function savePostConnect() {
+    if (!newChannelId) return;
+    const label = cloudForm.label.trim();
+    if (!label) {
+      setModalError("Isi nama channel terlebih dahulu.");
+      return;
+    }
+    setBusy(true);
+    setModalError(null);
+    try {
+      await apiSend(`/api/dashboard/channels/${newChannelId}`, "PATCH", {
+        label,
+        ...(agentId ? { agentId } : {}),
+      });
+      setModal(null);
+      setNewChannelId(null);
+      refresh();
+      showToast("Saluran terhubung dan pengaturan disimpan.");
+    } catch (e) {
+      setModalError(errMsg(e, "Gagal menyimpan pengaturan saluran."));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -586,10 +602,11 @@ export default function SaluranPage({
   const seatLimit = entitlements?.channelLimit ?? null;
   const seatUsed = entitlements?.usage.channels ?? connectedCount;
 
-  const addTitles: Record<1 | 2 | 3, [string, string]> = {
+  const addTitles: Record<1 | 2 | 3 | 4, [string, string]> = {
     1: ["Tambah Saluran Baru", "Pilih metode koneksi nomor WhatsApp Anda"],
-    2: ["Konfigurasi WhatsApp Business API", "Hubungkan lewat Facebook Embedded Signup atau atur kredensial manual"],
+    2: ["Hubungkan WhatsApp Business API", "Sambungkan nomor resmi lewat Facebook Embedded Signup"],
     3: ["Tautkan Nomor WhatsApp", "Pindai kode QR atau gunakan kode pairing 8 karakter"],
+    4: ["Saluran Terhubung", "Atur nama channel dan agent yang membalas"],
   };
 
   return (
@@ -843,21 +860,6 @@ export default function SaluranPage({
 
           {addStep === 2 && (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field
-                  label="Nama Label Saluran"
-                  value={cloudForm.label}
-                  onChange={(v) => setCloud({ label: v })}
-                  hint="mis. Sales Utama"
-                  disabled={!canAct}
-                />
-                <AgentPicker
-                  agents={activeAgents}
-                  value={agentId}
-                  onChange={setAgentId}
-                  disabled={!canAct}
-                />
-              </div>
               <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4">
                 <div>
                   <p className="text-sm font-semibold text-zinc-900">
@@ -868,14 +870,10 @@ export default function SaluranPage({
                     Token, WABA ID, dan webhook diisi otomatis.
                   </p>
                 </div>
-                <Field
-                  label="PIN 6 Digit (Verifikasi 2 Langkah WhatsApp)"
-                  value={esPin}
-                  onChange={setEsPin}
-                  hint="Pilih 6 angka yang Anda ingat. Meta mewajibkan PIN ini saat mendaftarkan nomor ke Cloud API."
-                  disabled={!canAct || esLoading}
-                  type="password"
-                />
+                <p className="rounded-lg border border-blue-100 bg-white/70 px-3 py-2 text-[11px] leading-relaxed text-zinc-600">
+                  PIN verifikasi 2 langkah dibuat otomatis dan disimpan oleh ATTCos.
+                  Anda tidak perlu mengetik token atau PIN.
+                </p>
                 {(!metaAppId || !metaEsConfigId) && (
                   <p className="text-xs text-amber-700">
                     Embedded Signup belum dikonfigurasi di server (META_APP_ID / META_EMBEDDED_SIGNUP_CONFIG_ID).
@@ -900,6 +898,21 @@ export default function SaluranPage({
                     <span className="h-px flex-1 bg-zinc-200" />
                     Atur manual
                     <span className="h-px flex-1 bg-zinc-200" />
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field
+                      label="Nama Label Saluran"
+                      value={cloudForm.label}
+                      onChange={(v) => setCloud({ label: v })}
+                      hint="mis. Sales Utama"
+                      disabled={!canAct}
+                    />
+                    <AgentPicker
+                      agents={activeAgents}
+                      value={agentId}
+                      onChange={setAgentId}
+                      disabled={!canAct}
+                    />
                   </div>
                   <Field
                     label="Phone Number ID"
@@ -1076,6 +1089,50 @@ export default function SaluranPage({
                     : pairMode === "CODE"
                       ? "Buat Kode Pairing"
                       : "Generate Kode QR"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {addStep === 4 && (
+            <div className="space-y-4">
+              <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                <CheckCircle size={16} weight="fill" className="mt-0.5 shrink-0 text-emerald-600" />
+                <span>
+                  Nomor WhatsApp berhasil terhubung. Sekarang atur nama channel dan
+                  agent yang membalas pesan.
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  label="Nama Channel"
+                  value={cloudForm.label}
+                  onChange={(v) => setCloud({ label: v })}
+                  hint="mis. Sales Utama"
+                  disabled={!canAct}
+                />
+                <AgentPicker
+                  agents={activeAgents}
+                  value={agentId}
+                  onChange={setAgentId}
+                  disabled={!canAct}
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 border-t border-zinc-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setModal(null)}
+                  className="rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                >
+                  Atur Nanti
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void savePostConnect()}
+                  disabled={busy || !canAct || !cloudForm.label.trim()}
+                  className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  {busy ? "Menyimpan..." : "Simpan & Selesai"}
                 </button>
               </div>
             </div>
