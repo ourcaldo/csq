@@ -1623,7 +1623,7 @@ function ChannelCard(props: ChannelCardProps) {
             <button
               onClick={props.onEdit}
               disabled={!props.canConfig}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[12px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-[12px] font-semibold text-green-700 transition hover:bg-green-100 disabled:opacity-50"
             >
               <Gear size={14} />
               <span>Pengaturan Saluran</span>

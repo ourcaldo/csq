@@ -173,7 +173,7 @@ export default function ChannelSetupPage() {
               type="button"
               onClick={() => void save()}
               disabled={!canConfig || saving || !label.trim()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-4 text-[13px] font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-green-600 px-4 text-[13px] font-semibold text-white shadow-xs transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? "Menyimpan..." : "Simpan"}
             </button>
@@ -190,13 +190,13 @@ export default function ChannelSetupPage() {
               className={cn(
                 "relative pb-2 text-sm font-medium transition-colors",
                 tab === t.key
-                  ? "text-slate-900"
+                  ? "text-green-700"
                   : "text-slate-500 hover:text-slate-800"
               )}
             >
               {t.label}
               {tab === t.key && (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-slate-900" />
+                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-green-600" />
               )}
             </button>
           ))}
@@ -224,7 +224,7 @@ export default function ChannelSetupPage() {
               <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
                 <div className="max-w-lg">
                   <div className="flex items-center gap-2">
-                    <Robot size={17} className="text-slate-500" />
+                    <Robot size={17} className="text-green-600" />
                     <h2 className="text-[15px] font-semibold text-slate-900">
                       Agent AI
                     </h2>
@@ -235,7 +235,7 @@ export default function ChannelSetupPage() {
                   </p>
                   <Link
                     href="/dashboard/agents"
-                    className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-slate-900 underline underline-offset-2 hover:text-slate-600"
+                    className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-green-700 underline underline-offset-2 hover:text-green-800"
                   >
                     Kelola Agent
                   </Link>
@@ -275,7 +275,7 @@ export default function ChannelSetupPage() {
               <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
                 <div className="max-w-lg">
                   <div className="flex items-center gap-2">
-                    <Users size={17} className="text-slate-500" />
+                    <Users size={17} className="text-green-600" />
                     <h2 className="text-[15px] font-semibold text-slate-900">
                       Akses Tim
                     </h2>
@@ -290,7 +290,7 @@ export default function ChannelSetupPage() {
                     <button
                       type="button"
                       onClick={() => setTab("akses")}
-                      className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition hover:bg-slate-50"
+                      className="inline-flex h-9 items-center rounded-lg border border-green-200 bg-green-50 px-3.5 text-[13px] font-semibold text-green-700 transition hover:bg-green-100"
                     >
                       Atur Akses
                     </button>
@@ -356,9 +356,9 @@ export default function ChannelSetupPage() {
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
               <div className="flex items-center gap-2">
                 {channel.provider === "CLOUD_API" ? (
-                  <CloudArrowUp size={17} className="text-slate-500" />
+                  <CloudArrowUp size={17} className="text-blue-600" />
                 ) : (
-                  <DeviceMobile size={17} className="text-slate-500" />
+                  <DeviceMobile size={17} className="text-green-600" />
                 )}
                 <h2 className="text-[15px] font-semibold text-slate-900">
                   Koneksi Saluran

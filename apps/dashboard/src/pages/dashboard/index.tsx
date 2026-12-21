@@ -181,7 +181,7 @@ function ReportCard({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-            <Info size={15} weight="fill" className="text-slate-400" aria-hidden="true" />
+            <Info size={15} weight="fill" className="text-green-600" aria-hidden="true" />
           </div>
           {subtitle && <div className="mt-1.5 text-sm text-slate-500">{subtitle}</div>}
         </div>
@@ -269,7 +269,7 @@ export default function DashboardIndex() {
           onClick={() => {
             if (report) downloadCsv(report.recent, report.range);
           }}
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Unduh Laporan
         </button>
@@ -284,13 +284,13 @@ export default function DashboardIndex() {
               className={cn(
                 "relative pb-2 text-sm font-medium transition-colors",
                 tab === t.value
-                  ? "text-slate-900"
+                  ? "text-green-700"
                   : "text-slate-500 hover:text-slate-800"
               )}
             >
               {t.label}
               {tab === t.value && (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-slate-900" />
+                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-green-600" />
               )}
             </button>
           ))}
@@ -378,7 +378,7 @@ export default function DashboardIndex() {
               <button
                 type="button"
                 onClick={applyCustomRange}
-                className="mt-4 h-9 w-full rounded-lg bg-slate-900 text-sm font-medium text-white hover:bg-slate-800"
+                className="mt-4 h-9 w-full rounded-lg bg-green-600 text-sm font-semibold text-white hover:bg-green-700"
               >
                 Terapkan
               </button>
@@ -717,7 +717,7 @@ export default function DashboardIndex() {
                         <td className="max-w-[220px] px-3 py-3">
                           <Link
                             href={`/dashboard/inbox?c=${r.id}`}
-                            className="block truncate font-medium text-slate-900 hover:text-slate-600"
+                            className="block truncate font-medium text-slate-900 hover:text-green-700"
                           >
                             {r.customerName ?? r.phone}
                           </Link>
