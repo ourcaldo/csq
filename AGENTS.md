@@ -453,6 +453,10 @@ connectors, website chat / Telegram / Messenger channels (future only).
      card, panel, or chat bubble. Bubble content renders directly in the
      bubble; list rows and form sections inside a card use plain spacing and
      dividers, not nested boxes.
+  5. NEVER copy labels or concepts from a reference that our product does not
+     have (owner correction 2026-12-21). Use our existing domain terms: the
+     conversation states are "Status" (Aktif/Menunggu/Selesai), never an
+     invented "Sesi". Template messages render as regular chat text.
 - Windows dev machines; deployment target is Linux VPS via Docker Compose + Nginx +
   Certbot (TLS required for WhatsApp webhook).
 - MVP demos a single tenant (Toko Kopi Nusantara) even though the schema is multi-tenant.

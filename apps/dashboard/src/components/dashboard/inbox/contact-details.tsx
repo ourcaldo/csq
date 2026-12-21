@@ -1132,22 +1132,11 @@ export function ContactDetails({
               )}
             </div>
 
-            {/* Sessions / status */}
+            {/* Status */}
             <div className="rounded-xl border border-slate-200 p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Sesi
+                Status
               </p>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-slate-900">Sesi 1</span>
-                  <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
-                    {CONVERSATION_STATUS_LABEL[conversation.status]}
-                  </span>
-                </div>
-                <span className="text-[10px] text-slate-400">
-                  {formatDateTime(conversation.createdAt)}
-                </span>
-              </div>
               <div className="mt-3 flex gap-1.5">
                 {(["OPEN", "PENDING", "RESOLVED"] as const).map((s) => (
                   <button
