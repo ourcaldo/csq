@@ -670,12 +670,6 @@ export function ContactDetails({
     : conversation.assignedAgent
       ? conversation.assignedAgent.name
       : "Belum ditangani";
-  const handlerRole = conversation.assignee
-    ? "Anggota tim"
-    : conversation.assignedAgent
-      ? "Agent AI"
-      : "Belum ada penanggung jawab";
-  const handlerInitial = handlerName.trim().charAt(0).toUpperCase() || "?";
 
   const aiActive = !conversation.assignee;
   const channelLabel =
@@ -1017,22 +1011,31 @@ export function ContactDetails({
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Ditangani oleh
               </p>
-              <div className="mt-2.5 flex items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
-                  {handlerInitial}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900">
-                    {handlerName}
-                  </p>
-                  <p className="text-[11px] text-slate-500">{handlerRole}</p>
-                </div>
+              <div className="mt-2 flex items-center gap-2">
+                <Select
+                  className="h-8 min-w-0 flex-1 px-2 py-1 text-[11px]"
+                  value={conversation.assignee?.id ?? ""}
+                  disabled={busy || users === null}
+                  onChange={(e) => void patch({ assigneeUserId: e.target.value || null })}
+                  aria-label="Alihkan percakapan"
+                >
+                  <option value="">
+                    {conversation.assignedAgent
+                      ? `Agent AI - ${conversation.assignedAgent.name}`
+                      : "Belum ditangani"}
+                  </option>
+                  {(users ?? []).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name ?? u.email}
+                    </option>
+                  ))}
+                </Select>
                 {conversation.assignee ? (
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void patch({ assigneeUserId: null })}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-slate-200 px-2.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
                   >
                     <ArrowUp size={12} /> Lepas
                   </button>
@@ -1041,26 +1044,12 @@ export function ContactDetails({
                     type="button"
                     disabled={busy || !me}
                     onClick={() => void patch({ assigneeUserId: me })}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-green-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-green-600 px-2.5 text-[11px] font-semibold text-white hover:bg-green-700 disabled:opacity-50"
                   >
                     <Hand size={12} /> Ambil alih
                   </button>
                 )}
               </div>
-              <Select
-                className="mt-3 h-8 px-2 py-1 text-[11px]"
-                value={conversation.assignee?.id ?? ""}
-                disabled={busy || users === null}
-                onChange={(e) => void patch({ assigneeUserId: e.target.value || null })}
-                aria-label="Alihkan percakapan"
-              >
-                <option value="">Agent AI</option>
-                {(users ?? []).map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name ?? u.email}
-                  </option>
-                ))}
-              </Select>
               {assignedToMe && (
                 <p className="mt-1.5 text-[10px] text-slate-400">
                   Anda menangani percakapan ini.
