@@ -6,7 +6,6 @@ import {
   Archive,
   ArrowClockwise,
   CaretRight,
-  CaretUp,
   CheckCircle,
   CloudArrowUp,
   Copy,
@@ -24,7 +23,6 @@ import {
   Trash,
   Users,
   Warning,
-  WebhooksLogo,
   WhatsappLogo,
   X,
 } from "@phosphor-icons/react";
@@ -99,8 +97,8 @@ export default function SaluranPage({
   }, [activeAgents]);
 
   // ── View state ──
-  const [webhookOpen, setWebhookOpen] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
+  const [platformFilter, setPlatformFilter] = useState<"all" | Provider>("all");
   const [search, setSearch] = useState("");
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [testOpen, setTestOpen] = useState<string | null>(null);
@@ -586,18 +584,23 @@ export default function SaluranPage({
   const archived = channels.filter((c) => c.archivedAt);
   const live = channels.filter((c) => !c.archivedAt);
   const connectedCount = live.filter((c) => c.status === "CONNECTED").length;
-  const filtered = channels.filter((c) => {
-    if (c.archivedAt && filter !== "archived") return false;
-    if (filter === "connected") return c.status === "CONNECTED" && !c.archivedAt;
-    if (filter === "disconnected") return c.status !== "CONNECTED" && !c.archivedAt;
-    if (filter === "archived") return !!c.archivedAt;
-    return true;
-  }).filter((c) => {
-    const q = search.toLowerCase().trim();
-    if (!q) return true;
-    const haystack = `${c.label} ${c.phoneNumber ?? ""} ${c.externalId ?? ""}`.toLowerCase();
-    return haystack.includes(q);
-  });
+  const cloudCount = live.filter((c) => c.provider === "CLOUD_API").length;
+  const baileysCount = live.filter((c) => c.provider === "BAILEYS").length;
+  const filtered = channels
+    .filter((c) => platformFilter === "all" || c.provider === platformFilter)
+    .filter((c) => {
+      if (c.archivedAt && filter !== "archived") return false;
+      if (filter === "connected") return c.status === "CONNECTED" && !c.archivedAt;
+      if (filter === "disconnected") return c.status !== "CONNECTED" && !c.archivedAt;
+      if (filter === "archived") return !!c.archivedAt;
+      return true;
+    })
+    .filter((c) => {
+      const q = search.toLowerCase().trim();
+      if (!q) return true;
+      const haystack = `${c.label} ${c.phoneNumber ?? ""} ${c.externalId ?? ""}`.toLowerCase();
+      return haystack.includes(q);
+    });
 
   const seatLimit = entitlements?.channelLimit ?? null;
   const seatUsed = entitlements?.usage.channels ?? connectedCount;
@@ -609,212 +612,278 @@ export default function SaluranPage({
     4: ["Saluran Terhubung", "Atur nama channel dan agent yang membalas"],
   };
 
+  const platformItems: { key: "all" | Provider; label: string; count: number; icon: React.ReactNode }[] = [
+    { key: "all", label: "Semua Platform", count: live.length, icon: <WhatsappLogo size={15} /> },
+    { key: "CLOUD_API", label: "Meta Cloud API", count: cloudCount, icon: <CloudArrowUp size={15} /> },
+    { key: "BAILEYS", label: "Perangkat Tertaut", count: baileysCount, icon: <DeviceMobile size={15} /> },
+  ];
+
+  const statusItems: { key: FilterTab; label: string; count: number; dot: string }[] = [
+    { key: "connected", label: "Terhubung", count: connectedCount, dot: "bg-green-500" },
+    { key: "disconnected", label: "Terputus", count: live.length - connectedCount, dot: "bg-amber-500" },
+    { key: "archived", label: "Diarsipkan", count: archived.length, dot: "bg-slate-400" },
+  ];
+
   return (
-    <DashboardShell
-      title="Saluran"
-      description="Kelola nomor WhatsApp bisnis maupun perangkat tertaut. Setiap saluran terisolasi dengan riwayat percakapan dan agent AI tersendiri."
-      actions={
-        <button
-          onClick={openAdd}
-          disabled={!canAdd}
-          className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-zinc-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Plus size={16} />
-          <span>Tambah Saluran</span>
-        </button>
-      }
-      headerExtra={
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-zinc-400">
-            <CaretRight size={10} className="text-zinc-300" />
-            <span>Pengaturan</span>
-            <CaretRight size={10} className="text-zinc-300" />
-            <span className="font-medium text-zinc-700">Saluran WhatsApp</span>
-          </div>
-          {seatLimit !== null && (
-            <div className="hidden items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 sm:flex">
-              <span
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full",
-                  seatUsed >= seatLimit ? "bg-amber-500" : "bg-emerald-500"
-                )}
-              />
-              <span className="tabular-nums">
-                {seatUsed} / {seatLimit}
-              </span>{" "}
-              Kursi Aktif
-            </div>
-          )}
-        </div>
-      }
-    >
-      {fetchError && <p className="mb-4 text-sm text-destructive">{fetchError}</p>}
-
-      {!canAdd && !canConfig && !channels.some((c) => c.canManage) && (
-        <p className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700">
-          Anda tidak memiliki izin mengelola saluran. Anda melihat dalam mode
-          baca-saja.
-        </p>
-      )}
-
-      {loading && <LoadingSkeleton rows={2} />}
-
-      {/* ══ Webhook setup (per tenant Meta app, PRD 15 amendment) ══ */}
-      {!loading && (
-        <section className="mb-8 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <button
-            onClick={() => setWebhookOpen((o) => !o)}
-            className="flex w-full items-center justify-between px-5 py-3.5 text-left transition hover:bg-zinc-50/70"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-600">
-                <WebhooksLogo size={16} />
+    <DashboardShell title="Saluran" flush>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-50/40">
+        <section className="shrink-0 border-b border-slate-200 bg-white px-4 py-4 md:px-6">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="min-w-0">
+              <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] font-medium text-slate-400">
+                <span>Pengaturan</span>
+                <CaretRight size={10} className="text-slate-300" />
+                <span className="text-slate-600">Saluran WhatsApp</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-zinc-900">Webhook Meta</span>
-                <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-500">
-                  Per akun
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
-              <span>{webhookOpen ? "Sembunyikan" : "Tampilkan"}</span>
-              <CaretUp
-                size={14}
-                className={cn("transition-transform duration-200", !webhookOpen && "rotate-180")}
-              />
-            </div>
-          </button>
-
-          {webhookOpen && (
-            <div className="border-t border-zinc-100 bg-zinc-50/40 px-5 py-4">
-              <p className="mb-3 text-xs text-zinc-500">
-                Untuk koneksi lewat <strong>Embedded Signup</strong>, webhook diatur otomatis
-                oleh ATTCos. Callback URL dan Verify Token di bawah hanya diperlukan jika
-                Anda menghubungkan aplikasi Meta sendiri secara manual: buka
-                <strong> Meta App Dashboard milik Anda &rarr; WhatsApp &rarr; Configuration</strong>,
-                tempel keduanya, lalu klik <strong>Verify and Save</strong>.
+              <h1 className="text-[22px] font-bold leading-tight tracking-tight text-slate-900">
+                Saluran
+              </h1>
+              <p className="mt-0.5 text-[13.5px] text-slate-500">
+                Kelola nomor WhatsApp bisnis maupun perangkat tertaut dalam satu dashboard.
+                Setiap saluran memiliki agent AI tersendiri.
               </p>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <CopyField label="Callback URL" hint="HTTPS Endpoint" value={webhookUrl} />
-                <CopyField
-                  label="Verify Token"
-                  hint="Token akun Anda - satu untuk semua nomor di aplikasi Meta yang sama"
-                  value={verifyToken}
-                  onRotate={canConfig ? () => void rotateVerifyToken() : undefined}
-                  rotating={rotating}
+            </div>
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center xl:flex-nowrap">
+              {seatLimit !== null && (
+                <div className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600">
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      seatUsed >= seatLimit ? "bg-amber-500" : "bg-green-500"
+                    )}
+                  />
+                  <span className="tabular-nums">
+                    {seatUsed} / {seatLimit}
+                  </span>
+                  Kursi Aktif
+                </div>
+              )}
+              <div className="relative w-full sm:w-64">
+                <MagnifyingGlass
+                  size={15}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari nama atau nomor..."
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[13px] text-slate-800 placeholder:text-slate-400 transition focus:border-slate-400 focus:outline-none"
                 />
               </div>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* ══ Filter Tabs & Search ══ */}
-      {!loading && channels.length > 0 && (
-        <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100/80 p-0.5 text-xs font-medium">
-            {(
-              [
-                ["all", "Semua", channels.length],
-                ["connected", "Terhubung", connectedCount],
-                ["disconnected", "Terputus", live.length - connectedCount],
-                ["archived", "Diarsipkan", archived.length],
-              ] as const
-            ).map(([key, label, count]) => (
               <button
-                key={key}
-                onClick={() => setFilter(key)}
-                className={cn(
-                  "rounded-md px-3 py-1.5",
-                  filter === key
-                    ? "bg-white text-zinc-900 shadow-xs"
-                    : "text-zinc-500 hover:text-zinc-900"
-                )}
+                onClick={openAdd}
+                disabled={!canAdd}
+                className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-[13px] font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
-                {label}{" "}
-                <span className="ml-1 tabular-nums text-zinc-400">{count}</span>
+                <Plus size={16} />
+                <span>Tambah Saluran</span>
               </button>
-            ))}
-          </div>
-
-          <div className="relative w-full sm:w-64">
-            <MagnifyingGlass
-              size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama atau nomor..."
-              className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:outline-none"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* ══ Channel List ══ */}
-      {!loading && (
-        <div className="space-y-3">
-          {filtered.map((c) => (
-            <ChannelCard
-              key={c.id}
-              channel={c}
-              agentLabel={agentName(c.agentId)}
-              canManage={!!c.canManage}
-              canConfig={canConfig}
-              isOwner={isOwner}
-              accessOpen={accessFor === c.id}
-              onAccess={() => setAccessFor((m) => (m === c.id ? null : c.id))}
-              menuOpen={menuFor === c.id}
-              onToggleMenu={() => setMenuFor((m) => (m === c.id ? null : c.id))}
-              onTest={() => setTestOpen((t) => (t === c.id ? null : c.id))}
-              testOpen={testOpen === c.id}
-              testValue={testTo[c.id] ?? ""}
-              onTestValue={(v) => setTestTo((p) => ({ ...p, [c.id]: v }))}
-              testing={testing === c.id}
-              onSendTest={() => void sendTest(c.id)}
-              onEdit={() => openEdit(c)}
-              onReconnect={() => openReconnect(c)}
-              onDisconnect={() => openConfirm("disconnect", c)}
-              onArchive={() => openConfirm("archive", c)}
-              onDelete={() => openConfirm("delete", c)}
-            />
-          ))}
-
-          {filtered.length === 0 && channels.length > 0 && (
-            <div className="rounded-xl border border-dashed border-zinc-300 bg-white py-12 text-center">
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-zinc-100 text-zinc-400">
-                <WhatsappLogo size={20} />
-              </div>
-              <p className="mt-3 text-sm font-medium text-zinc-900">Tidak ada saluran ditemukan</p>
-              <p className="mt-1 text-xs text-zinc-500">Ubah filter status atau kata kunci pencarian Anda.</p>
             </div>
-          )}
+          </div>
+        </section>
 
-          {channels.length === 0 && (
-            <div className="rounded-xl border border-dashed border-zinc-300 bg-white py-12 text-center">
-              <p className="text-sm font-semibold text-zinc-900">Belum ada agent aktif atau saluran</p>
-              <p className="mt-1 text-xs text-zinc-500">
-                Deploy sebuah agent di halaman Agent, lalu tambahkan saluran pertama Anda.
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+          <aside className="w-full shrink-0 border-b border-slate-200 bg-white lg:w-64 lg:border-b-0 lg:border-r">
+            <div className="scrollbar-slim p-3 lg:max-h-full lg:overflow-y-auto lg:p-4">
+              <div className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
+                {platformItems.map((item) => {
+                  const active = platformFilter === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setPlatformFilter(item.key)}
+                      className={cn(
+                        "flex shrink-0 items-center justify-between gap-3 rounded-lg px-3 py-2 text-[13px] transition lg:w-full",
+                        active
+                          ? "bg-slate-100 font-semibold text-slate-900"
+                          : "font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      )}
+                    >
+                      <span className="flex items-center gap-2.5 whitespace-nowrap">
+                        <span
+                          className={cn(
+                            "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
+                            item.key === "CLOUD_API"
+                              ? "bg-blue-50 text-blue-600"
+                              : item.key === "BAILEYS"
+                                ? "bg-green-600 text-white"
+                                : "bg-slate-100 text-slate-600"
+                          )}
+                        >
+                          {item.icon}
+                        </span>
+                        <span>{item.label}</span>
+                      </span>
+                      <span
+                        className={cn(
+                          "inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums",
+                          active
+                            ? "border border-slate-200 bg-white text-slate-700"
+                            : "bg-slate-100 text-slate-500"
+                        )}
+                      >
+                        {item.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="my-3 hidden border-t border-slate-100 lg:block" />
+
+              <div className="mt-2.5 lg:mt-0">
+                <p className="mb-2 hidden px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 lg:block">
+                  Status Saluran
+                </p>
+                <div className="flex gap-1.5 overflow-x-auto lg:flex-col lg:gap-0.5 lg:overflow-visible">
+                  {statusItems.map((item) => {
+                    const active = filter === item.key;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => setFilter(active ? "all" : item.key)}
+                        className={cn(
+                          "flex shrink-0 items-center justify-between gap-2.5 rounded-lg px-3 py-1.5 text-[12.5px] transition lg:w-full",
+                          active
+                            ? "bg-slate-100 font-semibold text-slate-900"
+                            : "font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                        )}
+                      >
+                        <span className="flex items-center gap-2 whitespace-nowrap">
+                          <span className={cn("h-2 w-2 rounded-full", item.dot)} />
+                          <span>{item.label}</span>
+                        </span>
+                        <span className="text-[11.5px] font-semibold tabular-nums text-slate-500">
+                          {item.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="my-3 hidden border-t border-slate-100 lg:block" />
+              <p className="mt-2 hidden px-3 text-[11px] leading-relaxed text-slate-400 lg:block">
+                {seatLimit !== null
+                  ? `${seatUsed} / ${seatLimit} kursi aktif terpakai`
+                  : "Kelola koneksi WhatsApp dari satu tempat."}
               </p>
             </div>
-          )}
-        </div>
-      )}
+          </aside>
 
-      {/* ══ Footer Note ══ */}
-      {!loading && channels.length > 0 && (
-        <div className="mt-6 flex items-center gap-2 text-xs text-zinc-400">
-          <ShieldCheck size={14} className="shrink-0" />
-          <p>
-            Mengarsipkan saluran akan membebaskan kuota kursi aktif Anda tanpa
-            menghapus riwayat percakapan. Penghapusan permanen tidak dapat
-            dibatalkan.
-          </p>
+          <main className="min-h-0 flex-1 overflow-y-auto bg-slate-50/40 p-4 md:p-6">
+            <div className="mx-auto max-w-6xl space-y-3.5">
+              {fetchError && <p className="text-sm text-destructive">{fetchError}</p>}
+
+              {!canAdd && !canConfig && !channels.some((c) => c.canManage) && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
+                  Anda tidak memiliki izin mengelola saluran. Anda melihat dalam mode
+                  baca-saja.
+                </p>
+              )}
+
+              {loading && <LoadingSkeleton rows={2} />}
+
+              {!loading &&
+                filtered.map((c) => (
+                  <ChannelCard
+                    key={c.id}
+                    channel={c}
+                    agentLabel={agentName(c.agentId)}
+                    canManage={!!c.canManage}
+                    canConfig={canConfig}
+                    isOwner={isOwner}
+                    accessOpen={accessFor === c.id}
+                    onAccess={() => setAccessFor((m) => (m === c.id ? null : c.id))}
+                    menuOpen={menuFor === c.id}
+                    onToggleMenu={() => setMenuFor((m) => (m === c.id ? null : c.id))}
+                    onTest={() => setTestOpen((t) => (t === c.id ? null : c.id))}
+                    testOpen={testOpen === c.id}
+                    testValue={testTo[c.id] ?? ""}
+                    onTestValue={(v) => setTestTo((p) => ({ ...p, [c.id]: v }))}
+                    testing={testing === c.id}
+                    onSendTest={() => void sendTest(c.id)}
+                    onEdit={() => openEdit(c)}
+                    onReconnect={() => openReconnect(c)}
+                    onDisconnect={() => openConfirm("disconnect", c)}
+                    onArchive={() => openConfirm("archive", c)}
+                    onDelete={() => openConfirm("delete", c)}
+                  />
+                ))}
+
+              {!loading && filtered.length === 0 && channels.length > 0 && (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                    <MagnifyingGlass size={22} />
+                  </div>
+                  <h3 className="mt-3 text-[15px] font-semibold text-slate-900">
+                    Tidak ada saluran ditemukan
+                  </h3>
+                  <p className="mx-auto mt-1 max-w-sm text-[13px] text-slate-500">
+                    Ubah filter pencarian Anda atau tambahkan nomor WhatsApp baru.
+                  </p>
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilter("all");
+                        setPlatformFilter("all");
+                        setSearch("");
+                      }}
+                      className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[13px] font-medium text-slate-700 transition hover:bg-slate-50"
+                    >
+                      Tampilkan Semua
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openAdd}
+                      disabled={!canAdd}
+                      className="rounded-lg bg-slate-900 px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      + Tambah Saluran
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!loading && channels.length === 0 && (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                    <WhatsappLogo size={22} />
+                  </div>
+                  <h3 className="mt-3 text-[15px] font-semibold text-slate-900">
+                    Belum ada saluran
+                  </h3>
+                  <p className="mx-auto mt-1 max-w-sm text-[13px] text-slate-500">
+                    Tambahkan nomor WhatsApp pertama Anda untuk mulai menerima percakapan.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openAdd}
+                    disabled={!canAdd}
+                    className="mt-5 rounded-lg bg-slate-900 px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    + Tambah Saluran
+                  </button>
+                </div>
+              )}
+
+              {!loading && channels.length > 0 && (
+                <div className="flex items-center gap-2 pt-2 text-[11.5px] text-slate-400">
+                  <ShieldCheck size={14} className="shrink-0" />
+                  <p>
+                    Mengarsipkan saluran membebaskan kuota kursi aktif tanpa menghapus
+                    riwayat percakapan. Penghapusan permanen tidak dapat dibatalkan.
+                  </p>
+                </div>
+              )}
+            </div>
+          </main>
         </div>
-      )}
+      </div>
 
       {/* ═══════════ Modals ═══════════ */}
 
@@ -860,20 +929,16 @@ export default function SaluranPage({
 
           {addStep === 2 && (
             <div className="space-y-4">
-              <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+              <div className="space-y-3">
                 <div>
-                  <p className="text-sm font-semibold text-zinc-900">
+                  <p className="text-sm font-semibold text-slate-900">
                     Hubungkan via Facebook (Embedded Signup)
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-zinc-600">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
                     Pilih atau buat WABA dan nomor WhatsApp langsung di jendela Meta.
                     Token, WABA ID, dan webhook diisi otomatis.
                   </p>
                 </div>
-                <p className="rounded-lg border border-blue-100 bg-white/70 px-3 py-2 text-[11px] leading-relaxed text-zinc-600">
-                  PIN verifikasi 2 langkah dibuat otomatis dan disimpan oleh ATTCos.
-                  Anda tidak perlu mengetik token atau PIN.
-                </p>
                 {(!metaAppId || !metaEsConfigId) && (
                   <p className="text-xs text-amber-700">
                     Embedded Signup belum dikonfigurasi di server (META_APP_ID / META_EMBEDDED_SIGNUP_CONFIG_ID).
@@ -883,21 +948,21 @@ export default function SaluranPage({
                   type="button"
                   onClick={() => void launchEmbeddedSignup()}
                   disabled={connecting || esLoading || !canAct || !metaAppId || !metaEsConfigId}
-                  className="w-full rounded-lg bg-[#1877F2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#166FE5] disabled:opacity-50"
+                  className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
                 >
                   {esLoading ? "Menghubungkan ke Meta..." : "Sambungkan dengan Facebook"}
                 </button>
-                <p className="text-[11px] leading-relaxed text-zinc-500">
+                <p className="text-[11px] leading-relaxed text-slate-500">
                   Jendela Meta akan terbuka. Selesaikan pendaftaran sampai tombol
                   Continue/Finish, lalu kembali ke halaman ini.
                 </p>
               </div>
               {manualOpen && (
                 <>
-                  <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
-                    <span className="h-px flex-1 bg-zinc-200" />
+                  <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                    <span className="h-px flex-1 bg-slate-200" />
                     Atur manual
-                    <span className="h-px flex-1 bg-zinc-200" />
+                    <span className="h-px flex-1 bg-slate-200" />
                   </div>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Field
@@ -944,20 +1009,22 @@ export default function SaluranPage({
                     hint="Dipakai untuk sinkron template Meta (Business Settings > WhatsApp Business Accounts)"
                     disabled={!canAct}
                   />
-                  <div className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
-                    <CheckCircle size={14} weight="fill" className="mt-0.5 shrink-0 text-emerald-600" />
-                    <span>
-                      Kredensial divalidasi langsung ke Graph API Meta sebelum saluran
-                      diaktifkan. Setelah tersambung, salin Callback URL + Verify Token dari
-                      panel <strong>Webhook Meta</strong> ke aplikasi Meta Anda.
-                    </span>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <CopyField label="Callback URL" hint="HTTPS Endpoint" value={webhookUrl} />
+                    <CopyField
+                      label="Verify Token"
+                      hint="Untuk aplikasi Meta manual"
+                      value={verifyToken}
+                      onRotate={canConfig ? () => void rotateVerifyToken() : undefined}
+                      rotating={rotating}
+                    />
                   </div>
                 </>
               )}
-              <div className="flex items-center justify-between border-t border-zinc-100 pt-4">
+              <div className="flex items-center justify-between border-t border-slate-100 pt-4">
                 <button
                   onClick={() => setAddStep(1)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Kembali
                 </button>
@@ -965,7 +1032,7 @@ export default function SaluranPage({
                   <button
                     onClick={() => void connectCloud()}
                     disabled={connecting || !canAct || !cloudForm.appSecret.trim()}
-                    className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+                    className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                   >
                     {connecting ? "Memverifikasi..." : "Verifikasi & Sambungkan"}
                   </button>
@@ -973,7 +1040,7 @@ export default function SaluranPage({
                   <button
                     type="button"
                     onClick={() => setManualOpen(true)}
-                    className="text-xs font-medium text-zinc-500 underline underline-offset-2 hover:text-zinc-900"
+                    className="text-xs font-medium text-slate-500 underline underline-offset-2 hover:text-slate-900"
                   >
                     Atur manual dengan kredensial sendiri
                   </button>
@@ -1096,8 +1163,8 @@ export default function SaluranPage({
 
           {addStep === 4 && (
             <div className="space-y-4">
-              <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
-                <CheckCircle size={16} weight="fill" className="mt-0.5 shrink-0 text-emerald-600" />
+              <div className="flex items-start gap-2 text-xs text-green-700">
+                <CheckCircle size={16} weight="fill" className="mt-0.5 shrink-0 text-green-600" />
                 <span>
                   Nomor WhatsApp berhasil terhubung. Sekarang atur nama channel dan
                   agent yang membalas pesan.
@@ -1526,262 +1593,273 @@ function ChannelCard(props: ChannelCardProps) {
   const [idCopied, setIdCopied] = useState(false);
   const connected = c.status === "CONNECTED";
   const archived = !!c.archivedAt;
+  const shortId = c.id.length > 20 ? `${c.id.slice(0, 13)}...${c.id.slice(-4)}` : c.id;
+
   return (
-    <div
+    <article
       className={cn(
-        "rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition",
-        archived ? "opacity-70" : "hover:border-zinc-300"
+        "rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-slate-300/80 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] sm:px-5 sm:py-4",
+        archived && "opacity-75"
       )}
     >
-      <div className="p-5">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          {/* Left: identity */}
-          <div className="flex items-start gap-3.5">
-            <div
-              className={cn(
-                "relative mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50",
-                archived ? "text-zinc-400" : connected ? "text-zinc-700" : "text-zinc-500"
-              )}
-            >
-              {c.provider === "CLOUD_API" ? (
-                <CloudArrowUp size={20} className="text-blue-600" />
-              ) : (
-                <DeviceMobile size={20} />
-              )}
-              {!archived && (
-                <span className="absolute -bottom-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full bg-white">
-                  <span
-                    className={cn(
-                      "h-2 w-2 rounded-full",
-                      connected ? "bg-emerald-500" : "bg-amber-500"
-                    )}
-                  />
-                </span>
-              )}
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-semibold text-zinc-900">{c.label}</h3>
-                {archived ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-500">
-                    <Archive size={10} />
-                    Diarsipkan
-                  </span>
-                ) : connected ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    Terhubung
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                    Terputus
-                  </span>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <div
+            className={cn(
+              "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-sm",
+              archived
+                ? "bg-slate-100 text-slate-500"
+                : connected
+                  ? "bg-green-600 text-white"
+                  : "bg-slate-100 text-slate-600"
+            )}
+          >
+            {c.provider === "CLOUD_API" ? (
+              <CloudArrowUp size={20} />
+            ) : (
+              <DeviceMobile size={20} />
+            )}
+            {!archived && (
+              <span
+                className={cn(
+                  "absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white",
+                  connected ? "bg-green-500" : "bg-amber-500"
                 )}
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium",
-                    c.provider === "CLOUD_API"
-                      ? "border-blue-200/80 bg-blue-50/70 text-blue-700"
-                      : "border-zinc-200 bg-zinc-100 text-zinc-600"
-                  )}
-                >
-                  {c.provider === "CLOUD_API" ? (
-                    <>
-                      <CheckCircle size={10} weight="fill" /> Meta Cloud API
-                    </>
-                  ) : (
-                    "Perangkat Tertaut"
-                  )}
-                </span>
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
-                {c.phoneNumber && (
-                  <span className="font-mono font-medium tabular-nums text-zinc-700">
-                    +{c.phoneNumber.replace(/^\+/, "")}
-                  </span>
-                )}
-                <span className="text-zinc-300">&bull;</span>
-                <button
-                  type="button"
-                  title="Salin Channel ID"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(c.id).then(() => {
-                      setIdCopied(true);
-                      setTimeout(() => setIdCopied(false), 1800);
-                    });
-                  }}
-                  className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-zinc-500 transition hover:text-zinc-900"
-                >
-                  Channel ID: {c.id}
-                  {idCopied ? (
-                    <CheckCircle size={11} weight="bold" className="text-emerald-600" />
-                  ) : (
-                    <Copy size={11} />
-                  )}
-                </button>
-                {c.provider === "CLOUD_API" && c.externalId && (
-                  <>
-                    <span className="text-zinc-300">&bull;</span>
-                    <span className="font-mono text-[11px] tabular-nums text-zinc-400">
-                      Phone Number ID: {c.externalId}
-                    </span>
-                  </>
-                )}
-                {!archived && !connected && c.provider === "BAILEYS" && (
-                  <>
-                    <span className="text-zinc-300">&bull;</span>
-                    <span className="font-medium text-amber-600">
-                      Sesi QR berakhir, perlu tautkan ulang
-                    </span>
-                  </>
-                )}
-                {props.agentLabel && (
-                  <>
-                    <span className="text-zinc-300">&bull;</span>
-                    <span className="inline-flex items-center gap-1 text-zinc-600">
-                      <Robot size={12} className="text-zinc-400" />
-                      {props.agentLabel}
-                    </span>
-                  </>
-                )}
-                {!c.phoneNumber && !c.externalId && (
-                  <span>Belum pernah pairing</span>
-                )}
-              </div>
-            </div>
+              />
+            )}
           </div>
 
-          {/* Right: actions + overflow */}
-          {!archived && (
-            <div className="flex items-center gap-2 self-end lg:self-center">
-              {connected ? (
-                <>
-                  <button
-                    onClick={props.onTest}
-                    disabled={!props.canManage}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 disabled:opacity-50"
-                  >
-                    <PaperPlaneTilt size={14} className="text-zinc-500" />
-                    <span>Kirim Test</span>
-                  </button>
-                  <button
-                    onClick={props.onEdit}
-                    disabled={!props.canConfig}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 disabled:opacity-50"
-                  >
-                    <SlidersHorizontal size={14} className="text-zinc-500" />
-                    <span>Konfigurasi</span>
-                  </button>
-                </>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[15px] font-semibold leading-snug text-slate-900">
+                {c.label}
+              </h2>
+              {archived ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                  <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+                  Diarsipkan
+                </span>
+              ) : connected ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                  Terhubung
+                </span>
               ) : (
-                <button
-                  onClick={props.onReconnect}
-                  disabled={!props.canManage}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  <QrCode size={14} />
-                  <span>Tautkan Ulang</span>
-                </button>
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                  Terputus
+                </span>
               )}
-
-              <div className="relative">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    props.onToggleMenu();
-                  }}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900"
-                  aria-label="Opsi lainnya"
-                  disabled={!(props.canManage || props.canConfig)}
-                >
-                  <DotsThreeVertical size={16} />
-                </button>
-                {props.menuOpen && (
-                  <div className="absolute right-0 z-20 mt-1.5 w-48 origin-top-right rounded-xl border border-zinc-200 bg-white p-1 shadow-lg">
-                    {props.isOwner && (
-                      <button
-                        onClick={props.onAccess}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
-                      >
-                        <Users size={14} className="text-zinc-500" /> Atur Akses
-                      </button>
-                    )}
-                    {connected && (
-                      <button
-                        onClick={props.onDisconnect}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
-                      >
-                        <Plugs size={14} className="text-zinc-500" /> Putuskan Koneksi
-                      </button>
-                    )}
-                    <button
-                      onClick={props.onArchive}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
-                    >
-                      <Archive size={14} className="text-zinc-500" /> Arsipkan Saluran
-                    </button>
-                    <div className="my-1 border-t border-zinc-100" />
-                    <button
-                      onClick={props.onDelete}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-red-600 hover:bg-red-50"
-                    >
-                      <Trash size={14} /> Hapus Permanen
-                    </button>
-                  </div>
+              <span
+                className={cn(
+                  "rounded-md px-2 py-0.5 text-[11px] font-medium",
+                  c.provider === "CLOUD_API"
+                    ? "bg-blue-50 text-blue-700"
+                    : "bg-slate-100 text-slate-600"
                 )}
-              </div>
+              >
+                {c.provider === "CLOUD_API" ? "Meta Cloud API" : "Perangkat Tertaut"}
+              </span>
             </div>
-          )}
 
-          {/* Archived rows get restore affordance via the same menu-less design: no actions per template */}
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-slate-500">
+              <span>WhatsApp Business</span>
+              <span className="text-slate-300">|</span>
+              {c.phoneNumber ? (
+                <span className="font-medium tabular-nums text-slate-600">
+                  +{c.phoneNumber.replace(/^\+/, "")}
+                </span>
+              ) : (
+                <span>Belum pernah pairing</span>
+              )}
+              <span className="hidden text-slate-300 sm:inline">|</span>
+              <button
+                type="button"
+                title="Salin Channel ID"
+                onClick={() => {
+                  void navigator.clipboard.writeText(c.id).then(() => {
+                    setIdCopied(true);
+                    setTimeout(() => setIdCopied(false), 1800);
+                  });
+                }}
+                className="inline-flex items-center gap-1 font-mono text-[11.5px] text-slate-400 transition hover:text-slate-700"
+              >
+                <span>ID: {shortId}</span>
+                {idCopied ? (
+                  <CheckCircle size={11} weight="bold" className="text-green-600" />
+                ) : (
+                  <Copy size={11} />
+                )}
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* Inline test drawer */}
-        {props.testOpen && connected && (
-          <div className="mt-4 border-t border-zinc-100 pt-4">
-            <div className="flex flex-col justify-between gap-3 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-3 sm:flex-row sm:items-center">
-              <div className="flex flex-1 items-center gap-2">
-                <span className="shrink-0 text-xs font-medium text-zinc-600">
-                  Kirim pesan uji ke:
-                </span>
-                <input
-                  type="tel"
-                  value={props.testValue}
-                  onChange={(e) => props.onTestValue(e.target.value)}
-                  placeholder="6281290088999"
-                  className="w-full max-w-xs rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:outline-none"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={props.onTest}
-                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-800"
-                >
-                  Batal
-                </button>
-                <button
-                  onClick={props.onSendTest}
-                  disabled={props.testing}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  <PaperPlaneRight size={13} />
-                  {props.testing ? "Mengirim..." : "Kirim Sekarang"}
-                </button>
-              </div>
+        {!archived && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:flex-nowrap">
+            {connected ? (
+              <button
+                onClick={props.onTest}
+                disabled={!props.canManage}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[12px] font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+              >
+                <PaperPlaneTilt size={14} className="text-slate-400" />
+                <span>Kirim Test</span>
+              </button>
+            ) : (
+              <button
+                onClick={props.onReconnect}
+                disabled={!props.canManage}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-[12.5px] font-semibold text-white shadow-sm transition hover:bg-green-700 disabled:opacity-50"
+              >
+                <QrCode size={14} />
+                <span>Tautkan Ulang</span>
+              </button>
+            )}
+
+            <button
+              onClick={props.onEdit}
+              disabled={!props.canConfig}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-blue-600 transition hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50"
+            >
+              <SlidersHorizontal size={14} />
+              <span>Konfigurasi</span>
+            </button>
+
+            <div className="relative">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  props.onToggleMenu();
+                }}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-slate-400 transition hover:border-slate-200 hover:bg-slate-50 hover:text-slate-700 disabled:opacity-50"
+                aria-label="Opsi lainnya"
+                disabled={!(props.canManage || props.canConfig)}
+              >
+                <DotsThreeVertical size={16} />
+              </button>
+              {props.menuOpen && (
+                <div className="absolute right-0 z-20 mt-1.5 w-48 origin-top-right rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                  {props.isOwner && (
+                    <button
+                      onClick={props.onAccess}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      <Users size={14} className="text-slate-500" /> Atur Akses
+                    </button>
+                  )}
+                  {connected && (
+                    <button
+                      onClick={props.onDisconnect}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      <Plugs size={14} className="text-slate-500" /> Putuskan Koneksi
+                    </button>
+                  )}
+                  <button
+                    onClick={props.onArchive}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    <Archive size={14} className="text-slate-500" /> Arsipkan Saluran
+                  </button>
+                  <div className="my-1 border-t border-slate-100" />
+                  <button
+                    onClick={props.onDelete}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-red-600 hover:bg-red-50"
+                  >
+                    <Trash size={14} /> Hapus Permanen
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
-        {/* PRD 29: per-channel access grants (owner-only) */}
-        {props.accessOpen && props.isOwner && (
-          <ChannelAccessPanel
-            channelId={c.id}
-            channelLabel={c.label}
-            isBaileys={c.provider === "BAILEYS"}
-          />
+      </div>
+
+      <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+        <button
+          type="button"
+          onClick={props.onEdit}
+          disabled={!props.canConfig}
+          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11.5px] text-slate-600 transition hover:border-slate-300 hover:text-slate-900 disabled:opacity-50"
+        >
+          <Robot size={12} className="text-slate-400" />
+          Agent AI:
+          <span className={cn("ml-0.5 font-medium", props.agentLabel ? "text-slate-900" : "text-slate-500")}>
+            {props.agentLabel ?? "Belum Diatur"}
+          </span>
+        </button>
+
+        {c.wabaId && (
+          <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] text-slate-500">
+            WABA: {c.wabaId}
+          </span>
+        )}
+
+        {c.provider === "CLOUD_API" && c.externalId && (
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard.writeText(c.externalId ?? "");
+            }}
+            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-1 font-mono text-[11px] text-slate-500 transition hover:border-slate-300 hover:text-slate-800"
+            title="Klik untuk menyalin Phone Number ID"
+          >
+            Phone ID: {c.externalId}
+          </button>
+        )}
+
+        {!archived && !connected && c.provider === "BAILEYS" && (
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11.5px] font-medium text-amber-800">
+            <Warning size={12} className="text-amber-600" />
+            Sesi QR berakhir, perlu tautkan ulang
+          </span>
         )}
       </div>
-    </div>
+
+      {props.testOpen && connected && (
+        <div className="mt-3 border-t border-slate-100 pt-3">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="flex flex-1 items-center gap-2">
+              <span className="shrink-0 text-xs font-medium text-slate-600">
+                Kirim pesan uji ke:
+              </span>
+              <input
+                type="tel"
+                value={props.testValue}
+                onChange={(e) => props.onTestValue(e.target.value)}
+                placeholder="6281290088999"
+                className="w-full max-w-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={props.onTest}
+                className="rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-800"
+              >
+                Batal
+              </button>
+              <button
+                onClick={props.onSendTest}
+                disabled={props.testing}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-green-700 disabled:opacity-50"
+              >
+                <PaperPlaneRight size={13} />
+                {props.testing ? "Mengirim..." : "Kirim Sekarang"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {props.accessOpen && props.isOwner && (
+        <ChannelAccessPanel
+          channelId={c.id}
+          channelLabel={c.label}
+          isBaileys={c.provider === "BAILEYS"}
+        />
+      )}
+    </article>
   );
 }
 
