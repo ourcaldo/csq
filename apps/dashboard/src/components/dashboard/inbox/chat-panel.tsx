@@ -98,10 +98,8 @@ function dateSeparatorLabel(iso: string): string {
 
 function DateSeparator({ iso }: { iso: string }) {
   return (
-    <div className="my-3 flex justify-center">
-      <span className="rounded-full bg-white px-3 py-1 text-[11px] font-medium text-slate-500 shadow-sm">
-        {dateSeparatorLabel(iso)}
-      </span>
+    <div className="my-3 text-center text-[11px] font-medium text-slate-500">
+      {dateSeparatorLabel(iso)}
     </div>
   );
 }
