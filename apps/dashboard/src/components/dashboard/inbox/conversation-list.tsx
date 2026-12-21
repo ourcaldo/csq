@@ -92,11 +92,12 @@ const ConversationRow = memo(function ConversationRow({
       type="button"
       onClick={() => (selectMode ? onToggleSelect(c.id) : onSelect(c.id))}
       className={cn(
-        "mx-3 mb-2 flex w-[calc(100%-1.5rem)] items-start gap-2.5 rounded-xl border p-3 text-left transition-colors",
+        "mx-3 mb-2 flex w-[calc(100%-1.5rem)] items-start gap-2.5 rounded-xl border p-3 text-left shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors",
         active && !selectMode
-          ? "border-blue-100 bg-blue-50/70"
-          : "border-transparent hover:bg-slate-50",
-        selected && "border-blue-200 bg-blue-50/70"
+          ? "border-blue-200 bg-blue-50/70"
+          : selected
+            ? "border-blue-200 bg-blue-50/70"
+            : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
       )}
     >
       {selectMode && (
@@ -226,7 +227,7 @@ export function ConversationList({
 
   const tabs: { key: InboxTab; label: string; count: number; title: string }[] = [
     { key: "assigned", label: "Ditugaskan", count: totals.assigned, title: "Percakapan yang ditugaskan" },
-    { key: "unassigned", label: "Tanpa Agen", count: totals.unassigned, title: "Belum ditugaskan" },
+    { key: "unassigned", label: "Belum", count: totals.unassigned, title: "Belum ditugaskan" },
     { key: "resolved", label: "Selesai", count: totals.resolved, title: "Percakapan selesai" },
   ];
 
