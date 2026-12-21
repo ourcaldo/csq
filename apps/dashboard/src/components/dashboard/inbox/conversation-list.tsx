@@ -224,10 +224,10 @@ export function ConversationList({
     setSelectedIds([]);
   }
 
-  const tabs: { key: InboxTab; label: string; count: number }[] = [
-    { key: "assigned", label: "Ditugaskan", count: totals.assigned },
-    { key: "unassigned", label: "Belum Ditugaskan", count: totals.unassigned },
-    { key: "resolved", label: "Selesai", count: totals.resolved },
+  const tabs: { key: InboxTab; label: string; count: number; title: string }[] = [
+    { key: "assigned", label: "Ditugaskan", count: totals.assigned, title: "Percakapan yang ditugaskan" },
+    { key: "unassigned", label: "Tanpa Agen", count: totals.unassigned, title: "Belum ditugaskan" },
+    { key: "resolved", label: "Selesai", count: totals.resolved, title: "Percakapan selesai" },
   ];
 
   return (
@@ -304,28 +304,29 @@ export function ConversationList({
           </form>
         )}
 
-        <div className="mt-3 flex items-end gap-1 overflow-x-auto">
+        <div className="mt-3 grid grid-cols-3 items-end gap-1">
           {tabs.map((item) => {
             const active = tab === item.key;
             return (
               <button
                 key={item.key}
                 type="button"
+                title={item.title}
                 onClick={() => {
                   onTabChange(item.key);
                   exitSelectMode();
                 }}
                 className={cn(
-                  "flex shrink-0 items-center gap-1.5 rounded-t-lg border border-b-0 px-3 py-2 text-[12.5px] transition-colors",
+                  "flex min-w-0 items-center justify-center gap-1 rounded-t-lg border border-b-0 px-1.5 py-2 text-[12px] transition-colors",
                   active
                     ? "-mb-px border-slate-200 bg-white font-semibold text-slate-900"
                     : "border-transparent font-medium text-slate-500 hover:text-slate-800"
                 )}
               >
-                <span>{item.label}</span>
+                <span className="truncate">{item.label}</span>
                 <span
                   className={cn(
-                    "inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-[11px] font-semibold tabular-nums",
+                    "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md px-1 text-[10.5px] font-semibold tabular-nums",
                     active
                       ? "bg-blue-50 text-blue-700"
                       : "bg-slate-100 text-slate-500"
