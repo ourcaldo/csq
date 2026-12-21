@@ -85,6 +85,9 @@ const ConversationRow = memo(function ConversationRow({
   onToggleSelect,
 }: ConversationRowProps) {
   const name = c.contact?.name ?? c.customerPhoneDisplay;
+  const channelLabel =
+    c.channel.label ||
+    (c.channel.provider === "CLOUD_API" ? "WhatsApp Resmi" : "WhatsApp Pribadi");
   return (
     <button
       type="button"
@@ -162,6 +165,12 @@ const ConversationRow = memo(function ConversationRow({
             )}
           </p>
         )}
+        <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-slate-500">
+          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green-500 text-white">
+            <WhatsappLogo size={10} weight="fill" />
+          </span>
+          <span className="truncate">{channelLabel}</span>
+        </div>
         {c.assignee && (
           <p className="text-xs text-slate-500">
             Ditugaskan ke {c.assignee.name ?? c.assignee.email}
