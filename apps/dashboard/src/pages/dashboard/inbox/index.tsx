@@ -3,7 +3,6 @@
 // Owner/staff see all tenant conversations; selecting one opens the chat.
 // Handoff (take over / release) and tag/status actions live in the details pane.
 import { useEffect, useState } from "react";
-import type { ChangeEvent } from "react";
 import type { GetServerSideProps } from "next";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
@@ -17,13 +16,35 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { ConversationList } from "@/components/dashboard/inbox/conversation-list";
 import { ChatPanel } from "@/components/dashboard/inbox/chat-panel";
 import { ContactDetails } from "@/components/dashboard/inbox/contact-details";
-import { Select } from "@attcos/ui/components/ui/select";
+import { X } from "@phosphor-icons/react";
 import { Dialog } from "@attcos/ui/components/ui/dialog";
 import { Input } from "@attcos/ui/components/ui/input";
 import { Label } from "@attcos/ui/components/ui/label";
 import { Button } from "@attcos/ui/components/ui/button";
 
-type Tab = "assigned" | "unassigned";
+type Tab = "assigned" | "unassigned" | "resolved";
+
+type GlobalFilters = {
+  dateFrom: string;
+  dateTo: string;
+  channelId: string;
+  roleId: string;
+  assigneeUserId: string;
+  assignedAgentId: string;
+  tagId: string;
+  stageId: string;
+};
+
+const EMPTY_FILTERS: GlobalFilters = {
+  dateFrom: "",
+  dateTo: "",
+  channelId: "",
+  roleId: "",
+  assigneeUserId: "",
+  assignedAgentId: "",
+  tagId: "",
+  stageId: "",
+};
 
 function isHumanAssigned(c: ConversationListItem): boolean {
   return !!c.assignee;
@@ -44,7 +65,12 @@ type TeamMember = {
   email: string;
   name: string | null;
   isOwner: boolean;
+  roleId?: string | null;
 };
+
+type RoleOption = { id: string; name: string };
+type AgentOption = { id: string; name: string; status: string };
+type PipelineStageOption = { id: string; name: string };
 
 type InboxPageProps = {
   apiMediaBase: string;
@@ -58,21 +84,16 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
   // every conversation; others only their own assigned ones.
   const isOwner =
     !!session?.user?.isOwner || !!session?.user?.permissions?.includes("inbox.tugaskan");
-  const [tab, setTab] = useState<Tab>("unassigned");
+  const [tab, setTab] = useState<Tab>("assigned");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsHidden, setDetailsHidden] = useState(false);
   const [status, setStatus] = useState("");
-  const [tagId, setTagId] = useState("");
-  // PRD 15: channel filter ("Semua saluran" + each channel).
-  const [channelId, setChannelId] = useState("");
-  // Staff (assignee) filter: the API already accepts assigneeUserId; this
-  // exposes it in the toolbar.
-  const [assigneeUserId, setAssigneeUserId] = useState("");
-  // Filter (Faders) button: the status/tag toolbar starts hidden; the button
-  // reveals it (owner request 2026-11-18).
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [filters, setFilters] = useState<GlobalFilters>(EMPTY_FILTERS);
+  const [draftFilters, setDraftFilters] = useState<GlobalFilters>(EMPTY_FILTERS);
+  const [filtersModalOpen, setFiltersModalOpen] = useState(false);
   // Chat Baru (+) button state.
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [newChatPhone, setNewChatPhone] = useState("");
@@ -101,33 +122,43 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.query.c]);
 
-  // Server-side filters (status + tag + staff) are appended to the API URL
-  // so the list reflects them directly; tab/search/channel filter client-side
-  // on top. PRD 28 Part A fix: the channel filter must NOT hit the server,
-  // because the pills need the unfiltered per-channel counts - filtering the
-  // query made every non-active pill count 0 and "Semua" show the filtered
-  // subset instead of the total.
-  const conversationsUrl =
-    `/api/dashboard/inbox/conversations?pageSize=100` +
-    (status ? `&status=${status}` : "") +
-    (tagId ? `&tagId=${tagId}` : "") +
-    (assigneeUserId ? `&assigneeUserId=${assigneeUserId}` : "");
+  // Server-side filters come from the Global Filters modal and the Status
+  // dropdown; tab, search, and unread stay client-side over the fetched page.
+  const params = new URLSearchParams({ pageSize: "100" });
+  if (status) params.set("status", status);
+  if (filters.dateFrom) params.set("dateFrom", filters.dateFrom);
+  if (filters.dateTo) params.set("dateTo", filters.dateTo);
+  if (filters.channelId) params.set("channelId", filters.channelId);
+  if (filters.roleId) params.set("roleId", filters.roleId);
+  if (filters.assigneeUserId) params.set("assigneeUserId", filters.assigneeUserId);
+  if (filters.assignedAgentId) params.set("assignedAgentId", filters.assignedAgentId);
+  if (filters.tagId) params.set("tagId", filters.tagId);
+  if (filters.stageId) params.set("stageId", filters.stageId);
+  const conversationsUrl = `/api/dashboard/inbox/conversations?${params.toString()}`;
   const { data, loading, error, refresh } = usePolledApi<ListResult<ConversationListItem>>(
     conversationsUrl,
     8000
   );
 
-  // Tenant tags for the tag filter dropdown.
   const { data: tagsData } = useApi<ListResult<Tag>>(`/api/dashboard/tags?pageSize=100`);
   const tags = tagsData?.items ?? [];
 
-  // Tenant team members for the staff filter dropdown.
   const { data: teamData } = useApi<{ items: TeamMember[] }>(
     "/api/dashboard/team?pageSize=100"
   );
   const members = teamData?.items ?? [];
 
-  // Tenant channels for the channel filter dropdown (PRD 15).
+  const { data: rolesData } = useApi<{ items: RoleOption[] }>("/api/dashboard/roles");
+  const roles = rolesData?.items ?? [];
+
+  const { data: pipelineData } = useApi<{ stages: PipelineStageOption[] }>(
+    "/api/dashboard/pipeline"
+  );
+  const stages = pipelineData?.stages ?? [];
+
+  const { data: agentsData } = useApi<{ items: AgentOption[] }>("/api/dashboard/agents");
+  const agents = agentsData?.items ?? [];
+
   const { data: channelsData } = useApi<{ items: ChannelSummary[] }>(
     "/api/dashboard/channels"
   );
@@ -135,8 +166,8 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
 
   const all = data?.items ?? [];
   const tabScoped = all.filter((c) => {
-    // "Ditugaskan" scoping (owner request 2026-11-21): staff see only chats
-    // assigned to THEMSELVES; the owner sees every human-assigned chat.
+    if (tab === "resolved") return c.status === "RESOLVED";
+    if (c.status === "RESOLVED") return false;
     if (tab === "assigned") {
       if (!isHumanAssigned(c)) return false;
       if (!isOwner && c.assignee?.id !== myUserId) return false;
@@ -144,11 +175,8 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
     if (tab === "unassigned" && isHumanAssigned(c)) return false;
     return true;
   });
-  // PRD 28 Part A: channel filter is applied on top of the tab scope so the
-  // pill badges can count from the tab-scoped set (tabScoped), not from the
-  // already-channel-filtered list.
   const filtered = tabScoped.filter((c) => {
-    if (channelId && c.channelId !== channelId) return false;
+    if (unreadOnly && c.unreadCount === 0) return false;
     if (search) {
       const q = search.toLowerCase();
       return (
@@ -159,16 +187,18 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
     return true;
   });
 
-  // Tab badges follow the same scope as the tab content.
   const assignedCount = all.filter(
     (c) =>
+      c.status !== "RESOLVED" &&
       isHumanAssigned(c) &&
       (isOwner || c.assignee?.id === myUserId)
   ).length;
   const totals = {
     assigned: assignedCount,
-    unassigned: all.filter((c) => !isHumanAssigned(c)).length,
+    unassigned: all.filter((c) => c.status !== "RESOLVED" && !isHumanAssigned(c)).length,
+    resolved: all.filter((c) => c.status === "RESOLVED").length,
   };
+  const filtersActive = Object.values(filters).some((v) => v !== "");
 
   const selected = selectedId ? all.find((c) => c.id === selectedId) ?? null : null;
 
@@ -188,6 +218,34 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
   // Refresh conversation metadata after a details-pane mutation.
   function onConversationChanged() {
     void refresh();
+  }
+
+  function openFiltersModal() {
+    setDraftFilters(filters);
+    setFiltersModalOpen(true);
+  }
+
+  function applyFilters() {
+    setFilters(draftFilters);
+    setFiltersModalOpen(false);
+  }
+
+  function resetFilters() {
+    setDraftFilters(EMPTY_FILTERS);
+    setFilters(EMPTY_FILTERS);
+    setStatus("");
+    setUnreadOnly(false);
+  }
+
+  function markRead(ids: string[]) {
+    void Promise.all(
+      ids.map((id) =>
+        apiSend(`/api/dashboard/inbox/conversations/${id}`, "POST").catch(() => undefined)
+      )
+    ).then(() => {
+      refresh();
+      window.dispatchEvent(new Event("attcos-notifications-refresh"));
+    });
   }
 
   function openNewChat() {
@@ -216,8 +274,9 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
       setNewChatOpen(false);
       // Reset the list filters so the new chat is visible, then open it.
       setStatus("");
-      setTagId("");
-      setChannelId("");
+      setUnreadOnly(false);
+      setFilters(EMPTY_FILTERS);
+      setSearch("");
       void refresh();
       setSelectedId(res.conversationId);
       setDetailsOpen(false);
@@ -230,100 +289,27 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
 
   return (
     <DashboardShell title="Percakapan" flush>
-      {/* Filter toolbar - status + tag drive the server-side query; hidden
-          until the Faders button reveals it (filtersOpen). */}
-      {filtersOpen && (
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-2">
-        <Select
-          value={status}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)}
-          className="h-8 w-auto text-xs"
-          aria-label="Filter status"
-        >
-          <option value="">Semua status</option>
-          <option value="OPEN">Open</option>
-          <option value="PENDING">Pending</option>
-          <option value="RESOLVED">Selesai</option>
-        </Select>
-        <Select
-          value={tagId}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => setTagId(e.target.value)}
-          className="h-8 w-auto text-xs"
-          aria-label="Filter tag"
-        >
-          <option value="">Semua tag</option>
-          {tags.map((t) => (
-            <option key={t.id} value={t.id}>{t.name}</option>
-          ))}
-        </Select>
-        <Select
-          value={channelId}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => setChannelId(e.target.value)}
-          className="h-8 w-auto text-xs"
-          aria-label="Filter saluran"
-        >
-          <option value="">Semua saluran</option>
-          {channels.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label || (c.provider === "CLOUD_API" ? "Resmi" : "Pribadi")}
-              {c.phoneNumber ? ` (${c.phoneNumber})` : ""}
-            </option>
-          ))}
-        </Select>
-        <Select
-          value={assigneeUserId}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => setAssigneeUserId(e.target.value)}
-          className="h-8 w-auto text-xs"
-          aria-label="Filter staf"
-        >
-          <option value="">Semua staf</option>
-          {members.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name ?? m.email}
-            </option>
-          ))}
-        </Select>
-        <Button
-          variant="ghost"
-          className="h-8 text-xs"
-          onClick={() => {
-            setStatus("");
-            setTagId("");
-            setChannelId("");
-            setAssigneeUserId("");
-          }}
-        >
-          Reset
-        </Button>
-      </div>
-      )}
-
       <div className="flex min-h-0 flex-1">
         <ConversationList
           items={filtered}
           loading={loading}
           error={error}
           tab={tab}
-          onTabChange={(t) => {
-            setTab(t);
-            setSearch("");
-          }}
+          onTabChange={setTab}
           search={search}
           onSearchChange={setSearch}
           selectedId={selectedId}
           onSelect={onSelect}
           totals={totals}
           mobileHidden={!!selectedId}
-          filtersOpen={filtersOpen}
-          onToggleFilters={() => setFiltersOpen((v) => !v)}
+          onOpenFilters={openFiltersModal}
+          filtersActive={filtersActive}
           onNewChat={openNewChat}
-          channels={channels}
-          channelFilter={channelId}
-          onChannelChange={(v) => {
-            setChannelId(v);
-            setFiltersOpen(false);
-          }}
-          badgeItems={tabScoped}
+          status={status}
+          onStatusChange={setStatus}
+          unreadOnly={unreadOnly}
+          onToggleUnread={() => setUnreadOnly((v) => !v)}
+          onMarkRead={markRead}
         />
 
         {selected ? (
@@ -418,6 +404,209 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
           </div>
         </div>
       </Dialog>
+
+      {/* Global Filters modal. */}
+      {filtersModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]"
+            onClick={() => setFiltersModalOpen(false)}
+            aria-hidden
+          />
+          <div className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-[18px] font-bold text-slate-900">Filter Global</h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Filter berlaku untuk semua tab percakapan.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFiltersModalOpen(false)}
+                className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Tutup filter"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Rentang Tanggal
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={draftFilters.dateFrom}
+                    onChange={(e) =>
+                      setDraftFilters((f) => ({ ...f, dateFrom: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 focus:border-slate-400 focus:outline-none"
+                  />
+                  <span className="text-xs text-slate-400">-</span>
+                  <input
+                    type="date"
+                    value={draftFilters.dateTo}
+                    onChange={(e) =>
+                      setDraftFilters((f) => ({ ...f, dateTo: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 focus:border-slate-400 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Saluran
+                </label>
+                <select
+                  value={draftFilters.channelId}
+                  onChange={(e) =>
+                    setDraftFilters((f) => ({ ...f, channelId: e.target.value }))
+                  }
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="">Pilih saluran</option>
+                  {channels.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label || (c.provider === "CLOUD_API" ? "Resmi" : "Pribadi")}
+                      {c.phoneNumber ? ` (${c.phoneNumber})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Tim
+                </label>
+                <select
+                  value={draftFilters.roleId}
+                  onChange={(e) =>
+                    setDraftFilters((f) => ({ ...f, roleId: e.target.value }))
+                  }
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="">Pilih tim</option>
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Agent
+                </label>
+                <select
+                  value={draftFilters.assigneeUserId}
+                  onChange={(e) =>
+                    setDraftFilters((f) => ({ ...f, assigneeUserId: e.target.value }))
+                  }
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="">Pilih agent</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name ?? m.email}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  AI Agent
+                </label>
+                <select
+                  value={draftFilters.assignedAgentId}
+                  onChange={(e) =>
+                    setDraftFilters((f) => ({ ...f, assignedAgentId: e.target.value }))
+                  }
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="">Pilih AI agent</option>
+                  {agents.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Label
+                </label>
+                <select
+                  value={draftFilters.tagId}
+                  onChange={(e) =>
+                    setDraftFilters((f) => ({ ...f, tagId: e.target.value }))
+                  }
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="">Pilih label</option>
+                  {tags.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Pipeline
+                </label>
+                <select
+                  value={draftFilters.stageId}
+                  onChange={(e) =>
+                    setDraftFilters((f) => ({ ...f, stageId: e.target.value }))
+                  }
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="">Pilih status pipeline</option>
+                  {stages.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-sm font-medium text-slate-500 transition hover:text-slate-800"
+              >
+                Reset
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFiltersModalOpen(false)}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-[13px] font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={applyFilters}
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-700"
+                >
+                  Terapkan
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </DashboardShell>
   );
 }

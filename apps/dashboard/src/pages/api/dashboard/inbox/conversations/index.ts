@@ -92,6 +92,19 @@ export default async function handler(
       const search = strQuery(req.query, "search");
       const tagId = strQuery(req.query, "tagId");
       const channelId = strQuery(req.query, "channelId");
+      const roleId = strQuery(req.query, "roleId");
+      const stageId = strQuery(req.query, "stageId");
+      const dateFrom = strQuery(req.query, "dateFrom");
+      const dateTo = strQuery(req.query, "dateTo");
+      const parsedFrom = dateFrom ? new Date(dateFrom) : null;
+      const parsedTo = dateTo ? new Date(dateTo) : null;
+      const fromDate =
+        parsedFrom && !Number.isNaN(parsedFrom.getTime()) ? parsedFrom : undefined;
+      let toDate =
+        parsedTo && !Number.isNaN(parsedTo.getTime()) ? parsedTo : undefined;
+      if (toDate && dateTo && /^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
+        toDate.setUTCHours(23, 59, 59, 999);
+      }
 
       const where: Prisma.ConversationWhereInput = {
         tenantId,
@@ -99,10 +112,26 @@ export default async function handler(
         ...(status ? { status } : {}),
         ...(assignedAgentId ? { assignedAgentId } : {}),
         ...(assigneeUserId ? { assigneeUserId } : {}),
-        ...(search ? { customerPhone: { contains: search } } : {}),
+        ...(search
+          ? {
+              OR: [
+                { customerPhone: { contains: search } },
+                { contact: { is: { name: { contains: search, mode: "insensitive" } } } },
+              ],
+            }
+          : {}),
         ...(tagId ? { tags: { some: { tagId } } } : {}),
-        // PRD 15 inbox: channel filter.
         ...(channelId ? { channelId } : {}),
+        ...(roleId ? { assignee: { is: { roleId } } } : {}),
+        ...(stageId ? { deal: { is: { stageId } } } : {}),
+        ...(fromDate || toDate
+          ? {
+              lastMessageAt: {
+                ...(fromDate ? { gte: fromDate } : {}),
+                ...(toDate ? { lte: toDate } : {}),
+              },
+            }
+          : {}),
       };
 
       const [items, total] = await Promise.all([
