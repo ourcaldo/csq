@@ -1,88 +1,15 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { z } from "zod";
 import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
-import { manageChannelIds } from "@attcos/core/lib/channel-access";
-import prisma from "@attcos/core/lib/db";
-import { requireTenant, respondError } from "@attcos/core/lib/queries";
-import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { respondError } from "@attcos/core/lib/queries";
 import { apiOk, type ApiResponse } from "@attcos/core/types/api";
-import { cloudApiConfigSchema, baileysConfigSchema } from "@attcos/core/types/whatsapp";
+import { listChannelsForSession } from "@/lib/channels-server";
+import type { ChannelView } from "@/components/dashboard/channels/types";
 
 // List the tenant's WhatsApp channels (plan 7.5). Read-only; any authenticated
 // tenant user may view. The `config` Json blob holds provider secrets (Cloud API
-// token/appSecret), so we sanitize with the existing Zod schemas before
-// returning - only non-secret fields (phoneNumberId for Cloud API,
-// tosAcknowledged for Baileys) are exposed to the client. No `as` casts: the
-// stored config is parsed at the boundary and only the validated fields leave.
-
-export type ChannelView = {
-  id: string;
-  provider: "CLOUD_API" | "BAILEYS";
-  type: "WHATSAPP";
-  status: string;
-  label: string;
-  agentId: string | null;
-  phoneNumber: string | null;
-  externalId: string | null;
-  wabaId: string | null;
-  archivedAt: string | null;
-  phoneNumberId?: string;
-  tosAcknowledged?: boolean;
-  // PRD 29 section 6.1: whether the requesting user holds KELOLA on this
-  // channel (QR scan, disconnect, test) - drives the Saluran page buttons.
-  canManage?: boolean;
-  createdAt: string;
-  updatedAt: string;
-};
-
-type RawChannel = {
-  id: string;
-  provider: string;
-  type: string;
-  status: string;
-  label: string;
-  agentId: string | null;
-  phoneNumber: string | null;
-  externalId: string | null;
-  wabaId: string | null;
-  archivedAt: Date | null;
-  config: unknown;
-  createdAt: Date;
-  updatedAt: Date;
-};
-
-function sanitize(channel: RawChannel): ChannelView {
-  let phoneNumberId: string | undefined;
-  let tosAcknowledged: boolean | undefined;
-  let wabaId = channel.wabaId;
-  if (channel.provider === "CLOUD_API") {
-    const parsed = cloudApiConfigSchema.safeParse(channel.config);
-    if (parsed.success) {
-      phoneNumberId = parsed.data.phoneNumberId;
-      wabaId = wabaId ?? parsed.data.businessAccountId ?? null;
-    }
-  } else if (channel.provider === "BAILEYS") {
-    const parsed = baileysConfigSchema.safeParse(channel.config);
-    if (parsed.success) tosAcknowledged = parsed.data.tosAcknowledged;
-  }
-  return {
-    id: channel.id,
-    provider: z.enum(["CLOUD_API", "BAILEYS"]).parse(channel.provider),
-    type: z.enum(["WHATSAPP"]).parse(channel.type),
-    status: channel.status,
-    label: channel.label,
-    agentId: channel.agentId,
-    phoneNumber: channel.phoneNumber,
-    externalId: channel.externalId,
-    wabaId,
-    archivedAt: channel.archivedAt ? channel.archivedAt.toISOString() : null,
-    phoneNumberId,
-    tosAcknowledged,
-    canManage: false,
-    createdAt: channel.createdAt.toISOString(),
-    updatedAt: channel.updatedAt.toISOString(),
-  };
-}
+// token/appSecret), so the shared query sanitizes with the existing Zod schemas
+// before returning - only non-secret fields (phoneNumberId for Cloud API,
+// tosAcknowledged for Baileys) are exposed to the client.
 
 export default async function handler(
   _req: NextApiRequest,
@@ -94,33 +21,16 @@ export default async function handler(
 
   const session = await getAuthSession(_req, res);
   if (!session) return respondError(res, "UNAUTHORIZED", "Masuk diperlukan.");
-  const tenantId = requireTenant(session);
   // Audit run-4 (ungated-list-read): the catalog's read key gates this
   // route - a role without saluran.lihat must not read this data.
   if (!requirePermission(session, "saluran.lihat")) {
     return respondError(res, "PERMISSION_DENIED", "Tidak punya akses.");
   }
 
-
-  return withTenantContext(tenantId, async () => {
-    // Archived channels are hidden from the working list (PRD 15); data
-    // stays queryable everywhere else. ?includeArchived=1 returns them too
-    // (the Diarsipkan tab) - with their archivedAt timestamp for the UI.
-    const includeArchived = _req.query.includeArchived === "1";
-    const channels = await prisma.channel.findMany({
-      where: { tenantId, ...(includeArchived ? {} : { archivedAt: null }) },
-      orderBy: { createdAt: "asc" },
-    });
-
-    // PRD 29: per-channel KELOLA for the requesting user, one grant lookup.
-    const manageIds = await manageChannelIds(session);
-    const items = channels.map((c) => ({
-      ...sanitize(c),
-      canManage: manageIds === null || manageIds.includes(c.id),
-    }));
-
-    return res
-      .status(200)
-      .json(apiOk({ items }));
-  });
+  // Archived channels are hidden from the working list (PRD 15); data
+  // stays queryable everywhere else. ?includeArchived=1 returns them too
+  // (the Diarsipkan tab) - with their archivedAt timestamp for the UI.
+  const includeArchived = _req.query.includeArchived === "1";
+  const items = await listChannelsForSession(session, includeArchived);
+  return res.status(200).json(apiOk({ items }));
 }

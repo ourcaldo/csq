@@ -129,10 +129,13 @@ export async function getAdminSession(
 }
 
 // SSR guard for /admin/* - mirrors the tenant realm's withAuth: no Next.js
-// middleware (PRD 23B.6 pattern), the page itself redirects.
+// middleware (PRD 23B.6 pattern), the page itself redirects. Passes the
+// session to SessionProvider so the shell never renders a placeholder user.
+type AdminSessionProp = { session?: Session };
+
 export function withAdminAuth<P extends Record<string, unknown> = Record<string, unknown>>(
   handler: (ctx: GetServerSidePropsContext) => Promise<GetServerSidePropsResult<P>>
-): GetServerSideProps<P> {
+): GetServerSideProps<P & AdminSessionProp> {
   return async (ctx: GetServerSidePropsContext) => {
     const session = await getServerSession(ctx.req, ctx.res, adminAuthOptions);
     if (!session) {
@@ -140,7 +143,12 @@ export function withAdminAuth<P extends Record<string, unknown> = Record<string,
         redirect: { destination: "/login", permanent: false },
       };
     }
-    return handler(ctx);
+    const result = await handler(ctx);
+    if (!("props" in result)) return result;
+    const props = await result.props;
+    // JSON round-trip drops undefined fields (Next.js refuses to serialize them).
+    const serialized: Session = JSON.parse(JSON.stringify(session));
+    return { ...result, props: { ...props, session: serialized } };
   };
 }
 

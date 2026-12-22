@@ -12,14 +12,15 @@ export type UseApiResult<T> = {
   refresh: () => void;
 };
 
-export function useApi<T>(url: string): UseApiResult<T> {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
+export function useApi<T>(url: string, initialData?: T): UseApiResult<T> {
+  const [data, setData] = useState<T | null>(initialData ?? null);
+  const [loading, setLoading] = useState(initialData === undefined);
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   // Track the first load so refresh() doesn't toggle `loading` (which would
   // flash the loading skeleton on every poll/refresh and blink the page).
-  const firstRef = useRef(true);
+  // SSR-provided initialData starts loaded and revalidates silently.
+  const firstRef = useRef(initialData === undefined);
 
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
 

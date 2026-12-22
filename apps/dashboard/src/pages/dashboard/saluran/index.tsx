@@ -27,9 +27,13 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { QRCodeSVG } from "qrcode.react";
-import { withAuth } from "@attcos/core/lib/auth";
+import { getSSRSession, withAuth } from "@attcos/core/lib/auth";
 import { useEntitlements } from "@/components/dashboard/entitlements-context";
 import { apiFetch, apiSend } from "@/lib/api-client";
+import {
+  listAgentOptionsForSession,
+  listChannelsForSession,
+} from "@/lib/channels-server";
 import { loadFacebookSdk } from "@/lib/facebook-sdk";
 import { useApi } from "@/hooks/use-api";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
@@ -68,16 +72,29 @@ function errMsg(e: unknown, fallback: string): string {
 
 type FilterTab = "all" | "connected" | "disconnected" | "archived";
 
-export default function SaluranPage({ metaAppId }: { metaAppId: string }) {
+type SaluranPageProps = {
+  metaAppId: string;
+  initialChannels: { items: ChannelView[] };
+  initialAgents: { items: AgentItem[] };
+};
+
+export default function SaluranPage({
+  metaAppId,
+  initialChannels,
+  initialAgents,
+}: SaluranPageProps) {
   const router = useRouter();
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const isOwner = !!session?.user?.isOwner;
   const canConfig =
     isOwner || !!session?.user?.permissions?.includes("saluran.ubah");
   const canAdd =
     isOwner || !!session?.user?.permissions?.includes("saluran.tambah");
   const { data: channelsData, loading, error: fetchError, refresh } =
-    useApi<{ items: ChannelView[] }>("/api/dashboard/channels?includeArchived=1");
+    useApi<{ items: ChannelView[] }>(
+      "/api/dashboard/channels?includeArchived=1",
+      initialChannels
+    );
   // The shared add/reconnect/edit dialog: any of the three grants opens it;
   // the API re-checks the exact permission per flow.
   const canAct =
@@ -85,7 +102,8 @@ export default function SaluranPage({ metaAppId }: { metaAppId: string }) {
   const entitlements = useEntitlements();
 
   const { data: agentsData } = useApi<{ items: AgentItem[] }>(
-    "/api/dashboard/agents"
+    "/api/dashboard/agents",
+    initialAgents
   );
 
   const channels = channelsData?.items ?? [];
@@ -597,7 +615,11 @@ export default function SaluranPage({ metaAppId }: { metaAppId: string }) {
             <div className="mx-auto max-w-6xl space-y-3.5">
               {fetchError && <p className="text-sm text-destructive">{fetchError}</p>}
 
-              {!canAdd && !canConfig && !channels.some((c) => c.canManage) && (
+              {sessionStatus !== "loading" &&
+                !loading &&
+                !canAdd &&
+                !canConfig &&
+                !channels.some((c) => c.canManage) && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
                   Anda tidak memiliki izin mengelola saluran. Anda melihat dalam mode
                   baca-saja.
@@ -1479,10 +1501,31 @@ function ModalHeader(props: {
 }
 
 // SEC-3 (PRD 16): channel configuration is OWNER-only (PRD 15.9).
-export const getServerSideProps: GetServerSideProps<{ metaAppId: string }> =
-  withAuth<{ metaAppId: string }>(
-    async () => ({
-      props: { metaAppId: process.env.META_APP_ID?.trim() ?? "" },
-    }),
+export const getServerSideProps: GetServerSideProps<SaluranPageProps> =
+  withAuth<SaluranPageProps>(
+    async (ctx) => {
+      const metaAppId = process.env.META_APP_ID?.trim() ?? "";
+      const session = await getSSRSession(ctx);
+      if (!session?.user.tenantId) {
+        return {
+          props: {
+            metaAppId,
+            initialChannels: { items: [] },
+            initialAgents: { items: [] },
+          },
+        };
+      }
+      const [channels, agents] = await Promise.all([
+        listChannelsForSession(session, true),
+        listAgentOptionsForSession(session),
+      ]);
+      return {
+        props: {
+          metaAppId,
+          initialChannels: { items: channels },
+          initialAgents: { items: agents },
+        },
+      };
+    },
     { requiredPermission: "saluran.lihat" }
   );

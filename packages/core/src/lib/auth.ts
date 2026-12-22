@@ -146,8 +146,8 @@ export const authOptions: NextAuthOptions = {
 };
 
 // SSR guard for /dashboard/* - NO Next.js middleware (PRD §23B.6).
-// withAuth only guards access; pages that need session data call getSSRSession
-// themselves (avoids prop-merging type casts under the no-`as` rule).
+// withAuth guards access and passes the SSR session to SessionProvider so
+// useSession() has user and permissions on the first render.
 // SEC-4 (PRD 16): a suspended tenant's live sessions land on /suspended, a
 // clear error page instead of a broken dashboard.
 // Audit run-3: also enforces the revocation stamp (stale session -> login)
@@ -158,13 +158,22 @@ const CHANGE_PASSWORD_PAGE = "/ubah-password";
 // of GetServerSidePropsResult so it assigns into any page's P.
 type SsrBlock = { redirect: { destination: string; permanent: boolean } };
 
+type SsrSessionCheck =
+  | { blocked: SsrBlock; session: null }
+  | { blocked: null; session: Session };
+
+type SessionProp = { session?: Session };
+
 async function ssrSessionValid(
   ctx: GetServerSidePropsContext,
   destination: string
-): Promise<SsrBlock | null> {
+): Promise<SsrSessionCheck> {
   const session = await getServerSession(ctx.req, ctx.res, authOptions);
   if (!session) {
-    return { redirect: { destination: "/login", permanent: false } };
+    return {
+      blocked: { redirect: { destination: "/login", permanent: false } },
+      session: null,
+    };
   }
   if (session.user.tenantId) {
     const tenant = await prisma.tenant.findUnique({
@@ -172,33 +181,55 @@ async function ssrSessionValid(
       select: { status: true },
     });
     if (tenant?.status === "SUSPENDED") {
-      return { redirect: { destination: "/suspended", permanent: false } };
+      return {
+        blocked: { redirect: { destination: "/suspended", permanent: false } },
+        session: null,
+      };
     }
   }
   if (session.user.id) {
     if (!(await passwordStampValid(session.user.id, session.user.passwordChangedAt))) {
-      return { redirect: { destination: "/login", permanent: false } };
+      return {
+        blocked: { redirect: { destination: "/login", permanent: false } },
+        session: null,
+      };
     }
   }
   if (
     session.user.mustChangePassword &&
     ctx.resolvedUrl.split("?")[0] !== CHANGE_PASSWORD_PAGE
   ) {
-    return { redirect: { destination: CHANGE_PASSWORD_PAGE, permanent: false } };
+    return {
+      blocked: { redirect: { destination: CHANGE_PASSWORD_PAGE, permanent: false } },
+      session: null,
+    };
   }
-  return null;
+  return { blocked: null, session };
+}
+
+// Pass the SSR session to SessionProvider so useSession() has user and
+// permissions on the very first render instead of flashing loading/denied UI.
+// JSON round-trip drops undefined fields (Next.js refuses to serialize them).
+async function withSessionProp<P extends Record<string, unknown>>(
+  result: GetServerSidePropsResult<P>,
+  session: Session
+): Promise<GetServerSidePropsResult<P & SessionProp>> {
+  if (!("props" in result)) return result;
+  const props = await result.props;
+  const serialized: Session = JSON.parse(JSON.stringify(session));
+  return { ...result, props: { ...props, session: serialized } };
 }
 
 export function withAuth<P extends Record<string, unknown> = Record<string, unknown>>(
   gssp: GetServerSideProps<P>,
   options?: { requiredPermission?: PermissionKey }
-): GetServerSideProps<P> {
-  return async (ctx: GetServerSidePropsContext): Promise<GetServerSidePropsResult<P>> => {
-    const blocked = await ssrSessionValid(ctx, "/login");
-    if (blocked) return blocked;
+): GetServerSideProps<P & SessionProp> {
+  return async (ctx: GetServerSidePropsContext): Promise<GetServerSidePropsResult<P & SessionProp>> => {
+    const check = await ssrSessionValid(ctx, "/login");
+    if (check.blocked) return check.blocked;
+    const session = check.session;
     if (options?.requiredPermission) {
-      const session = await getSSRSession(ctx);
-      if (!session?.user.id) {
+      if (!session.user.id) {
         return { redirect: { destination: "/login", permanent: false } };
       }
       const fresh = await loadAuthUser(session.user.id);
@@ -206,7 +237,7 @@ export function withAuth<P extends Record<string, unknown> = Record<string, unkn
         return { redirect: { destination: "/dashboard", permanent: false } };
       }
     }
-    return gssp(ctx);
+    return withSessionProp(await gssp(ctx), session);
   };
 }
 
@@ -330,19 +361,16 @@ export function requireAuth(
 export function withFeature<P extends Record<string, unknown>>(
   feature: PlanFeature,
   gssp: GetServerSideProps<P>
-): GetServerSideProps<P> {
-  return async (ctx: GetServerSidePropsContext): Promise<GetServerSidePropsResult<P>> => {
-    const blocked = await ssrSessionValid(ctx, "/login");
-    if (blocked) return blocked;
-    const session = await getSSRSession(ctx);
-    if (!session) {
-      return { redirect: { destination: "/login", permanent: false } };
-    }
+): GetServerSideProps<P & SessionProp> {
+  return async (ctx: GetServerSidePropsContext): Promise<GetServerSidePropsResult<P & SessionProp>> => {
+    const check = await ssrSessionValid(ctx, "/login");
+    if (check.blocked) return check.blocked;
+    const session = check.session;
     const entitlements = await getTenantEntitlements(session.user.tenantId);
     if (!entitlements.features.includes(feature)) {
       return { redirect: { destination: "/dashboard", permanent: false } };
     }
-    return gssp(ctx);
+    return withSessionProp(await gssp(ctx), session);
   };
 }
 
