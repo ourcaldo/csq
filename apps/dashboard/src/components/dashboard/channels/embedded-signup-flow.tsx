@@ -334,52 +334,51 @@ export function EmbeddedSignupFlow({
     );
   }
 
-  if (state.phase === "error") {
-    const copy = errorCopy(state.error);
-    return (
-      <div className="mx-auto w-full max-w-xl space-y-4 px-4 py-10">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
-            <Warning size={22} weight="fill" />
-          </div>
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">{copy.title}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-slate-500">{copy.body}</p>
-            {copy.detail && (
-              <p className="mt-1.5 break-words text-[11px] leading-relaxed text-slate-400">
-                {copy.detail}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
-          {copy.secondary && (
-            <button
-              type="button"
-              onClick={() => runErrorAction(copy.secondary?.action ?? "close")}
-              className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              {copy.secondary.label}
-            </button>
-          )}
-          {copy.primary && (
-            <button
-              type="button"
-              onClick={() => runErrorAction(copy.primary?.action ?? "close")}
-              className="rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700"
-            >
-              {copy.primary.label}
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const errorInfo = state.phase === "error" ? errorCopy(state.error) : null;
 
   // Instruction layout copied from Cekat.AI /inboxes/new-inbox.
   return (
-    <div className="min-h-full bg-slate-50 pb-6">
+    <div className="relative min-h-full bg-slate-50 pb-6">
+      {errorInfo && (
+        <div
+          role="status"
+          className="fixed left-1/2 top-4 z-50 flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 items-start gap-3 rounded-lg bg-red-600 px-4 py-3 text-sm text-white shadow-lg"
+        >
+          <Warning size={18} weight="fill" className="mt-0.5 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">{errorInfo.title}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-red-50">
+              {errorInfo.body}
+            </p>
+            {errorInfo.detail && (
+              <p className="mt-1 break-words text-[11px] leading-relaxed text-red-100">
+                {errorInfo.detail}
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {errorInfo.secondary && (
+              <button
+                type="button"
+                onClick={() => runErrorAction(errorInfo.secondary?.action ?? "close")}
+                className="rounded-md bg-white/15 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/25"
+              >
+                {errorInfo.secondary.label}
+              </button>
+            )}
+            {errorInfo.primary && (
+              <button
+                type="button"
+                onClick={() => runErrorAction(errorInfo.primary?.action ?? "close")}
+                className="rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+              >
+                {errorInfo.primary.label}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="flex justify-center">
         <div className="w-full max-w-5xl">
           <div className="flex flex-col items-center justify-center">

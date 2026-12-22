@@ -272,7 +272,8 @@ official flow mirrors Cekat.AI `/inboxes/new-inbox`: a full-page `Petunjuk`
 layout with the WhatsApp icon, five illustrated steps, and no CTA button. The
 Meta Embedded Signup popup opens automatically on arrival (SDK preloaded from
 the Saluran add popup) and the Embedded Signup state machine
-(`embedded-signup-flow.ts`) handles success and error states. The personal
+(`embedded-signup-flow.ts`) handles success and shows errors as a top flash
+notification while the instruction page stays visible. The personal
 flow renders the Baileys pairing page. Success offers `Atur Saluran`, which
 navigates to `/dashboard/saluran?setup=<channelId>` and opens the existing
 Pengaturan Saluran modal for label and agent edits.
