@@ -10,6 +10,7 @@ import {
   parseEmbeddedSignupMessage,
 } from "../apps/dashboard/src/lib/facebook-sdk";
 import { ApiError } from "../apps/dashboard/src/lib/api-client";
+import { parseConnectChannelKey } from "../apps/dashboard/src/components/dashboard/channels/connect-flow-config";
 
 // Embedded Signup flow reducer self-check. No browser or Meta credentials.
 //   npx tsx scripts/self-check-embedded-signup-flow.ts
@@ -38,6 +39,13 @@ function startWaiting(): EmbeddedSignupState {
   state = embeddedSignupReducer(state, { type: "POPUP_LAUNCHED" });
   return state;
 }
+
+// Dynamic channel payload parsing.
+assert.strictEqual(parseConnectChannelKey("whatsapp"), "whatsapp");
+assert.strictEqual(parseConnectChannelKey("whatsapp-pribadi"), "whatsapp-pribadi");
+assert.strictEqual(parseConnectChannelKey(["whatsapp"]), "whatsapp");
+assert.strictEqual(parseConnectChannelKey("threads"), null);
+assert.strictEqual(parseConnectChannelKey(undefined), null);
 
 // Origin and message parsing.
 assert.strictEqual(isFacebookMessageOrigin("https://facebook.com"), true);

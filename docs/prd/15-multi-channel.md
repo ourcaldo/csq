@@ -263,14 +263,19 @@ page via SSR.
 
 ## Amendment 2026-12-22: Embedded Signup flow hardening
 
-The add-channel popup now drives a payload-selected instruction screen
-(`channel=whatsapp`, `connect-flow-config.ts`) and an explicit flow state
-machine (`embedded-signup-flow.ts`): instruction, opening popup, waiting for
-Meta, processing, success, error. While the Meta popup or backend request is
-active the modal is locked: X, backdrop click, Escape, Kembali, and underlying
-fields are blocked. A deliberate cancel action requires confirmation; during
-processing no cancel is allowed. Success reuses the existing Pengaturan
-Saluran modal for label and agent edits.
+The add-channel popup only chooses the channel type:
+`WhatsApp Business API (Official)` or `WhatsApp Pribadi`. Selecting either
+option navigates to a separate full page `/dashboard/saluran/baru` with a
+dynamic payload (`channel=whatsapp` or `channel=whatsapp-pribadi`). The
+official flow renders the Cekat-style instruction page (`Petunjuk`, numbered
+steps, primary CTA) and the Embedded Signup state machine
+(`embedded-signup-flow.ts`): instruction, opening popup, waiting for Meta,
+processing, success, error. The personal flow renders the Baileys pairing
+page. While the Meta popup or backend request is active the flow page shows
+the waiting/processing state, a deliberate cancel requires confirmation, and
+no cancel is allowed during processing. Success offers `Atur Saluran`, which
+navigates to `/dashboard/saluran?setup=<channelId>` and opens the existing
+Pengaturan Saluran modal for label and agent edits.
 
 Meta postMessage handling now uses an HTTPS `facebook.com` / `*.facebook.com`
 origin check, accepts string or object payloads, and handles the documented

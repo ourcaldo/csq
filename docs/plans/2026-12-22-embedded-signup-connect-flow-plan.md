@@ -380,6 +380,17 @@ connect branch in `connect.ts`. `POST /api/dashboard/channels/connect` now
 requires Embedded Signup for Cloud API. Existing legacy channel rows remain
 readable and usable.
 
+Follow-up 2026-12-22 (owner decision, Cekat reference): the add-channel
+popup now shows only the two channel options (`WhatsApp Business API
+(Official)` and `WhatsApp Pribadi`). Selecting an option navigates to the
+new page `/dashboard/saluran/baru?channel=whatsapp` or
+`?channel=whatsapp-pribadi`. The official flow is a full-page instruction
+page with numbered steps and CTA; the personal flow is a full-page Baileys
+pairing flow. Success opens the existing Pengaturan Saluran modal through
+`/dashboard/saluran?setup=<channelId>`. Browser-verified popup options,
+new-page navigation, official instruction page, personal page, and
+success-to-setup transition.
+
 ## 7. Explicitly out of scope
 
 - Rebuilding Baileys pairing UI.

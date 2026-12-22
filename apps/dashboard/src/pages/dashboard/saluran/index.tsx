@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GetServerSideProps } from "next";
 import Link from "next/link";
+import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import {
   Archive,
@@ -36,7 +37,14 @@ import { AgentPicker } from "@/components/dashboard/channels/agent-picker";
 import { Field } from "@/components/dashboard/channels/field";
 import { Toast } from "@/components/dashboard/channels/toast";
 import { ChannelAccessPanel } from "@/components/dashboard/channels/access-panel";
-import { EmbeddedSignupFlow } from "@/components/dashboard/channels/embedded-signup-flow";
+import {
+  CHANNEL_OPTIONS,
+  type ConnectChannelKey,
+} from "@/components/dashboard/channels/connect-flow-config";
+import {
+  PairingCodePanel,
+  PairingMethodSwitch,
+} from "@/components/dashboard/channels/pairing-parts";
 import {
   type AgentItem,
   type ChannelView,
@@ -47,22 +55,20 @@ import {
 import { cn } from "@attcos/ui/lib/utils";
 
 // Channels page - redesign 2026-11-18 (docs/demo/new/gemini-code-...html):
-// breadcrumb header with seat counter, collapsible global webhook config,
-// 4 filter tabs (Semua/Terhubung/Terputus/Diarsipkan) + search, zinc-styled
-// channel cards with overflow menus, 3-step add wizard, and per-action
-// confirm modals. Every flow is a modal - nothing renders at page bottom.
+// breadcrumb header with seat counter, 4 filter tabs
+// (Semua/Terhubung/Terputus/Diarsipkan) + search, channel cards with overflow
+// menus, and per-action confirm modals. Add-channel popup only chooses the
+// channel type; the connection flow lives on /dashboard/saluran/baru with
+// payload channel=whatsapp or channel=whatsapp-pribadi.
 
 function errMsg(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
 }
 
 type FilterTab = "all" | "connected" | "disconnected" | "archived";
-type AddScreen = "select" | "whatsapp" | "baileys";
 
-export default function SaluranPage({
-  metaAppId,
-  metaEsConfigId,
-}: SaluranProps) {
+export default function SaluranPage() {
+  const router = useRouter();
   const { data: session } = useSession();
   const isOwner = !!session?.user?.isOwner;
   const canConfig =
@@ -83,7 +89,6 @@ export default function SaluranPage({
 
   const channels = channelsData?.items ?? [];
   const allAgents = agentsData?.items ?? [];
-  const activeAgents = allAgents.filter((a) => a.status === "ACTIVE");
   const agentName = useMemo(() => {
     const m = new Map(
       (agentsData?.items ?? []).map((a) => [
@@ -110,28 +115,19 @@ export default function SaluranPage({
     "add" | "setup" | "qr" | "disconnect" | "archive" | "delete" | null
   >(null);
   const [setupTab, setSetupTab] = useState<"dasar" | "akses" | "koneksi">("dasar");
-  const [addScreen, setAddScreen] = useState<AddScreen>("select");
-  const [addLocked, setAddLocked] = useState(false);
   const [target, setTarget] = useState<ChannelView | null>(null);
 
   const [agentId, setAgentId] = useState("");
-  useEffect(() => {
-    if (modal === "add" && !agentId && activeAgents[0]) setAgentId(activeAgents[0].id);
-  }, [activeAgents, agentId, modal]);
-
   const [channelLabel, setChannelLabel] = useState("");
-  const [byoLabel, setByoLabel] = useState("");
 
   const [connecting, setConnecting] = useState(false);
-  const [tos, setTos] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
   const [qrAt, setQrAt] = useState<number | null>(null);
   const [qrChannelId, setQrChannelId] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const deadPolls = useRef(0);
-  // PRD 34: phone-number pairing code mode. pairMode rides on both the add
-  // wizard (step 3) and the Tautkan Ulang modal; pairNumber is the number
-  // being linked (prefilled from the channel when reconnecting).
+  // PRD 34: phone-number pairing code mode for the Tautkan Ulang modal;
+  // pairNumber is the number being linked (prefilled from the channel).
   const [pairMode, setPairMode] = useState<"QR" | "CODE">("QR");
   const [pairNumber, setPairNumber] = useState("");
   const [pairCode, setPairCode] = useState<string | null>(null);
@@ -162,16 +158,16 @@ export default function SaluranPage({
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setMenuFor(null);
-        if (!addLocked) setModal(null);
+        setModal(null);
       }
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [addLocked]);
+  }, []);
 
-  // ── Pairing poll: runs while ANY Baileys pairing is pending (add flow or
-  // reconnect), for both methods - the worker streams the current QR or
-  // pairing code into the command result.
+  // ── Pairing poll: runs while a Tautkan Ulang pairing is pending, for both
+  // methods - the worker streams the current QR or pairing code into the
+  // command result.
   useEffect(() => {
     if (!qrChannelId || (!qr && !pairCode)) return;
     let active = true;
@@ -232,27 +228,25 @@ export default function SaluranPage({
   const qrStale = qrAt !== null && Date.now() - qrAt > 60_000;
   const codeLeftSec = codeAt ? Math.max(0, 180 - Math.floor((now - codeAt) / 1000)) : 0;
 
+  const setupId =
+    typeof router.query.setup === "string" ? router.query.setup : null;
+  useEffect(() => {
+    if (!setupId || !channelsData?.items) return;
+    const channel = channelsData.items.find((c) => c.id === setupId);
+    if (!channel) return;
+    openSetup(channel);
+    void router.replace("/dashboard/saluran", undefined, { shallow: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setupId, channelsData, router]);
+
   // ── Flow openers ──
   function openAdd() {
     setModal("add");
-    setAddScreen("select");
-    setAddLocked(false);
-    setAgentId("");
-    setTos(false);
-    setByoLabel("");
-    setChannelLabel("");
-    setQr(null);
-    setQrAt(null);
-    setPairMode("QR");
-    setPairNumber("");
-    setPairCode(null);
-    setCodeAt(null);
-    setModalError(null);
   }
 
-  function pickProvider(p: Provider) {
-    setAddScreen(p === "CLOUD_API" ? "whatsapp" : "baileys");
-    setModalError(null);
+  function chooseChannel(channel: ConnectChannelKey) {
+    setModal(null);
+    void router.push(`/dashboard/saluran/baru?channel=${channel}`);
   }
 
   function openSetup(channel: ChannelView) {
@@ -262,26 +256,6 @@ export default function SaluranPage({
     setModalError(null);
     setChannelLabel(channel.label);
     setAgentId(channel.agentId ?? "");
-  }
-
-  function openSetupFromResult(result: ConnectResult) {
-    const channel: ChannelView = {
-      id: result.channelId,
-      provider: result.provider,
-      type: "WHATSAPP",
-      status: result.status,
-      label: result.label,
-      agentId: result.agentId,
-      phoneNumber: result.phoneNumber,
-      externalId: result.externalId,
-      wabaId: result.wabaId,
-      archivedAt: null,
-      canManage: true,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    setModal(null);
-    openSetup(channel);
   }
 
   async function saveChannelSetup() {
@@ -312,6 +286,7 @@ export default function SaluranPage({
     setTarget(channel);
     setModal("qr");
     setModalError(null);
+    setAgentId(channel.agentId ?? "");
     setQr(null);
     setQrAt(null);
     setPairMode("QR");
@@ -328,6 +303,7 @@ export default function SaluranPage({
 
   // ── Actions ──
   async function connectByo() {
+    if (!target) return;
     setConnecting(true);
     setModalError(null);
     if (pairMode === "QR") {
@@ -343,8 +319,8 @@ export default function SaluranPage({
         "POST",
         {
           provider: "BAILEYS",
-          ...(modal === "qr" && target ? { channelId: target.id } : {}),
-          label: (modal === "qr" ? (target?.label ?? "") : byoLabel).trim(),
+          channelId: target.id,
+          label: target.label,
           agentId: agentId || undefined,
           config: { tosAcknowledged: true },
           ...(pairMode === "CODE" ? { method: "CODE", pairingNumber: pairNumber.trim() } : {}),
@@ -436,20 +412,6 @@ export default function SaluranPage({
 
   const seatLimit = entitlements?.channelLimit ?? null;
   const seatUsed = entitlements?.usage.channels ?? connectedCount;
-
-  const addHeader: [string, string | undefined] = (() => {
-    switch (addScreen) {
-      case "select":
-        return ["Tambah Saluran Baru", "Pilih metode koneksi nomor WhatsApp Anda"];
-      case "whatsapp":
-        return ["Hubungkan WhatsApp", undefined];
-      case "baileys":
-        return [
-          "Tautkan Nomor WhatsApp",
-          "Pindai kode QR atau gunakan kode pairing 8 karakter",
-        ];
-    }
-  })();
 
   const platformItems: { key: "all" | Provider; label: string; count: number; icon: React.ReactNode }[] = [
     { key: "all", label: "Semua Platform", count: live.length, icon: <WhatsappLogo size={15} /> },
@@ -732,187 +694,38 @@ export default function SaluranPage({
 
       {/* ═══════════ Modals ═══════════ */}
 
-      {/* Tambah Saluran */}
-      <Modal
-        open={modal === "add"}
-        onClose={() => {
-          if (!addLocked) setModal(null);
-        }}
-        locked={addLocked}
-        maxWidth="max-w-xl"
-      >
-        <ModalHeader
-          title={addHeader[0]}
-          subtitle={addHeader[1]}
-          onClose={() => {
-            if (!addLocked) setModal(null);
-          }}
-          hideClose={addLocked}
-        />
-        {modalError && addScreen !== "whatsapp" && (
-          <div className="px-6 pt-4">
-            <p className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-600">
-              {modalError}
-            </p>
-          </div>
-        )}
-
-        {addScreen === "select" && (
-          <div className="grid grid-cols-1 gap-3.5 p-6 sm:grid-cols-2">
-            <ProviderCard
-              icon={<CloudArrowUp size={18} />}
-              iconCls="border-blue-100 bg-blue-50 text-blue-600"
-              tag="Direkomendasikan"
-              tagCls="bg-emerald-50 text-emerald-700"
-              title="WhatsApp Business API"
-              desc="Integrasi resmi via Meta Cloud API. Stabil untuk volume pesan tinggi dan bebas risiko pemblokiran."
-              cta="Konfigurasi API"
-              disabled={!canAct}
-              onClick={() => pickProvider("CLOUD_API")}
-            />
-            <ProviderCard
-              icon={<QrCode size={18} />}
-              iconCls="border-zinc-200 bg-zinc-50 text-zinc-700"
-              tag="Instan"
-              tagCls="bg-zinc-100 text-zinc-600"
-              title="Tautkan Nomor (QR / Kode)"
-              desc="Gunakan nomor WhatsApp reguler atau Business yang sudah ada - pindai kode QR, atau pakai kode pairing 8 karakter yang diketik di ponsel."
-              cta="Lanjut"
-              disabled={!canAct}
-              onClick={() => pickProvider("BAILEYS")}
-            />
-          </div>
-        )}
-
-        {addScreen === "whatsapp" && (
-          <EmbeddedSignupFlow
-            metaAppId={metaAppId}
-            metaEsConfigId={metaEsConfigId}
-            canAct={canAct}
-            onLockChange={setAddLocked}
-            onBackToSelect={() => setAddScreen("select")}
-            onClose={() => {
-              setAddLocked(false);
-              setModal(null);
-            }}
-            onOpenSetup={openSetupFromResult}
-            onConnected={() => refresh()}
-          />
-        )}
-
-        {addScreen === "baileys" && (
-          <div className="space-y-4 p-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field
-                label="Nama Label Saluran"
-                value={byoLabel}
-                onChange={setByoLabel}
-                hint="mis. Support Cabang"
-                disabled={!canAct}
-              />
-              <AgentPicker
-                agents={activeAgents}
-                value={agentId}
-                onChange={setAgentId}
-                disabled={!canAct}
-              />
-            </div>
-            <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-800">
-              <Warning size={16} weight="fill" className="mt-0.5 shrink-0 text-amber-600" />
-              <p>
-                Metode perangkat tertaut menggunakan protokol non-resmi.
-                Hindari pengiriman pesan massal (blast) agresif untuk
-                mencegah pembatasan akun oleh WhatsApp.
-              </p>
-            </div>
-            <PairingMethodSwitch
-              mode={pairMode}
-              onChange={(m) => {
-                setPairMode(m);
-                setModalError(null);
-              }}
-              disabled={!canAct}
-            />
-            {pairMode === "QR" ? (
-              <div className="flex flex-col items-center gap-4 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4 sm:flex-row">
-                <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-300 shadow-xs">
-                  {qr ? (
-                    <QRCodeSVG value={qr} size={110} level="M" />
-                  ) : (
-                    <QrCode size={56} />
-                  )}
-                </div>
-                <div className="space-y-1.5 text-xs text-zinc-600">
-                  <p className="font-semibold text-zinc-900">Langkah Pemindaian:</p>
-                  <ol className="list-decimal space-y-1 pl-4 text-zinc-500">
-                    <li>Klik tombol <strong>Generate Kode QR</strong> di bawah.</li>
-                    <li>Buka WhatsApp di ponsel &rarr; <strong>Perangkat Tertaut</strong>.</li>
-                    <li>Arahkan kamera ke layar; status akan aktif otomatis.</li>
-                  </ol>
-                  {qrStale && (
-                    <p className="text-amber-600">Scan belum terdeteksi setelah 1 menit. Coba lagi.</p>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4">
-                <Field
-                  label="Nomor WhatsApp yang akan ditautkan"
-                  value={pairNumber}
-                  onChange={setPairNumber}
-                  hint="mis. 6285231695940 (tanpa + atau spasi)"
-                  disabled={!canAct}
-                />
-                <PairingCodePanel code={pairCode} leftSec={codeLeftSec} onCopy={() => {
-                  if (pairCode) {
-                    void navigator.clipboard.writeText(pairCode);
-                    showToast("Kode pairing disalin");
-                  }
-                }} />
-                <p className="text-xs leading-relaxed text-zinc-500">
-                  Di ponsel: buka <strong>WhatsApp</strong> &rarr;{" "}
-                  <strong>Perangkat Tertaut</strong> &rarr;{" "}
-                  <strong>Tautkan perangkat</strong> &rarr;{" "}
-                  <strong>Tautkan dengan nomor telepon</strong>, lalu masukkan kode di atas.
-                </p>
-              </div>
-            )}
-            <label className="flex items-start gap-2 text-xs text-zinc-600">
-              <input
-                type="checkbox"
-                checked={tos}
-                disabled={!canAct}
-                onChange={(e) => setTos(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-zinc-300 accent-zinc-900"
-              />
-              <span>
-                Saya memahami risiko penggunaan metode perangkat tertaut dan
-                menyetujui ketentuan layanan.
+      {/* Tambah Saluran: pilih jenis saluran saja; flow ada di halaman baru */}
+      <Modal open={modal === "add"} onClose={() => setModal(null)} maxWidth="max-w-md">
+        <ModalHeader title="Tambah Saluran" onClose={() => setModal(null)} />
+        <div className="grid grid-cols-1 gap-3 p-6 sm:grid-cols-2">
+          {CHANNEL_OPTIONS.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              onClick={() => chooseChannel(option.key)}
+              disabled={!canAdd}
+              className="group flex flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-6 text-center transition hover:border-green-300 hover:bg-green-50/40 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span
+                className={cn(
+                  "flex h-11 w-11 items-center justify-center rounded-full",
+                  option.key === "whatsapp"
+                    ? "bg-green-50 text-green-600"
+                    : "bg-slate-100 text-slate-600"
+                )}
+              >
+                {option.key === "whatsapp" ? (
+                  <CloudArrowUp size={22} />
+                ) : (
+                  <DeviceMobile size={22} />
+                )}
               </span>
-            </label>
-            <div className="flex items-center justify-between border-t border-zinc-100 pt-4">
-              <button
-                type="button"
-                onClick={() => setAddScreen("select")}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-              >
-                Kembali
-              </button>
-              <button
-                type="button"
-                onClick={() => void connectByo()}
-                disabled={connecting || !canAct || !tos || (pairMode === "CODE" && !pairNumber.trim())}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-              >
-                {connecting
-                  ? "Membuat sesi..."
-                  : pairMode === "CODE"
-                    ? "Buat Kode Pairing"
-                    : "Generate Kode QR"}
-              </button>
-            </div>
-          </div>
-        )}
+              <span className="text-sm font-semibold text-slate-900">
+                {option.label}
+              </span>
+            </button>
+          ))}
+        </div>
       </Modal>
 
       {/* Pengaturan Saluran */}
@@ -1283,75 +1096,6 @@ export default function SaluranPage({
 
 // ── Sub-components ──
 
-// PRD 34: method switch for the Baileys pairing dialog (scan QR vs phone
-// number pairing code). Used by both the add wizard (step 3) and Tautkan
-// Ulang.
-function PairingMethodSwitch(props: {
-  mode: "QR" | "CODE";
-  onChange: (mode: "QR" | "CODE") => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="flex w-full rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-xs font-medium">
-      {(["QR", "CODE"] as const).map((m) => (
-        <button
-          key={m}
-          type="button"
-          disabled={props.disabled}
-          onClick={() => props.onChange(m)}
-          className={cn(
-            "flex-1 rounded-md px-3 py-1.5 transition-colors",
-            props.mode === m
-              ? "bg-zinc-900 text-white shadow-xs"
-              : "text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
-          )}
-        >
-          {m === "QR" ? "Pindai QR" : "Kode Pairing"}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// PRD 34: the 8-character pairing code with copy button and validity
-// countdown. WhatsApp expires the code server-side (~3 minutes observed).
-function PairingCodePanel(props: {
-  code: string | null;
-  leftSec: number;
-  onCopy: () => void;
-}) {
-  if (!props.code) {
-    return (
-      <div className="rounded-lg border border-dashed border-zinc-200 bg-white p-4 text-center text-xs text-zinc-400">
-        Kode pairing akan muncul di sini setelah dibuat.
-      </div>
-    );
-  }
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
-      <div>
-        <p className="font-mono text-2xl font-bold tracking-[0.2em] text-emerald-800">
-          {props.code}
-        </p>
-        <p className="mt-0.5 text-[11px] text-emerald-700">
-          {props.leftSec > 0
-            ? `Berlaku sekitar ${Math.ceil(props.leftSec / 60)} menit lagi`
-            : "Kemungkinan kedaluwarsa - buat kode baru"}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={props.onCopy}
-        className="shrink-0 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
-      >
-        <span className="inline-flex items-center gap-1">
-          <Copy size={12} /> Salin
-        </span>
-      </button>
-    </div>
-  );
-}
-
 type ChannelCardProps = {
   channel: ChannelView;
   agentLabel: string | null;
@@ -1653,52 +1397,10 @@ function ChannelCard(props: ChannelCardProps) {
   );
 }
 
-function ProviderCard(props: {
-  icon: React.ReactNode;
-  iconCls: string;
-  tag: string;
-  tagCls: string;
-  title: string;
-  desc: string;
-  cta: string;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={props.onClick}
-      disabled={props.disabled}
-      className="group flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 text-left transition hover:border-zinc-900 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
-    >
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <div
-            className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-lg border",
-              props.iconCls
-            )}
-          >
-            {props.icon}
-          </div>
-          <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold", props.tagCls)}>
-            {props.tag}
-          </span>
-        </div>
-        <p className="text-sm font-semibold text-zinc-900">{props.title}</p>
-        <p className="mt-1 text-xs leading-relaxed text-zinc-500">{props.desc}</p>
-      </div>
-      <div className="mt-4 flex items-center gap-1 text-xs font-medium text-zinc-900 transition-transform group-hover:translate-x-0.5">
-        <span>{props.cta}</span>
-      </div>
-    </button>
-  );
-}
-
 function Modal(props: {
   open: boolean;
   onClose: () => void;
   maxWidth?: string;
-  locked?: boolean;
   children: React.ReactNode;
 }) {
   if (!props.open) return null;
@@ -1707,7 +1409,7 @@ function Modal(props: {
       className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[2px]"
       style={{ animation: "saluranFadeIn 0.15s ease-out" }}
       onClick={(e) => {
-        if (!props.locked && e.target === e.currentTarget) props.onClose();
+        if (e.target === e.currentTarget) props.onClose();
       }}
     >
       <style>{`@keyframes saluranFadeIn { from { opacity: 0 } to { opacity: 1 } }
@@ -1729,7 +1431,6 @@ function ModalHeader(props: {
   title: string;
   subtitle?: string;
   onClose: () => void;
-  hideClose?: boolean;
 }) {
   return (
     <div className="flex items-center justify-between border-b border-zinc-100 px-6 py-4">
@@ -1737,30 +1438,19 @@ function ModalHeader(props: {
         <h3 className="text-base font-semibold text-zinc-900">{props.title}</h3>
         {props.subtitle && <p className="text-xs text-slate-500">{props.subtitle}</p>}
       </div>
-      {!props.hideClose && (
-        <button
-          type="button"
-          onClick={props.onClose}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-          aria-label="Tutup"
-        >
-          <X size={16} />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={props.onClose}
+        className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+        aria-label="Tutup"
+      >
+        <X size={16} />
+      </button>
     </div>
   );
 }
 
-type SaluranProps = {
-  metaAppId: string;
-  metaEsConfigId: string;
-};
-
-export const getServerSideProps: GetServerSideProps<SaluranProps> = withAuth<
-  SaluranProps
->(async () => {
-  const metaAppId = process.env.META_APP_ID?.trim() ?? "";
-  const metaEsConfigId = process.env.META_EMBEDDED_SIGNUP_CONFIG_ID?.trim() ?? "";
-  return { props: { metaAppId, metaEsConfigId } };
-  // SEC-3 (PRD 16): channel configuration is OWNER-only (PRD 15.9).
-}, { requiredPermission: "saluran.lihat" });
+// SEC-3 (PRD 16): channel configuration is OWNER-only (PRD 15.9).
+export const getServerSideProps: GetServerSideProps = withAuth<
+  Record<string, unknown>
+>(async () => ({ props: {} }), { requiredPermission: "saluran.lihat" });

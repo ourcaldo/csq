@@ -13,6 +13,7 @@ import {
   type EmbeddedSignupError,
   type EmbeddedSignupErrorKind,
 } from "@/lib/embedded-signup-flow";
+import { cn } from "@attcos/ui/lib/utils";
 import { CONNECT_FLOWS } from "./connect-flow-config";
 import type { ConnectResult } from "./types";
 
@@ -20,11 +21,9 @@ type FlowProps = {
   metaAppId: string;
   metaEsConfigId: string;
   canAct: boolean;
-  onLockChange: (locked: boolean) => void;
-  onBackToSelect: () => void;
+  onBack: () => void;
   onClose: () => void;
   onOpenSetup: (result: ConnectResult) => void;
-  onConnected: (result: ConnectResult) => void;
 };
 
 type ErrorCopy = {
@@ -116,11 +115,9 @@ export function EmbeddedSignupFlow({
   metaAppId,
   metaEsConfigId,
   canAct,
-  onLockChange,
-  onBackToSelect,
+  onBack,
   onClose,
   onOpenSetup,
-  onConnected,
 }: FlowProps) {
   const config = CONNECT_FLOWS.whatsapp;
   const [state, dispatch] = useReducer(
@@ -131,20 +128,11 @@ export function EmbeddedSignupFlow({
   const [showStallHint, setShowStallHint] = useState(false);
   const attemptRef = useRef(0);
   const submittedRef = useRef<string | null>(null);
-  const onConnectedRef = useRef(onConnected);
-  onConnectedRef.current = onConnected;
 
   const locked =
     state.phase === "opening_popup" ||
     state.phase === "waiting_meta" ||
     state.phase === "processing";
-
-  useEffect(() => {
-    onLockChange(locked);
-    return () => {
-      onLockChange(false);
-    };
-  }, [locked, onLockChange]);
 
   useEffect(() => {
     return () => {
@@ -277,7 +265,6 @@ export function EmbeddedSignupFlow({
         );
         if (!active) return;
         dispatch({ type: "CONNECT_SUCCESS", result });
-        onConnectedRef.current(result);
       } catch (error) {
         if (!active) return;
         dispatch({
@@ -307,54 +294,72 @@ export function EmbeddedSignupFlow({
 
   if (state.phase === "instruction") {
     return (
-      <div className="space-y-5 p-6">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-600">
-            <WhatsappLogo size={22} weight="fill" />
+      <div className="mx-auto w-full max-w-3xl">
+        <div className="flex flex-col items-center text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-green-600">
+            <WhatsappLogo size={30} weight="fill" />
           </div>
-          <p className="pt-1 text-xs leading-relaxed text-slate-600">
+          <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
+            Petunjuk
+          </h2>
+          <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-500">
             {config.intro}
           </p>
         </div>
 
-        <ol className="space-y-3">
+        <ol className="mt-8 space-y-0">
           {config.steps.map((step, index) => (
-            <li key={step} className="flex items-start gap-2.5">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-50 text-[11px] font-semibold text-green-700">
-                {index + 1}
-              </span>
-              <span className="text-xs leading-relaxed text-slate-600">
-                {step}
-              </span>
+            <li key={step.title} className="flex items-start gap-4">
+              <div className="flex flex-col items-center self-stretch">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-600 text-sm font-bold text-white">
+                  {index + 1}
+                </span>
+                {index < config.steps.length - 1 && (
+                  <span className="my-2 w-px flex-1 bg-slate-200" aria-hidden="true" />
+                )}
+              </div>
+              <div
+                className={cn(
+                  "min-w-0 flex-1",
+                  index < config.steps.length - 1
+                    ? "border-b border-slate-100 pb-6 pt-1"
+                    : "pb-2 pt-1"
+                )}
+              >
+                <h3 className="text-base font-semibold text-slate-900">
+                  {step.title}
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-slate-500">
+                  {step.body}
+                </p>
+              </div>
             </li>
           ))}
         </ol>
 
         {(!metaAppId || !metaEsConfigId) && (
-          <p className="text-xs leading-relaxed text-amber-700">
+          <p className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-700">
             Embedded Signup belum dikonfigurasi di server (META_APP_ID /
             META_EMBEDDED_SIGNUP_CONFIG_ID).
           </p>
         )}
 
-        <div className="space-y-3 border-t border-slate-100 pt-4">
+        <div className="mt-8 flex flex-col items-center gap-3 border-t border-slate-200 pt-6">
           <button
             type="button"
             onClick={() => dispatch({ type: "START" })}
             disabled={!canAct || !metaAppId || !metaEsConfigId}
-            className="w-full rounded-lg bg-green-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full max-w-sm rounded-lg bg-green-600 px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {config.cta}
           </button>
-          <div>
-            <button
-              type="button"
-              onClick={onBackToSelect}
-              className="text-xs font-medium text-slate-500 hover:text-slate-900"
-            >
-              Kembali
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onBack}
+            className="text-xs font-medium text-slate-500 hover:text-slate-900"
+          >
+            Kembali ke Saluran
+          </button>
         </div>
       </div>
     );
@@ -362,7 +367,7 @@ export function EmbeddedSignupFlow({
 
   if (state.phase === "opening_popup") {
     return (
-      <div className="flex flex-col items-center px-6 py-10 text-center" role="status">
+      <div className="mx-auto flex w-full max-w-xl flex-col items-center py-10 text-center" role="status">
         <span className="h-8 w-8 animate-spin rounded-full border-2 border-green-600 border-t-transparent" />
         <h3 className="mt-4 text-base font-semibold text-slate-900">
           Membuka jendela Meta...
@@ -376,7 +381,7 @@ export function EmbeddedSignupFlow({
 
   if (state.phase === "waiting_meta") {
     return (
-      <div className="flex flex-col items-center px-6 py-8 text-center" role="status">
+      <div className="mx-auto flex w-full max-w-xl flex-col items-center py-8 text-center" role="status">
         <span className="h-8 w-8 animate-spin rounded-full border-2 border-green-600 border-t-transparent" />
         <h3 className="mt-4 text-base font-semibold text-slate-900">
           Menunggu pendaftaran di jendela Meta
@@ -432,7 +437,7 @@ export function EmbeddedSignupFlow({
 
   if (state.phase === "processing") {
     return (
-      <div className="flex flex-col items-center px-6 py-10 text-center" role="status">
+      <div className="mx-auto flex w-full max-w-xl flex-col items-center py-10 text-center" role="status">
         <span className="h-8 w-8 animate-spin rounded-full border-2 border-green-600 border-t-transparent" />
         <h3 className="mt-4 text-base font-semibold text-slate-900">
           Menghubungkan saluran...
@@ -449,7 +454,7 @@ export function EmbeddedSignupFlow({
     const label = result.label || "Saluran WhatsApp";
     const phone = formatPhone(result.phoneNumber);
     return (
-      <div className="space-y-4 p-6">
+      <div className="mx-auto w-full max-w-xl space-y-4">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-600">
             <CheckCircle size={22} weight="fill" />
@@ -503,7 +508,7 @@ export function EmbeddedSignupFlow({
 
   const copy = errorCopy(state.error);
   return (
-    <div className="space-y-4 p-6">
+    <div className="mx-auto w-full max-w-xl space-y-4">
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
           <Warning size={22} weight="fill" />
