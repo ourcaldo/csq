@@ -61,7 +61,15 @@ assert.strictEqual(
     1920,
     1040
   ),
-  "width=920,height=860,left=500,top=90,scrollbars=1,toolbar=0"
+  "width=960,height=900,left=480,top=70,scrollbars=1,toolbar=0"
+);
+assert.strictEqual(
+  resizeFacebookPopupFeatures(
+    "width=600,height=679,left=59.5,top=15.6,scrollbars=1,toolbar=0",
+    1366,
+    728
+  ),
+  "width=960,height=688,left=203,top=20,scrollbars=1,toolbar=0"
 );
 assert.ok(parseEmbeddedSignupMessage(JSON.stringify(finishEvent)) !== null);
 assert.ok(parseEmbeddedSignupMessage(finishEvent) !== null);

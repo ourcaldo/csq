@@ -25,9 +25,6 @@ export type FbSdk = {
 
 export type FbLoginOptions = Parameters<FbSdk["login"]>[1];
 
-const EMBEDDED_SIGNUP_WIDTH = 920;
-const EMBEDDED_SIGNUP_HEIGHT = 860;
-
 // Meta's SDK opens the login popup at 600x679, which clips the Embedded
 // Signup content (horizontal scrollbar) on scaled Windows displays.
 export function resizeFacebookPopupFeatures(
@@ -35,29 +32,31 @@ export function resizeFacebookPopupFeatures(
   screenWidth: number,
   screenHeight: number
 ): string {
-  const left = Math.max(
-    0,
-    Math.round((screenWidth - EMBEDDED_SIGNUP_WIDTH) / 2)
-  );
-  const top = Math.max(
-    0,
-    Math.round((screenHeight - EMBEDDED_SIGNUP_HEIGHT) / 2)
-  );
+  const width = Math.min(960, Math.max(600, screenWidth - 80));
+  const height = Math.min(900, Math.max(600, screenHeight - 40));
+  const left = Math.max(0, Math.round((screenWidth - width) / 2));
+  const top = Math.max(0, Math.round((screenHeight - height) / 2));
   return features
-    .replace(/width=\d+/, `width=${EMBEDDED_SIGNUP_WIDTH}`)
-    .replace(/height=\d+/, `height=${EMBEDDED_SIGNUP_HEIGHT}`)
+    .replace(/width=\d+/, `width=${width}`)
+    .replace(/height=\d+/, `height=${height}`)
     .replace(/left=[-\d.]+/, `left=${left}`)
     .replace(/top=[-\d.]+/, `top=${top}`);
 }
 
-// FB.login opens the popup synchronously via window.open, so temporarily
-// resize only the Facebook OAuth popup while the call runs.
+// FB.login calls window.open asynchronously inside the SDK, so keep the
+// wrapper active until the Facebook popup opens (or a 10s fallback fires).
 export function loginFacebookWithSizedPopup(
   fb: FbSdk,
   callback: (response: FbLoginResponse) => void,
   options: FbLoginOptions
 ): void {
   const originalOpen = window.open;
+  let restored = false;
+  function restore() {
+    if (restored) return;
+    restored = true;
+    window.open = originalOpen;
+  }
   window.open = function (
     url?: string | URL,
     target?: string,
@@ -73,14 +72,17 @@ export function loginFacebookWithSizedPopup(
         window.screen.availWidth,
         window.screen.availHeight
       );
+      restore();
     }
     return originalOpen.call(window, url, target, features);
   };
   try {
     fb.login(callback, options);
-  } finally {
-    window.open = originalOpen;
+  } catch (error) {
+    restore();
+    throw error;
   }
+  window.setTimeout(restore, 10_000);
 }
 
 declare global {
