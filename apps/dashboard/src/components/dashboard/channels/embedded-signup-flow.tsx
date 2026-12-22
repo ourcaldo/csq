@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { CheckCircle, Warning, WhatsappLogo } from "@phosphor-icons/react";
 import { apiSend } from "@/lib/api-client";
 import {
@@ -125,6 +125,17 @@ export function EmbeddedSignupFlow({
   const attemptRef = useRef(0);
   const autoStartedRef = useRef(false);
   const submittedRef = useRef<string | null>(null);
+  const [flashVisible, setFlashVisible] = useState(false);
+
+  useEffect(() => {
+    if (state.phase !== "error") {
+      setFlashVisible(false);
+      return;
+    }
+    setFlashVisible(true);
+    const t = setTimeout(() => setFlashVisible(false), 3500);
+    return () => clearTimeout(t);
+  }, [state]);
 
   useEffect(() => {
     return () => {
@@ -269,14 +280,6 @@ export function EmbeddedSignupFlow({
     };
   }, [processingCode, processingWabaId, processingPhoneId]);
 
-  function runErrorAction(action: "retry" | "close") {
-    if (action === "retry") {
-      dispatch({ type: "START" });
-    } else {
-      onClose();
-    }
-  }
-
   if (state.phase === "success") {
     const result = state.result;
     const label = result.label || "Saluran WhatsApp";
@@ -339,7 +342,7 @@ export function EmbeddedSignupFlow({
   // Instruction layout copied from Cekat.AI /inboxes/new-inbox.
   return (
     <div className="relative min-h-full bg-slate-50 pb-6">
-      {errorInfo && (
+      {errorInfo && flashVisible && (
         <div
           role="status"
           className="fixed left-1/2 top-4 z-50 flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 items-start gap-3 rounded-lg bg-red-600 px-4 py-3 text-sm text-white shadow-lg"
@@ -354,26 +357,6 @@ export function EmbeddedSignupFlow({
               <p className="mt-1 break-words text-[11px] leading-relaxed text-red-100">
                 {errorInfo.detail}
               </p>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {errorInfo.secondary && (
-              <button
-                type="button"
-                onClick={() => runErrorAction(errorInfo.secondary?.action ?? "close")}
-                className="rounded-md bg-white/15 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/25"
-              >
-                {errorInfo.secondary.label}
-              </button>
-            )}
-            {errorInfo.primary && (
-              <button
-                type="button"
-                onClick={() => runErrorAction(errorInfo.primary?.action ?? "close")}
-                className="rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
-              >
-                {errorInfo.primary.label}
-              </button>
             )}
           </div>
         </div>
