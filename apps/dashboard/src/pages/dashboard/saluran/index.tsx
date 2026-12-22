@@ -254,7 +254,11 @@ export default function SaluranPage({ metaAppId }: { metaAppId: string }) {
 
   function chooseChannel(channel: ConnectChannelKey) {
     setModal(null);
-    void router.push(`/dashboard/saluran/baru?channel=${channel}`);
+    // Keep channel in the Next data request query, not in the visible URL.
+    void router.push(
+      `/dashboard/saluran/baru?channel=${channel}`,
+      "/dashboard/saluran/baru"
+    );
   }
 
   function openSetup(channel: ChannelView) {

@@ -265,8 +265,9 @@ page via SSR.
 
 The add-channel popup only chooses the channel type:
 `WhatsApp Business API (Official)` or `WhatsApp Pribadi`. Selecting either
-option navigates to a separate full page `/dashboard/saluran/baru` with a
-dynamic payload (`channel=whatsapp` or `channel=whatsapp-pribadi`). The
+option navigates to a separate full page `/dashboard/saluran/baru` with the
+channel sent in the Next data request payload (`channel=whatsapp` or
+`channel=whatsapp-pribadi`), so the query does not appear in the browser URL. The
 official flow mirrors Cekat.AI `/inboxes/new-inbox`: a full-page `Petunjuk`
 layout with the WhatsApp icon, five illustrated steps, and no CTA button. The
 Meta Embedded Signup popup opens automatically on arrival (SDK preloaded from

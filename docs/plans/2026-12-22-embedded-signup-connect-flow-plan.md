@@ -399,6 +399,10 @@ Embedded Signup popup now opens automatically on arrival; the Facebook SDK is
 preloaded when the add popup opens. Browser-verified the illustrated page and
 absence of the CTA button.
 
+Follow-up 2026-12-22: `/dashboard/saluran/baru` is the only visible URL. The
+channel type travels in the Next data request payload (`router.push(url, as)`),
+matching Cekat's hidden-query pattern.
+
 ## 7. Explicitly out of scope
 
 - Rebuilding Baileys pairing UI.
