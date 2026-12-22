@@ -161,6 +161,52 @@ try {
   assert.ok(!meta.some((t) => t.metaTemplateId === "9999"), "stale template dropped");
   assert.ok(meta.some((t) => t.metaTemplateId === "8888"), "failed WABA entry preserved");
 
+  // Two WABAs can each own a template with the same name/language; both rows
+  // must survive sync with their own source WABA.
+  const multiWaba = mergeSyncedMetaTemplates(
+    [],
+    new Map([
+      [
+        "WABA_A",
+        [
+          {
+            id: "5001",
+            name: "welcome",
+            language: "id",
+            status: "APPROVED",
+            category: "UTILITY",
+            components: [{ type: "BODY", text: "Halo A" }],
+          },
+        ],
+      ],
+      [
+        "WABA_B",
+        [
+          {
+            id: "5002",
+            name: "welcome",
+            language: "id",
+            status: "PENDING",
+            category: "UTILITY",
+            components: [{ type: "BODY", text: "Halo B" }],
+          },
+        ],
+      ],
+    ])
+  );
+  assert.strictEqual(multiWaba.length, 2, "templates from both WABAs kept");
+  assert.strictEqual(
+    multiWaba.filter((t) => t.metaWabaId === "WABA_A").length,
+    1,
+    "WABA_A template kept"
+  );
+  assert.strictEqual(
+    multiWaba.filter((t) => t.metaWabaId === "WABA_B").length,
+    1,
+    "WABA_B template kept"
+  );
+  assert.notStrictEqual(multiWaba[0].key, multiWaba[1].key, "keys stay unique across WABAs");
+
   const created = await createCloudApiTemplate(config, "WABA_999", {
     name: "konfirmasi_pesanan",
     language: "id",
@@ -202,6 +248,26 @@ try {
       body: "Pesanan Anda sudah diterima.",
     }).success,
     "valid create input accepted"
+  );
+  assert.ok(
+    createMetaTemplateInputSchema.safeParse({
+      channelId: "00000000-0000-4000-8000-000000000001",
+      name: "konfirmasi_pesanan",
+      language: "id",
+      category: "UTILITY",
+      body: "Pesanan Anda sudah diterima.",
+    }).success,
+    "valid create input with target channel accepted"
+  );
+  assert.ok(
+    !createMetaTemplateInputSchema.safeParse({
+      channelId: "not-a-uuid",
+      name: "konfirmasi_pesanan",
+      language: "id",
+      category: "UTILITY",
+      body: "Pesanan Anda sudah diterima.",
+    }).success,
+    "invalid target channel rejected"
   );
   assert.ok(
     !createMetaTemplateInputSchema.safeParse({

@@ -69,16 +69,28 @@ manually; internal templates / quick messages stay.
   when fields are left blank.
 - Campaigns using a synced Meta template may leave the campaign body blank;
   the synced BODY text is used for Baileys/preview.
-- **Create Meta template from dashboard (amendment 2026-12-20)**: the
-  Template Pesan page has a `Tambah Template Meta` form (name, language,
-  category, body) posting to `POST /api/dashboard/templates/meta` (owner,
-  `template.kelola`). The server calls `POST /{wabaId}/message_templates` on
-  the tenant's single connected Cloud API WABA, then runs the normal sync so
-  the new template appears immediately as `PENDING` until Meta approves or
-  rejects it. Body-only templates without `{{variables}}` are accepted; the
-  form rejects variable text because Meta requires sample values for each
-  variable. More than one connected WABA is rejected until a WABA picker
-  exists.
+- **Create Meta template from dashboard (amendment 2026-12-20, extended
+  2026-12-22)**: the Template Pesan page has a `Tambah Template Meta` form
+  (name, language, category, body) posting to
+  `POST /api/dashboard/templates/meta` (owner, `template.kelola`). The form
+  includes a `Saluran / WABA Tujuan` selector populated from connected Cloud
+  API channels with a WABA ID; the request sends `channelId`, and the server
+  calls `POST /{wabaId}/message_templates` on that channel's WABA, then runs
+  the normal sync so the new template appears immediately as `PENDING` until
+  Meta approves or rejects it. Body-only templates without `{{variables}}`
+  are accepted; the form rejects variable text because Meta requires sample
+  values for each variable. A single-WABA tenant defaults to that WABA; a
+  multi-WABA tenant must choose a target.
+- **Sync source visibility (2026-12-22)**: `GET /api/dashboard/templates`
+  returns `metaTargets` (connected Cloud API channels with safe label, WABA
+  ID, phone number, no tokens). Each Meta template card shows its source WABA
+  and channel label, the page has a `Semua WABA` filter, and a Sync Meta
+  response includes per-source results (`sources: [{ channelId, label,
+  wabaId, synced, error? }]`) shown after sync. Sync still pulls
+  `GET /{wabaId}/message_templates` from every connected Cloud API WABA and
+  preserves entries from a WABA whose sync failed. A WABA with zero templates
+  on Meta is reported as `0 template` instead of looking like a silent
+  failure.
 - Not in this amendment: template variable components on create or send,
   buttons/header/media components, and webhook-driven status refresh (Sync
   button refreshes status).

@@ -2,7 +2,11 @@ import { z } from "zod";
 import crypto from "crypto";
 import prisma from "@attcos/core/lib/db";
 import type { Prisma } from "@prisma/client";
-import { cloudApiConfigSchema, type MetaMessageTemplate } from "@attcos/core/types/whatsapp";
+import {
+  cloudApiConfigSchema,
+  type CloudApiConfig,
+  type MetaMessageTemplate,
+} from "@attcos/core/types/whatsapp";
 import { createCloudApiTemplate, listCloudApiTemplates } from "@attcos/core/services/whatsapp";
 
 // Per-tenant message templates, stored in Tenant.settings.messageTemplates
@@ -133,10 +137,67 @@ function qualityScoreText(raw: unknown): string | undefined {
   return parsed.success ? String(parsed.data.score) : undefined;
 }
 
+export type MetaTemplateTarget = {
+  channelId: string;
+  label: string;
+  wabaId: string;
+  phoneNumber: string | null;
+};
+
+type ResolvedMetaTemplateTarget = MetaTemplateTarget & { config: CloudApiConfig };
+
+async function loadMetaTemplateTargets(
+  tenantId: string
+): Promise<ResolvedMetaTemplateTarget[]> {
+  const channels = await prisma.channel.findMany({
+    where: { tenantId, provider: "CLOUD_API", status: "CONNECTED", archivedAt: null },
+    select: { id: true, label: true, phoneNumber: true, config: true, wabaId: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const targets: ResolvedMetaTemplateTarget[] = [];
+  for (const channel of channels) {
+    const cfg = cloudApiConfigSchema.safeParse(channel.config);
+    if (!cfg.success) continue;
+    const wabaId = channel.wabaId ?? cfg.data.businessAccountId;
+    if (!wabaId) continue;
+    targets.push({
+      channelId: channel.id,
+      label: channel.label || channel.id,
+      wabaId,
+      phoneNumber: channel.phoneNumber,
+      config: cfg.data,
+    });
+  }
+  return targets;
+}
+
+// Connected Cloud API channels that can own Meta templates. Safe metadata
+// only; tokens stay server-side.
+export async function listMetaTemplateTargets(
+  tenantId: string
+): Promise<MetaTemplateTarget[]> {
+  const targets = await loadMetaTemplateTargets(tenantId);
+  return targets.map((t) => ({
+    channelId: t.channelId,
+    label: t.label,
+    wabaId: t.wabaId,
+    phoneNumber: t.phoneNumber,
+  }));
+}
+
+export type MetaTemplateSyncSource = {
+  channelId: string;
+  label: string;
+  wabaId: string | null;
+  synced: number;
+  error?: string;
+};
+
 export type MetaTemplateSyncResult = {
   synced: number;
   wabaCount: number;
   errors: string[];
+  sources: MetaTemplateSyncSource[];
 };
 
 export const createMetaTemplateInputSchema = z.object({
@@ -149,44 +210,51 @@ export const createMetaTemplateInputSchema = z.object({
   language: z.string().trim().min(2).max(16).default("id"),
   category: z.enum(["UTILITY", "MARKETING", "AUTHENTICATION"]),
   body: z.string().trim().min(1).max(1024),
+  // Target connected Cloud API channel; required when the tenant has more
+  // than one WABA, optional for a single-WABA tenant.
+  channelId: z.string().uuid().optional(),
 });
 export type CreateMetaTemplateInput = z.infer<typeof createMetaTemplateInputSchema>;
 
-// Create a Meta template on the tenant's connected WABA, then sync so the
+// Create a Meta template on a chosen connected WABA, then sync so the
 // PENDING row appears in Template Pesan immediately. Body-only templates for
 // now; templates with {{variables}} are rejected here until parameter input
 // is built (Meta requires example values for variables).
 export async function createMetaTemplate(
   tenantId: string,
   input: CreateMetaTemplateInput
-): Promise<{ id: string; status: string | null; name: string; language: string; category: string }> {
+): Promise<{
+  id: string;
+  status: string | null;
+  name: string;
+  language: string;
+  category: string;
+  channelId: string;
+  wabaId: string;
+}> {
   if (input.body.includes("{{")) {
     throw new Error(
       "Template dengan variabel {{1}} belum didukung di form ini. Buat di WhatsApp Manager."
     );
   }
-  const channels = await prisma.channel.findMany({
-    where: { tenantId, provider: "CLOUD_API", status: "CONNECTED", archivedAt: null },
-    select: { id: true, label: true, config: true, wabaId: true },
-  });
-  const targets = new Map<string, { config: ReturnType<typeof cloudApiConfigSchema.parse>; label: string }>();
-  for (const channel of channels) {
-    const cfg = cloudApiConfigSchema.safeParse(channel.config);
-    if (!cfg.success) continue;
-    const wabaId = channel.wabaId ?? cfg.data.businessAccountId;
-    if (!wabaId) continue;
-    if (!targets.has(wabaId)) {
-      targets.set(wabaId, { config: cfg.data, label: channel.label || channel.id });
-    }
-  }
-  if (targets.size === 0) {
+  const targets = await loadMetaTemplateTargets(tenantId);
+  if (targets.length === 0) {
     throw new Error("Belum ada saluran Cloud API dengan WABA ID. Isi WABA ID di Saluran dulu.");
   }
-  if (targets.size > 1) {
-    throw new Error("Ada lebih dari satu WABA terhubung. Fitur ini belum memilih WABA tujuan.");
+  let target: ResolvedMetaTemplateTarget | undefined;
+  if (input.channelId) {
+    target = targets.find((t) => t.channelId === input.channelId);
+    if (!target) {
+      throw new Error("Saluran Cloud API tujuan tidak ditemukan atau tidak terhubung.");
+    }
+  } else {
+    const uniqueWabaIds = new Set(targets.map((t) => t.wabaId));
+    if (uniqueWabaIds.size > 1) {
+      throw new Error("Ada lebih dari satu WABA terhubung. Pilih saluran/WABA tujuan.");
+    }
+    target = targets[0];
   }
-  const [wabaId, target] = [...targets.entries()][0];
-  const created = await createCloudApiTemplate(target.config, wabaId, {
+  const created = await createCloudApiTemplate(target.config, target.wabaId, {
     name: input.name,
     language: input.language,
     category: input.category,
@@ -199,6 +267,8 @@ export async function createMetaTemplate(
     name: input.name,
     language: input.language,
     category: input.category,
+    channelId: target.channelId,
+    wabaId: target.wabaId,
   };
 }
 
@@ -215,33 +285,60 @@ export async function syncMetaTemplates(tenantId: string): Promise<MetaTemplateS
       archivedAt: null,
     },
     select: { id: true, label: true, config: true, wabaId: true },
+    orderBy: { createdAt: "asc" },
   });
   if (channels.length === 0) {
     throw new Error("Belum ada saluran WhatsApp Cloud API yang terhubung.");
   }
 
-  const fetchedByWaba = new Map<string, MetaMessageTemplate[]>();
-  const seenWaba = new Set<string>();
+  const sources: MetaTemplateSyncSource[] = [];
   const errors: string[] = [];
+  const wabaTargets = new Map<
+    string,
+    { channelId: string; label: string; config: CloudApiConfig }
+  >();
   for (const channel of channels) {
+    const label = channel.label || channel.id;
     const cfg = cloudApiConfigSchema.safeParse(channel.config);
     if (!cfg.success) {
-      errors.push(`${channel.label || channel.id}: konfigurasi Cloud API tidak valid`);
+      const msg = "konfigurasi Cloud API tidak valid";
+      errors.push(`${label}: ${msg}`);
+      sources.push({ channelId: channel.id, label, wabaId: null, synced: 0, error: msg });
       continue;
     }
     const wabaId = channel.wabaId ?? cfg.data.businessAccountId;
     if (!wabaId) {
-      errors.push(`${channel.label || channel.id}: WABA ID belum diisi`);
+      const msg = "WABA ID belum diisi";
+      errors.push(`${label}: ${msg}`);
+      sources.push({ channelId: channel.id, label, wabaId: null, synced: 0, error: msg });
       continue;
     }
-    if (seenWaba.has(wabaId)) continue;
-    seenWaba.add(wabaId);
+    if (!wabaTargets.has(wabaId)) {
+      wabaTargets.set(wabaId, { channelId: channel.id, label, config: cfg.data });
+    }
+  }
+
+  const fetchedByWaba = new Map<string, MetaMessageTemplate[]>();
+  for (const [wabaId, target] of wabaTargets) {
     try {
-      fetchedByWaba.set(wabaId, await listCloudApiTemplates(cfg.data, wabaId));
+      const templates = await listCloudApiTemplates(target.config, wabaId);
+      fetchedByWaba.set(wabaId, templates);
+      sources.push({
+        channelId: target.channelId,
+        label: target.label,
+        wabaId,
+        synced: templates.length,
+      });
     } catch (err) {
-      errors.push(
-        `${channel.label || channel.id}: ${err instanceof Error ? err.message : "gagal sync"}`
-      );
+      const msg = err instanceof Error ? err.message : "gagal sync";
+      errors.push(`${target.label}: ${msg}`);
+      sources.push({
+        channelId: target.channelId,
+        label: target.label,
+        wabaId,
+        synced: 0,
+        error: msg,
+      });
     }
   }
   if (fetchedByWaba.size === 0) {
@@ -250,13 +347,13 @@ export async function syncMetaTemplates(tenantId: string): Promise<MetaTemplateS
 
   const existing = await listTemplates(tenantId);
   const failedWaba = new Set(
-    [...seenWaba].filter((wabaId) => !fetchedByWaba.has(wabaId))
+    [...wabaTargets.keys()].filter((wabaId) => !fetchedByWaba.has(wabaId))
   );
   const merged = mergeSyncedMetaTemplates(existing, fetchedByWaba, failedWaba);
   await saveTemplates(tenantId, merged);
   let synced = 0;
   for (const templates of fetchedByWaba.values()) synced += templates.length;
-  return { synced, wabaCount: fetchedByWaba.size, errors };
+  return { synced, wabaCount: fetchedByWaba.size, errors, sources };
 }
 
 // Pure merge used by syncMetaTemplates: ATTCos quick messages are preserved,
@@ -273,20 +370,23 @@ export function mergeSyncedMetaTemplates(
   const nextMeta: MessageTemplate[] = existingMeta.filter(
     (t) => !!t.metaWabaId && failedWaba.has(t.metaWabaId)
   );
+  // Match per WABA: two WABAs can own templates with the same name/language
+  // (and potentially overlapping ids), and both rows must stay independent.
   const byTemplateId = new Map(
     existingMeta
       .filter((t) => !!t.metaTemplateId)
-      .map((t) => [t.metaTemplateId, t] as const)
+      .map((t) => [`${t.metaWabaId ?? ""}\0${t.metaTemplateId}`, t] as const)
   );
   const byNameLang = new Map(
     existingMeta
       .filter((t) => !t.metaTemplateId && t.metaName && t.metaLanguage)
-      .map((t) => [`${t.metaName}\0${t.metaLanguage}`, t] as const)
+      .map((t) => [`${t.metaWabaId ?? ""}\0${t.metaName}\0${t.metaLanguage}`, t] as const)
   );
   for (const [wabaId, templates] of fetchedByWaba) {
     for (const mt of templates) {
       const prev =
-        byTemplateId.get(mt.id) ?? byNameLang.get(`${mt.name}\0${mt.language}`);
+        byTemplateId.get(`${wabaId}\0${mt.id}`) ??
+        byNameLang.get(`${wabaId}\0${mt.name}\0${mt.language}`);
       const generatedKey = `meta_${mt.id}`.replace(/[^a-z0-9_]/gi, "_").toLowerCase().slice(0, 40);
       nextMeta.push({
         id: prev?.id ?? crypto.randomUUID(),

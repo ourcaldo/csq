@@ -21,7 +21,10 @@ import {
 import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend, ApiError } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import type { MessageTemplate } from "@attcos/core/lib/message-templates";
+import type {
+  MessageTemplate,
+  MetaTemplateTarget,
+} from "@attcos/core/lib/message-templates";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
 import { cn } from "@attcos/ui/lib/utils";
@@ -34,8 +37,24 @@ import { cn } from "@attcos/ui/lib/utils";
 // notice. Wired to the existing /api/dashboard/templates routes.
 
 type SystemKey = { key: string; label: string; description: string };
-type ListResult = { items: MessageTemplate[]; systemKeys: SystemKey[] };
-type SyncResult = { synced: number; wabaCount: number; errors: string[] };
+type ListResult = {
+  items: MessageTemplate[];
+  systemKeys: SystemKey[];
+  metaTargets: MetaTemplateTarget[];
+};
+type SyncSource = {
+  channelId: string;
+  label: string;
+  wabaId: string | null;
+  synced: number;
+  error?: string;
+};
+type SyncResult = {
+  synced: number;
+  wabaCount: number;
+  errors: string[];
+  sources: SyncSource[];
+};
 
 function metaStatusTone(status?: string): string {
   if (status === "APPROVED") return "border-green-200/70 bg-green-50 text-green-700";
@@ -56,24 +75,45 @@ export default function TemplatesPage() {
   const { data, loading, error, refresh } = useApi<ListResult>("/api/dashboard/templates");
   const templates = useMemo(() => data?.items ?? [], [data]);
   const systemKeys = data?.systemKeys ?? [];
+  const metaTargets = useMemo(() => data?.metaTargets ?? [], [data]);
+  const wabaLabels = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const target of metaTargets) {
+      const prev = map.get(target.wabaId);
+      map.set(target.wabaId, prev ? `${prev}, ${target.label}` : target.label);
+    }
+    for (const t of templates) {
+      if (t.kind === "META" && t.metaWabaId && !map.has(t.metaWabaId)) {
+        map.set(t.metaWabaId, "");
+      }
+    }
+    return map;
+  }, [metaTargets, templates]);
+  const wabaOptions = useMemo(
+    () => [...wabaLabels.entries()].map(([wabaId, label]) => ({ wabaId, label })),
+    [wabaLabels]
+  );
 
   // ── View state ──
   const [kindFilter, setKindFilter] = useState<"ALL" | "ATTCos" | "META">("ALL");
+  const [wabaFilter, setWabaFilter] = useState("all");
   const [search, setSearch] = useState("");
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return templates.filter((t) => {
       const okKind = kindFilter === "ALL" || t.kind === kindFilter;
+      const okWaba =
+        wabaFilter === "all" || (t.kind === "META" && t.metaWabaId === wabaFilter);
       const okQ =
         !q ||
         t.label.toLowerCase().includes(q) ||
         t.key.toLowerCase().includes(q) ||
         (t.body ?? "").toLowerCase().includes(q) ||
         (t.metaName ?? "").toLowerCase().includes(q);
-      return okKind && okQ;
+      return okKind && okWaba && okQ;
     });
-  }, [templates, kindFilter, search]);
+  }, [templates, kindFilter, wabaFilter, search]);
 
   const stats = {
     total: templates.length,
@@ -88,10 +128,12 @@ export default function TemplatesPage() {
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncReport, setSyncReport] = useState<SyncResult | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Meta create-template drawer state
   const [metaOpen, setMetaOpen] = useState(false);
+  const [metaChannelId, setMetaChannelId] = useState("");
   const [metaName, setMetaName] = useState("");
   const [metaLanguage, setMetaLanguage] = useState("id");
   const [metaCategory, setMetaCategory] = useState<"UTILITY" | "MARKETING" | "AUTHENTICATION">("UTILITY");
@@ -107,13 +149,14 @@ export default function TemplatesPage() {
   async function syncMeta() {
     setSyncing(true);
     setSyncError(null);
+    setSyncReport(null);
     try {
       const result = await apiSend<SyncResult>("/api/dashboard/templates/sync", "POST");
+      setSyncReport(result);
       refresh();
-      showToast(`Template Meta disinkronkan (${result.synced} template)`);
-      if (result.errors.length > 0) {
-        setSyncError(result.errors.join("; "));
-      }
+      showToast(
+        `Template Meta disinkronkan (${result.synced} template dari ${result.wabaCount} WABA)`
+      );
     } catch (e) {
       setSyncError(errMsg(e, "Gagal sinkron template Meta."));
     } finally {
@@ -235,6 +278,7 @@ export default function TemplatesPage() {
   }
 
   function openMetaForm() {
+    setMetaChannelId(metaTargets.length === 1 ? metaTargets[0].channelId : "");
     setMetaName("");
     setMetaLanguage("id");
     setMetaCategory("UTILITY");
@@ -252,6 +296,14 @@ export default function TemplatesPage() {
   async function onCreateMeta(e: FormEvent) {
     e.preventDefault();
     setMetaError(null);
+    if (!metaChannelId) {
+      setMetaError(
+        metaTargets.length === 0
+          ? "Belum ada saluran Cloud API terhubung dengan WABA ID."
+          : "Pilih saluran/WABA tujuan."
+      );
+      return;
+    }
     const name = metaName.trim();
     if (!/^[a-z0-9_]+$/.test(name)) {
       setMetaError("Nama template hanya boleh huruf kecil, angka, dan underscore (_).");
@@ -265,9 +317,11 @@ export default function TemplatesPage() {
       setMetaError("Variabel {{1}} belum didukung di form ini. Buat di WhatsApp Manager.");
       return;
     }
+    const target = metaTargets.find((t) => t.channelId === metaChannelId);
     setMetaBusy(true);
     try {
       await apiSend("/api/dashboard/templates/meta", "POST", {
+        channelId: metaChannelId,
         name,
         language: metaLanguage,
         category: metaCategory,
@@ -275,7 +329,9 @@ export default function TemplatesPage() {
       });
       setMetaOpen(false);
       refresh();
-      showToast("Template Meta dikirim ke Meta (menunggu persetujuan)");
+      showToast(
+        `Template Meta dikirim ke ${target?.label ?? "Meta"} (menunggu persetujuan)`
+      );
     } catch (e) {
       setMetaError(errMsg(e, "Gagal membuat template Meta."));
     } finally {
@@ -327,6 +383,33 @@ export default function TemplatesPage() {
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-800">
           {syncError}
         </p>
+      )}
+      {syncReport && (
+        <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-xs">
+          <p className="font-semibold text-slate-800">
+            Hasil sync Meta: {syncReport.synced} template dari {syncReport.wabaCount} WABA
+          </p>
+          <ul className="mt-2 space-y-1">
+            {syncReport.sources.map((source) => (
+              <li
+                key={source.channelId}
+                className="flex flex-wrap items-center gap-1.5 text-slate-600"
+              >
+                <span className="font-medium text-slate-800">{source.label}</span>
+                {source.wabaId && (
+                  <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[10px] text-slate-500">
+                    WABA {source.wabaId}
+                  </code>
+                )}
+                {source.error ? (
+                  <span className="text-red-600">Gagal: {source.error}</span>
+                ) : (
+                  <span>{source.synced} template</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {loading && <LoadingSkeleton rows={3} />}
 
@@ -389,17 +472,36 @@ export default function TemplatesPage() {
                 </button>
               ))}
             </div>
-            <div className="relative w-full sm:w-64">
-              <MagnifyingGlass
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama, key, atau isi..."
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
-              />
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+              {wabaOptions.length > 0 && (
+                <select
+                  value={wabaFilter}
+                  onChange={(e) => setWabaFilter(e.target.value)}
+                  aria-label="Filter sumber WABA"
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs text-slate-700 focus:border-slate-400 focus:bg-white focus:outline-none sm:w-56"
+                >
+                  <option value="all">Semua WABA</option>
+                  {wabaOptions.map((option) => (
+                    <option key={option.wabaId} value={option.wabaId}>
+                      {option.label
+                        ? `${option.label} (${option.wabaId})`
+                        : `WABA ${option.wabaId}`}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div className="relative w-full sm:w-64">
+                <MagnifyingGlass
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari nama, key, atau isi..."
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+                />
+              </div>
             </div>
           </div>
 
@@ -422,6 +524,7 @@ export default function TemplatesPage() {
             {filtered.map((t) => {
               const sys = systemKeys.find((k) => k.key === t.key);
               const isMeta = t.kind === "META";
+              const sourceLabel = t.metaWabaId ? wabaLabels.get(t.metaWabaId) ?? "" : "";
               return (
                 <div
                   key={t.id}
@@ -479,9 +582,19 @@ export default function TemplatesPage() {
                         {t.metaName ?? "-"}
                       </code>
                       {t.metaCategory && (
-                        <span className="mt-1 text-[10px] font-medium uppercase tracking-wide text-blue-600">
+                        <span className="mt-1 block text-[10px] font-medium uppercase tracking-wide text-blue-600">
                           {t.metaCategory}
                         </span>
+                      )}
+                      {(sourceLabel || t.metaWabaId) && (
+                        <p className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-blue-700/80">
+                          {sourceLabel && <span>{sourceLabel}</span>}
+                          {t.metaWabaId && (
+                            <code className="rounded bg-white px-1 py-0.5 font-mono text-[10px] text-blue-700">
+                              WABA {t.metaWabaId}
+                            </code>
+                          )}
+                        </p>
                       )}
                       {t.metaRejectedReason && t.metaRejectedReason !== "NONE" && (
                         <p className="mt-2 rounded bg-red-50 p-2 text-[11px] text-red-700">
@@ -666,6 +779,38 @@ export default function TemplatesPage() {
 
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
+                Saluran / WABA Tujuan
+              </label>
+              {metaTargets.length === 0 ? (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  Belum ada saluran WhatsApp Cloud API terhubung dengan WABA ID. Hubungkan
+                  saluran dulu di halaman Saluran.
+                </p>
+              ) : (
+                <select
+                  required
+                  value={metaChannelId}
+                  onChange={(e) => setMetaChannelId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="" disabled>
+                    Pilih saluran / WABA...
+                  </option>
+                  {metaTargets.map((target) => (
+                    <option key={target.channelId} value={target.channelId}>
+                      {target.label} - WABA {target.wabaId}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <p className="mt-1 text-[11px] text-slate-500">
+                Template dibuat di WABA milik saluran yang dipilih. Template dari WABA lain
+                tidak otomatis ikut terbuat.
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
                 Nama Template
               </label>
               <input
@@ -755,7 +900,7 @@ export default function TemplatesPage() {
             </button>
             <button
               type="submit"
-              disabled={metaBusy}
+              disabled={metaBusy || metaTargets.length === 0}
               className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-green-700 disabled:opacity-50"
             >
               <CheckCircle size={14} /> {metaBusy ? "Mengirim..." : "Kirim ke Meta"}

@@ -6,11 +6,13 @@ import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import { requireTenant, respondError } from "@attcos/core/lib/queries";
 import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import {
+  listMetaTemplateTargets,
   listTemplates,
   saveTemplates,
   messageTemplateSchema,
   SYSTEM_TEMPLATE_KEYS,
   type MessageTemplate,
+  type MetaTemplateTarget,
 } from "@attcos/core/lib/message-templates";
 import crypto from "crypto";
 
@@ -24,6 +26,7 @@ import crypto from "crypto";
 type ListResult = {
   items: MessageTemplate[];
   systemKeys: typeof SYSTEM_TEMPLATE_KEYS;
+  metaTargets: MetaTemplateTarget[];
 };
 
 export default async function handler(
@@ -36,10 +39,13 @@ export default async function handler(
 
   return withTenantContext(tenantId, async () => {
     if (req.method === "GET") {
-      const items = await listTemplates(tenantId);
+      const [items, metaTargets] = await Promise.all([
+        listTemplates(tenantId),
+        listMetaTemplateTargets(tenantId),
+      ]);
       return res
         .status(200)
-        .json(apiOk({ items, systemKeys: SYSTEM_TEMPLATE_KEYS }));
+        .json(apiOk({ items, systemKeys: SYSTEM_TEMPLATE_KEYS, metaTargets }));
     }
 
     if (!requirePermission(session, "template.kelola")) {
@@ -61,9 +67,10 @@ export default async function handler(
       const metaEntries = existing.filter((t) => t.kind === "META");
       const next = [...incomingAttcos, ...metaEntries];
       await saveTemplates(tenantId, next);
+      const metaTargets = await listMetaTemplateTargets(tenantId);
       return res
         .status(200)
-        .json(apiOk({ items: next, systemKeys: SYSTEM_TEMPLATE_KEYS }));
+        .json(apiOk({ items: next, systemKeys: SYSTEM_TEMPLATE_KEYS, metaTargets }));
     }
 
     if (req.method === "POST") {
@@ -115,9 +122,10 @@ export default async function handler(
       }
       const next = existing.filter((t) => t.id !== id);
       await saveTemplates(tenantId, next);
+      const metaTargets = await listMetaTemplateTargets(tenantId);
       return res
         .status(200)
-        .json(apiOk({ items: next, systemKeys: SYSTEM_TEMPLATE_KEYS }));
+        .json(apiOk({ items: next, systemKeys: SYSTEM_TEMPLATE_KEYS, metaTargets }));
     }
 
     return respondError(res, "VALIDATION_ERROR", "Metode tidak didukung.");

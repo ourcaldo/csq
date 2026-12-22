@@ -17,6 +17,8 @@ type CreatedResult = {
   name: string;
   language: string;
   category: string;
+  channelId: string;
+  wabaId: string;
 };
 
 export default async function handler(
