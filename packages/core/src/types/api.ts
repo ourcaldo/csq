@@ -3,10 +3,15 @@
 // success:false → error present, data absent (exception: approval-required
 //   responses carry data alongside success:false - see APPROVAL_REQUIRED).
 
+export type ApiErrorDetails = {
+  stage?: string;
+  retryable?: boolean;
+};
+
 export type ApiResponse<T = unknown> = {
   success: boolean;
   data?: T;
-  error?: { code: ErrorCode; message: string };
+  error?: { code: ErrorCode; message: string; details?: ApiErrorDetails };
 };
 
 // Consolidated error codes (SDD §5.2 / §6.6). METHOD_NOT_ALLOWED and
@@ -52,6 +57,13 @@ export function apiOk<T>(data: T): ApiResponse<T> {
   return { success: true, data };
 }
 
-export function apiError(code: ErrorCode, message: string): ApiResponse<never> {
-  return { success: false, error: { code, message } };
+export function apiError(
+  code: ErrorCode,
+  message: string,
+  details?: ApiErrorDetails
+): ApiResponse<never> {
+  return {
+    success: false,
+    error: { code, message, ...(details ? { details } : {}) },
+  };
 }

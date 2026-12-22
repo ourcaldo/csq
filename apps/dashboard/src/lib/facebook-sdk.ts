@@ -86,3 +86,30 @@ export const embeddedSignupEventSchema = z.object({
     .optional(),
 });
 export type EmbeddedSignupEvent = z.infer<typeof embeddedSignupEventSchema>;
+
+export function isFacebookMessageOrigin(origin: string): boolean {
+  try {
+    const url = new URL(origin);
+    return (
+      url.protocol === "https:" &&
+      (url.hostname === "facebook.com" || url.hostname.endsWith(".facebook.com"))
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Meta posts the session info as a JSON string in event.data. Accept an
+// already-parsed object too, but always validate the shape with Zod.
+export function parseEmbeddedSignupMessage(data: unknown): EmbeddedSignupEvent | null {
+  let raw: unknown = data;
+  if (typeof data === "string") {
+    try {
+      raw = JSON.parse(data);
+    } catch {
+      return null;
+    }
+  }
+  const parsed = embeddedSignupEventSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}

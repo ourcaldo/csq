@@ -5,14 +5,16 @@
 // to a typed local via annotation (res.json() is `any` from lib.dom), then the
 // success/data fields are checked before returning data. On failure an ApiError
 // carrying the server's error code + message is thrown.
-import type { ApiResponse } from "@attcos/core/types/api";
+import type { ApiErrorDetails, ApiResponse } from "@attcos/core/types/api";
 
 export class ApiError extends Error {
   code: string;
-  constructor(code: string, message: string) {
+  details?: ApiErrorDetails;
+  constructor(code: string, message: string, details?: ApiErrorDetails) {
     super(message);
     this.name = "ApiError";
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -33,7 +35,8 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   if (!body.success || body.data === undefined) {
     throw new ApiError(
       body.error?.code ?? "INTERNAL_ERROR",
-      body.error?.message ?? "Gagal memuat data."
+      body.error?.message ?? "Gagal memuat data.",
+      body.error?.details
     );
   }
   return body.data;

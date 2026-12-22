@@ -259,3 +259,44 @@ channels uses the platform `META_APP_SECRET` env on the API service, not a
 per-channel secret. Manual credential paste remains as a fallback for tenants
 connecting their own Meta app. `META_APP_ID` and
 `META_EMBEDDED_SIGNUP_CONFIG_ID` are passed to the Saluran page via SSR.
+
+## Amendment 2026-12-22: Embedded Signup flow hardening
+
+The add-channel popup now drives a payload-selected instruction screen
+(`channel=whatsapp`, `connect-flow-config.ts`) and an explicit flow state
+machine (`embedded-signup-flow.ts`): instruction, opening popup, waiting for
+Meta, processing, success, error. While the Meta popup or backend request is
+active the modal is locked: X, backdrop click, Escape, Kembali, and underlying
+fields are blocked. A deliberate cancel action requires confirmation; during
+processing no cancel is allowed. Success reuses the existing Pengaturan
+Saluran modal for label and agent edits.
+
+Meta postMessage handling now uses an HTTPS `facebook.com` / `*.facebook.com`
+origin check, accepts string or object payloads, and handles the documented
+outcomes separately:
+- `FINISH` with `waba_id`, `phone_number_id`, and the `FB.login` code proceeds.
+- `FINISH` with assets but no code (popup closed on the final screen without
+  clicking Finish) shows the missing-code retry state, not success or cancel.
+- Missing `phone_number_id` shows the missing-phone state.
+- `FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING` shows the unsupported business-app
+  state with manual fallback.
+- `CANCEL` and `ERROR` show distinct error states.
+- Code and session info may arrive in either order; duplicate events after
+  processing are ignored, and retry starts a fresh attempt.
+
+Backend reliability:
+- `ApiResponse.error.details` carries optional `{ stage, retryable }` metadata.
+  Embedded Signup stages are `token_exchange`, `phone_lookup`,
+  `webhook_subscribe`, `phone_register`, and `channel_save`.
+- `onboardEmbeddedSignup` retries transient 5xx, 429, and network failures up
+  to 3 attempts for post-exchange calls only. Token exchange is never retried.
+- Embedded Signup connect checks the phone number before calling Meta: an
+  already-connected same-tenant Embedded Signup channel returns success
+  idempotently (lost-response retry), a same-tenant duplicate returns a
+  workspace-specific message, and a cross-tenant duplicate returns the
+  existing workspace-other message.
+- `ConnectResult` includes safe summary fields (`label`, `phoneNumber`,
+  `wabaId`, `externalId`, `agentId`) for the success screen. No secrets leave
+  the server.
+- Self-checks: `npm run check:embedded-signup` and
+  `npm run check:embedded-signup-flow`.

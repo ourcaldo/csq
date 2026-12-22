@@ -305,6 +305,24 @@ export type EmbeddedSignupOnboardResult = {
   pin: string;
 };
 
+export type EmbeddedSignupStage =
+  | "token_exchange"
+  | "phone_lookup"
+  | "webhook_subscribe"
+  | "phone_register";
+
+export class EmbeddedSignupError extends Error {
+  stage: EmbeddedSignupStage;
+  retryable: boolean;
+
+  constructor(stage: EmbeddedSignupStage, message: string, retryable = false) {
+    super(message);
+    this.name = "EmbeddedSignupError";
+    this.stage = stage;
+    this.retryable = retryable;
+  }
+}
+
 const graphErrorSchema = z.object({
   error: z.object({
     message: z.string().optional(),
@@ -326,18 +344,62 @@ async function graphJson(res: Response): Promise<unknown> {
   }
 }
 
+const GRAPH_RETRY_ATTEMPTS = 3;
+const GRAPH_RETRY_BASE_MS = 200;
+
+function isTransientGraphStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+function waitBeforeRetry(attempt: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, GRAPH_RETRY_BASE_MS * attempt));
+}
+
+// Post-exchange Graph calls use the already-issued business token, so a
+// transient 5xx/429/network failure can be retried with the same PIN. The
+// token exchange itself is never retried: the code is one-time.
 async function graphCall(
   url: string,
   init: RequestInit,
-  unreachableMessage: string
-): Promise<{ res: Response; json: unknown }> {
-  let res: Response;
-  try {
-    res = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
-  } catch {
-    throw new Error(unreachableMessage);
+  options: {
+    stage: EmbeddedSignupStage;
+    unreachableMessage: string;
+    retryTransient: boolean;
   }
-  return { res, json: await graphJson(res) };
+): Promise<{ res: Response; json: unknown }> {
+  const attempts = options.retryTransient ? GRAPH_RETRY_ATTEMPTS : 1;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
+    } catch {
+      if (attempt < attempts) {
+        await waitBeforeRetry(attempt);
+        continue;
+      }
+      throw new EmbeddedSignupError(
+        options.stage,
+        options.unreachableMessage,
+        options.retryTransient
+      );
+    }
+    const json = await graphJson(res);
+    if (res.ok) return { res, json };
+    if (
+      options.retryTransient &&
+      isTransientGraphStatus(res.status) &&
+      attempt < attempts
+    ) {
+      await waitBeforeRetry(attempt);
+      continue;
+    }
+    return { res, json };
+  }
+  throw new EmbeddedSignupError(
+    options.stage,
+    options.unreachableMessage,
+    options.retryTransient
+  );
 }
 
 export async function onboardEmbeddedSignup(
@@ -350,21 +412,31 @@ export async function onboardEmbeddedSignup(
   const tokenCall = await graphCall(
     tokenUrl.toString(),
     { method: "GET" },
-    "Tidak dapat menghubungi Meta untuk menukar kode Embedded Signup."
+    {
+      stage: "token_exchange",
+      unreachableMessage: "Tidak dapat menghubungi Meta untuk menukar kode Embedded Signup.",
+      retryTransient: false,
+    }
   );
   if (!tokenCall.res.ok) {
-    throw new Error(
+    throw new EmbeddedSignupError(
+      "token_exchange",
       `Penukaran kode Embedded Signup gagal (${tokenCall.res.status}): ${metaErrorMessage(
         tokenCall.json,
         "Kode tidak valid atau kedaluwarsa."
-      )}`
+      )}`,
+      false
     );
   }
   const tokenParsed = z
     .object({ access_token: z.string().min(1) })
     .safeParse(tokenCall.json);
   if (!tokenParsed.success) {
-    throw new Error("Respon token Meta tidak dikenal.");
+    throw new EmbeddedSignupError(
+      "token_exchange",
+      "Respon token Meta tidak dikenal.",
+      false
+    );
   }
   const token = tokenParsed.data.access_token;
   const pin =
@@ -378,14 +450,20 @@ export async function onboardEmbeddedSignup(
   const phonesCall = await graphCall(
     phonesUrl.toString(),
     { headers: { Authorization: `Bearer ${token}` } },
-    "Tidak dapat menghubungi Meta untuk memeriksa nomor WhatsApp."
+    {
+      stage: "phone_lookup",
+      unreachableMessage: "Tidak dapat menghubungi Meta untuk memeriksa nomor WhatsApp.",
+      retryTransient: true,
+    }
   );
   if (!phonesCall.res.ok) {
-    throw new Error(
+    throw new EmbeddedSignupError(
+      "phone_lookup",
       `Verifikasi nomor Meta gagal (${phonesCall.res.status}): ${metaErrorMessage(
         phonesCall.json,
         "WABA tidak dapat dibaca."
-      )}`
+      )}`,
+      isTransientGraphStatus(phonesCall.res.status)
     );
   }
   const phonesParsed = z
@@ -399,11 +477,19 @@ export async function onboardEmbeddedSignup(
     })
     .safeParse(phonesCall.json);
   if (!phonesParsed.success) {
-    throw new Error("Respon daftar nomor Meta tidak dikenal.");
+    throw new EmbeddedSignupError(
+      "phone_lookup",
+      "Respon daftar nomor Meta tidak dikenal.",
+      false
+    );
   }
   const phone = phonesParsed.data.data.find((p) => p.id === input.phoneNumberId);
   if (!phone) {
-    throw new Error("Nomor WhatsApp tidak ditemukan di WABA hasil Embedded Signup.");
+    throw new EmbeddedSignupError(
+      "phone_lookup",
+      "Nomor WhatsApp tidak ditemukan di WABA hasil Embedded Signup.",
+      false
+    );
   }
 
   const subscribeCall = await graphCall(
@@ -416,21 +502,31 @@ export async function onboardEmbeddedSignup(
       },
       body: JSON.stringify({}),
     },
-    "Tidak dapat menghubungi Meta untuk berlangganan webhook."
+    {
+      stage: "webhook_subscribe",
+      unreachableMessage: "Tidak dapat menghubungi Meta untuk berlangganan webhook.",
+      retryTransient: true,
+    }
   );
   if (!subscribeCall.res.ok) {
-    throw new Error(
+    throw new EmbeddedSignupError(
+      "webhook_subscribe",
       `Gagal berlangganan webhook Meta (${subscribeCall.res.status}): ${metaErrorMessage(
         subscribeCall.json,
         "Langganan webhook ditolak."
-      )}`
+      )}`,
+      isTransientGraphStatus(subscribeCall.res.status)
     );
   }
   const subscribeParsed = z
     .object({ success: z.boolean().optional() })
     .safeParse(subscribeCall.json);
   if (subscribeParsed.success && subscribeParsed.data.success === false) {
-    throw new Error("Meta menolak langganan webhook untuk WABA ini.");
+    throw new EmbeddedSignupError(
+      "webhook_subscribe",
+      "Meta menolak langganan webhook untuk WABA ini.",
+      false
+    );
   }
 
   const registerCall = await graphCall(
@@ -443,14 +539,20 @@ export async function onboardEmbeddedSignup(
       },
       body: JSON.stringify({ messaging_product: "whatsapp", pin }),
     },
-    "Tidak dapat menghubungi Meta untuk mendaftarkan nomor WhatsApp."
+    {
+      stage: "phone_register",
+      unreachableMessage: "Tidak dapat menghubungi Meta untuk mendaftarkan nomor WhatsApp.",
+      retryTransient: true,
+    }
   );
   if (!registerCall.res.ok) {
-    throw new Error(
+    throw new EmbeddedSignupError(
+      "phone_register",
       `Registrasi nomor Meta gagal (${registerCall.res.status}): ${metaErrorMessage(
         registerCall.json,
         "Nomor gagal didaftarkan."
-      )}`
+      )}`,
+      isTransientGraphStatus(registerCall.res.status)
     );
   }
 

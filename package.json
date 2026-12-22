@@ -27,6 +27,7 @@
     "check:openapi": "tsx scripts/self-check-openapi.ts",
     "check:meta-templates": "tsx scripts/self-check-meta-templates.ts",
     "check:embedded-signup": "tsx scripts/self-check-embedded-signup.ts",
+    "check:embedded-signup-flow": "tsx scripts/self-check-embedded-signup-flow.ts",
     "check:alerts": "tsx scripts/alert-check.ts",
     "check:kpi": "tsx scripts/self-check-kpi.ts",
     "check:vision": "tsx scripts/self-check-vision.ts",

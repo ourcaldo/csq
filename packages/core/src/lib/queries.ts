@@ -1,6 +1,6 @@
 import type { NextApiResponse } from "next";
 import type { Session } from "next-auth";
-import { apiError, type ErrorCode } from "@attcos/core/types/api";
+import { apiError, type ApiErrorDetails, type ErrorCode } from "@attcos/core/types/api";
 
 // Tenant is NEVER read from the request body/query - always from the session.
 // Called after getAuthSession has confirmed a session exists. A missing
@@ -49,9 +49,10 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
 export function respondError(
   res: NextApiResponse,
   code: ErrorCode,
-  message: string
+  message: string,
+  details?: ApiErrorDetails
 ): void {
-  res.status(HTTP_STATUS[code]).json(apiError(code, message));
+  res.status(HTTP_STATUS[code]).json(apiError(code, message, details));
 }
 
 // Parse a query param (string | string[] | undefined) into a clamped int.

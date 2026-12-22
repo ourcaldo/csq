@@ -32,7 +32,6 @@ import { withAuth, getSSRSession } from "@attcos/core/lib/auth";
 import prisma from "@attcos/core/lib/db";
 import { useEntitlements } from "@/components/dashboard/entitlements-context";
 import { apiFetch, apiSend } from "@/lib/api-client";
-import { embeddedSignupEventSchema, loadFacebookSdk } from "@/lib/facebook-sdk";
 import { useApi } from "@/hooks/use-api";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
@@ -40,6 +39,7 @@ import { AgentPicker } from "@/components/dashboard/channels/agent-picker";
 import { Field } from "@/components/dashboard/channels/field";
 import { Toast } from "@/components/dashboard/channels/toast";
 import { ChannelAccessPanel } from "@/components/dashboard/channels/access-panel";
+import { EmbeddedSignupFlow } from "@/components/dashboard/channels/embedded-signup-flow";
 import {
   EMPTY_CLOUD,
   type AgentItem,
@@ -62,6 +62,7 @@ function errMsg(e: unknown, fallback: string): string {
 }
 
 type FilterTab = "all" | "connected" | "disconnected" | "archived";
+type AddScreen = "select" | "whatsapp" | "manual" | "baileys";
 
 export default function SaluranPage({
   webhookUrl,
@@ -117,9 +118,9 @@ export default function SaluranPage({
     "add" | "setup" | "qr" | "disconnect" | "archive" | "delete" | null
   >(null);
   const [setupTab, setSetupTab] = useState<"dasar" | "akses" | "koneksi">("dasar");
-  const [addStep, setAddStep] = useState<1 | 2 | 3 | 4>(1);
+  const [addScreen, setAddScreen] = useState<AddScreen>("select");
+  const [addLocked, setAddLocked] = useState(false);
   const [target, setTarget] = useState<ChannelView | null>(null);
-  const [newChannelId, setNewChannelId] = useState<string | null>(null);
 
   const [agentId, setAgentId] = useState("");
   useEffect(() => {
@@ -131,11 +132,6 @@ export default function SaluranPage({
   function setCloud(patch: Partial<CloudForm>) {
     setCloudForm((f) => ({ ...f, ...patch }));
   }
-  const [manualOpen, setManualOpen] = useState(false);
-  const [esLoading, setEsLoading] = useState(false);
-  const [esCode, setEsCode] = useState<string | null>(null);
-  const [esInfo, setEsInfo] = useState<{ wabaId: string; phoneNumberId: string } | null>(null);
-  const esSubmittingRef = useRef(false);
 
   const [connecting, setConnecting] = useState(false);
   const [rotating, setRotating] = useState(false);
@@ -178,12 +174,12 @@ export default function SaluranPage({
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setMenuFor(null);
-        setModal(null);
+        if (!addLocked) setModal(null);
       }
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [addLocked]);
 
   // ── Pairing poll: runs while ANY Baileys pairing is pending (add flow or
   // reconnect), for both methods - the worker streams the current QR or
@@ -248,70 +244,15 @@ export default function SaluranPage({
   const qrStale = qrAt !== null && Date.now() - qrAt > 60_000;
   const codeLeftSec = codeAt ? Math.max(0, 180 - Math.floor((now - codeAt) / 1000)) : 0;
 
-  // Embedded Signup session logging: Meta posts the WABA and phone number IDs
-  // to the parent window via postMessage. The code arrives separately in the
-  // FB.login callback.
-  useEffect(() => {
-    if (modal !== "add" || addStep !== 2) return;
-    function onMessage(event: MessageEvent) {
-      if (!event.origin.endsWith("facebook.com")) return;
-      if (typeof event.data !== "string") return;
-      let json: unknown;
-      try {
-        json = JSON.parse(event.data);
-      } catch {
-        return;
-      }
-      const parsed = embeddedSignupEventSchema.safeParse(json);
-      if (!parsed.success) return;
-      const payload = parsed.data;
-      if (payload.event === "FINISH") {
-        const wabaId = payload.data?.waba_id ?? payload.data?.waba_ids?.[0];
-        const phoneNumberId = payload.data?.phone_number_id;
-        if (wabaId && phoneNumberId) {
-          setEsInfo({ wabaId, phoneNumberId });
-        } else {
-          setModalError("Data WABA atau nomor tidak diterima dari Meta.");
-          setEsLoading(false);
-        }
-      } else if (payload.event === "CANCEL") {
-        setModalError("Pendaftaran dibatalkan sebelum selesai.");
-        setEsLoading(false);
-      } else if (payload.event === "ERROR") {
-        setModalError(
-          payload.data?.error_message ?? "Meta melaporkan kesalahan saat pendaftaran."
-        );
-        setEsLoading(false);
-      } else if (payload.event?.startsWith("FINISH")) {
-        setModalError("Alur WhatsApp Business app belum didukung. Gunakan nomor Cloud API.");
-        setEsLoading(false);
-      }
-    }
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [modal, addStep]);
-
-  useEffect(() => {
-    if (!esCode || !esInfo || esSubmittingRef.current) return;
-    esSubmittingRef.current = true;
-    void finishEmbeddedSignup(esCode, esInfo);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [esCode, esInfo]);
-
   // ── Flow openers ──
   function openAdd() {
     setModal("add");
-    setAddStep(1);
-    setNewChannelId(null);
+    setAddScreen("select");
+    setAddLocked(false);
     setAgentId("");
     setTos(false);
     setByoLabel("");
     setCloudForm(EMPTY_CLOUD);
-    setManualOpen(false);
-    setEsLoading(false);
-    setEsCode(null);
-    setEsInfo(null);
-    esSubmittingRef.current = false;
     setQr(null);
     setQrAt(null);
     setPairMode("QR");
@@ -322,7 +263,7 @@ export default function SaluranPage({
   }
 
   function pickProvider(p: Provider) {
-    setAddStep(p === "CLOUD_API" ? 2 : 3);
+    setAddScreen(p === "CLOUD_API" ? "whatsapp" : "baileys");
     setModalError(null);
   }
 
@@ -333,6 +274,26 @@ export default function SaluranPage({
     setModalError(null);
     setCloudForm({ ...EMPTY_CLOUD, label: channel.label });
     setAgentId(channel.agentId ?? "");
+  }
+
+  function openSetupFromResult(result: ConnectResult) {
+    const channel: ChannelView = {
+      id: result.channelId,
+      provider: result.provider,
+      type: "WHATSAPP",
+      status: result.status,
+      label: result.label,
+      agentId: result.agentId,
+      phoneNumber: result.phoneNumber,
+      externalId: result.externalId,
+      wabaId: result.wabaId,
+      archivedAt: null,
+      canManage: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setModal(null);
+    openSetup(channel);
   }
 
   async function saveChannelSetup() {
@@ -400,96 +361,6 @@ export default function SaluranPage({
       setModalError(errMsg(e, "Gagal menyambungkan."));
     } finally {
       setConnecting(false);
-    }
-  }
-
-  async function launchEmbeddedSignup() {
-    if (!metaAppId || !metaEsConfigId) {
-      setModalError("Embedded Signup belum dikonfigurasi di server.");
-      return;
-    }
-    setModalError(null);
-    setEsCode(null);
-    setEsInfo(null);
-    esSubmittingRef.current = false;
-    setEsLoading(true);
-    try {
-      const fb = await loadFacebookSdk(metaAppId);
-      fb.login(
-        (response) => {
-          const code = response.authResponse?.code;
-          if (code) {
-            setEsCode(code);
-          } else {
-            setModalError("Login Facebook dibatalkan atau tidak selesai.");
-            setEsLoading(false);
-          }
-        },
-        {
-          config_id: metaEsConfigId,
-          response_type: "code",
-          override_default_response_type: true,
-          extras: { setup: {} },
-        }
-      );
-    } catch (e) {
-      setModalError(errMsg(e, "Gagal membuka Embedded Signup."));
-      setEsLoading(false);
-    }
-  }
-
-  async function finishEmbeddedSignup(
-    code: string,
-    info: { wabaId: string; phoneNumberId: string }
-  ) {
-    setConnecting(true);
-    setEsLoading(true);
-    setModalError(null);
-    try {
-      const res = await apiSend<ConnectResult>("/api/dashboard/channels/connect", "POST", {
-        provider: "CLOUD_API",
-        label: "Saluran WhatsApp",
-        config: {},
-        embeddedSignup: {
-          code,
-          wabaId: info.wabaId,
-          phoneNumberId: info.phoneNumberId,
-        },
-      });
-      setNewChannelId(res.channelId);
-      setCloudForm({ ...EMPTY_CLOUD, label: "Saluran WhatsApp" });
-      setAddStep(4);
-      refresh();
-    } catch (e) {
-      setModalError(errMsg(e, "Pendaftaran Embedded Signup gagal."));
-    } finally {
-      setConnecting(false);
-      setEsLoading(false);
-    }
-  }
-
-  async function savePostConnect() {
-    if (!newChannelId) return;
-    const label = cloudForm.label.trim();
-    if (!label) {
-      setModalError("Isi nama channel terlebih dahulu.");
-      return;
-    }
-    setBusy(true);
-    setModalError(null);
-    try {
-      await apiSend(`/api/dashboard/channels/${newChannelId}`, "PATCH", {
-        label,
-        ...(agentId ? { agentId } : {}),
-      });
-      setModal(null);
-      setNewChannelId(null);
-      refresh();
-      showToast("Saluran terhubung dan pengaturan disimpan.");
-    } catch (e) {
-      setModalError(errMsg(e, "Gagal menyimpan pengaturan saluran."));
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -623,12 +494,24 @@ export default function SaluranPage({
   const seatLimit = entitlements?.channelLimit ?? null;
   const seatUsed = entitlements?.usage.channels ?? connectedCount;
 
-  const addTitles: Record<1 | 2 | 3 | 4, [string, string]> = {
-    1: ["Tambah Saluran Baru", "Pilih metode koneksi nomor WhatsApp Anda"],
-    2: ["Hubungkan WhatsApp Business API", "Sambungkan nomor resmi lewat Facebook Embedded Signup"],
-    3: ["Tautkan Nomor WhatsApp", "Pindai kode QR atau gunakan kode pairing 8 karakter"],
-    4: ["Saluran Terhubung", "Atur nama channel dan agent yang membalas"],
-  };
+  const addHeader: [string, string | undefined] = (() => {
+    switch (addScreen) {
+      case "select":
+        return ["Tambah Saluran Baru", "Pilih metode koneksi nomor WhatsApp Anda"];
+      case "whatsapp":
+        return ["Hubungkan WhatsApp", undefined];
+      case "manual":
+        return [
+          "Hubungkan WhatsApp",
+          "Atur manual dengan kredensial Meta Cloud API Anda.",
+        ];
+      case "baileys":
+        return [
+          "Tautkan Nomor WhatsApp",
+          "Pindai kode QR atau gunakan kode pairing 8 karakter",
+        ];
+    }
+  })();
 
   const platformItems: { key: "all" | Provider; label: string; count: number; icon: React.ReactNode }[] = [
     { key: "all", label: "Semua Platform", count: live.length, icon: <WhatsappLogo size={15} /> },
@@ -911,324 +794,271 @@ export default function SaluranPage({
 
       {/* ═══════════ Modals ═══════════ */}
 
-      {/* Tambah Saluran (3-step wizard) */}
-      <Modal open={modal === "add"} onClose={() => setModal(null)} maxWidth="max-w-xl">
+      {/* Tambah Saluran */}
+      <Modal
+        open={modal === "add"}
+        onClose={() => {
+          if (!addLocked) setModal(null);
+        }}
+        locked={addLocked}
+        maxWidth="max-w-xl"
+      >
         <ModalHeader
-          title={addTitles[addStep][0]}
-          subtitle={addTitles[addStep][1]}
-          onClose={() => setModal(null)}
+          title={addHeader[0]}
+          subtitle={addHeader[1]}
+          onClose={() => {
+            if (!addLocked) setModal(null);
+          }}
+          hideClose={addLocked}
         />
-        <div className="p-6">
-          {modalError && (
-            <p className="mb-4 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-600">
+        {modalError && addScreen !== "whatsapp" && (
+          <div className="px-6 pt-4">
+            <p className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-600">
               {modalError}
             </p>
-          )}
-          {addStep === 1 && (
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              <ProviderCard
-                icon={<CloudArrowUp size={18} />}
-                iconCls="border-blue-100 bg-blue-50 text-blue-600"
-                tag="Direkomendasikan"
-                tagCls="bg-emerald-50 text-emerald-700"
-                title="WhatsApp Business API"
-                desc="Integrasi resmi via Meta Cloud API. Stabil untuk volume pesan tinggi dan bebas risiko pemblokiran."
-                cta="Konfigurasi API"
+          </div>
+        )}
+
+        {addScreen === "select" && (
+          <div className="grid grid-cols-1 gap-3.5 p-6 sm:grid-cols-2">
+            <ProviderCard
+              icon={<CloudArrowUp size={18} />}
+              iconCls="border-blue-100 bg-blue-50 text-blue-600"
+              tag="Direkomendasikan"
+              tagCls="bg-emerald-50 text-emerald-700"
+              title="WhatsApp Business API"
+              desc="Integrasi resmi via Meta Cloud API. Stabil untuk volume pesan tinggi dan bebas risiko pemblokiran."
+              cta="Konfigurasi API"
+              disabled={!canAct}
+              onClick={() => pickProvider("CLOUD_API")}
+            />
+            <ProviderCard
+              icon={<QrCode size={18} />}
+              iconCls="border-zinc-200 bg-zinc-50 text-zinc-700"
+              tag="Instan"
+              tagCls="bg-zinc-100 text-zinc-600"
+              title="Tautkan Nomor (QR / Kode)"
+              desc="Gunakan nomor WhatsApp reguler atau Business yang sudah ada - pindai kode QR, atau pakai kode pairing 8 karakter yang diketik di ponsel."
+              cta="Lanjut"
+              disabled={!canAct}
+              onClick={() => pickProvider("BAILEYS")}
+            />
+          </div>
+        )}
+
+        {addScreen === "whatsapp" && (
+          <EmbeddedSignupFlow
+            metaAppId={metaAppId}
+            metaEsConfigId={metaEsConfigId}
+            canAct={canAct}
+            onLockChange={setAddLocked}
+            onBackToSelect={() => setAddScreen("select")}
+            onManual={() => {
+              setModalError(null);
+              setAddScreen("manual");
+            }}
+            onClose={() => {
+              setAddLocked(false);
+              setModal(null);
+            }}
+            onOpenSetup={openSetupFromResult}
+            onConnected={() => refresh()}
+          />
+        )}
+
+        {addScreen === "manual" && (
+          <div className="space-y-4 p-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                label="Nama Label Saluran"
+                value={cloudForm.label}
+                onChange={(v) => setCloud({ label: v })}
+                hint="mis. Sales Utama"
                 disabled={!canAct}
-                onClick={() => pickProvider("CLOUD_API")}
               />
-              <ProviderCard
-                icon={<QrCode size={18} />}
-                iconCls="border-zinc-200 bg-zinc-50 text-zinc-700"
-                tag="Instan"
-                tagCls="bg-zinc-100 text-zinc-600"
-                title="Tautkan Nomor (QR / Kode)"
-                desc="Gunakan nomor WhatsApp reguler atau Business yang sudah ada - pindai kode QR, atau pakai kode pairing 8 karakter yang diketik di ponsel."
-                cta="Lanjut"
+              <AgentPicker
+                agents={activeAgents}
+                value={agentId}
+                onChange={setAgentId}
                 disabled={!canAct}
-                onClick={() => pickProvider("BAILEYS")}
               />
             </div>
-          )}
-
-          {addStep === 2 && (
-            <div className="space-y-4">
-              <div className="space-y-3">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    Hubungkan via Facebook (Embedded Signup)
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                    Pilih atau buat WABA dan nomor WhatsApp langsung di jendela Meta.
-                    Token, WABA ID, dan webhook diisi otomatis.
-                  </p>
-                </div>
-                {(!metaAppId || !metaEsConfigId) && (
-                  <p className="text-xs text-amber-700">
-                    Embedded Signup belum dikonfigurasi di server (META_APP_ID / META_EMBEDDED_SIGNUP_CONFIG_ID).
-                  </p>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void launchEmbeddedSignup()}
-                  disabled={connecting || esLoading || !canAct || !metaAppId || !metaEsConfigId}
-                  className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {esLoading ? "Menghubungkan ke Meta..." : "Sambungkan dengan Facebook"}
-                </button>
-                <p className="text-[11px] leading-relaxed text-slate-500">
-                  Jendela Meta akan terbuka. Selesaikan pendaftaran sampai tombol
-                  Continue/Finish, lalu kembali ke halaman ini.
-                </p>
-              </div>
-              {manualOpen && (
-                <>
-                  <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                    <span className="h-px flex-1 bg-slate-200" />
-                    Atur manual
-                    <span className="h-px flex-1 bg-slate-200" />
-                  </div>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <Field
-                      label="Nama Label Saluran"
-                      value={cloudForm.label}
-                      onChange={(v) => setCloud({ label: v })}
-                      hint="mis. Sales Utama"
-                      disabled={!canAct}
-                    />
-                    <AgentPicker
-                      agents={activeAgents}
-                      value={agentId}
-                      onChange={setAgentId}
-                      disabled={!canAct}
-                    />
-                  </div>
-                  <Field
-                    label="Phone Number ID"
-                    value={cloudForm.phoneNumberId}
-                    onChange={(v) => setCloud({ phoneNumberId: v })}
-                    hint="103xxxxxxxxxx"
-                    disabled={!canAct}
-                  />
-                  <Field
-                    label="Permanent Access Token"
-                    value={cloudForm.token}
-                    onChange={(v) => setCloud({ token: v })}
-                    hint="EAAG..."
-                    disabled={!canAct}
-                    type="password"
-                  />
-                  <Field
-                    label="App Secret"
-                    value={cloudForm.appSecret}
-                    onChange={(v) => setCloud({ appSecret: v })}
-                    hint="Wajib - dari aplikasi Meta Anda (App Dashboard > Settings > Basic)"
-                    disabled={!canAct}
-                    type="password"
-                  />
-                  <Field
-                    label="WhatsApp Business Account ID (WABA ID)"
-                    value={cloudForm.businessAccountId}
-                    onChange={(v) => setCloud({ businessAccountId: v })}
-                    hint="Dipakai untuk sinkron template Meta (Business Settings > WhatsApp Business Accounts)"
-                    disabled={!canAct}
-                  />
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <CopyField label="Callback URL" hint="HTTPS Endpoint" value={webhookUrl} />
-                    <CopyField
-                      label="Verify Token"
-                      hint="Untuk aplikasi Meta manual"
-                      value={verifyToken}
-                      onRotate={canConfig ? () => void rotateVerifyToken() : undefined}
-                      rotating={rotating}
-                    />
-                  </div>
-                </>
-              )}
-              <div className="flex items-center justify-between border-t border-slate-100 pt-4">
-                <button
-                  onClick={() => setAddStep(1)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Kembali
-                </button>
-                {manualOpen ? (
-                  <button
-                    onClick={() => void connectCloud()}
-                    disabled={connecting || !canAct || !cloudForm.appSecret.trim()}
-                    className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-                  >
-                    {connecting ? "Memverifikasi..." : "Verifikasi & Sambungkan"}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setManualOpen(true)}
-                    className="text-xs font-medium text-slate-500 underline underline-offset-2 hover:text-slate-900"
-                  >
-                    Atur manual dengan kredensial sendiri
-                  </button>
-                )}
-              </div>
+            <Field
+              label="Phone Number ID"
+              value={cloudForm.phoneNumberId}
+              onChange={(v) => setCloud({ phoneNumberId: v })}
+              hint="103xxxxxxxxxx"
+              disabled={!canAct}
+            />
+            <Field
+              label="Permanent Access Token"
+              value={cloudForm.token}
+              onChange={(v) => setCloud({ token: v })}
+              hint="EAAG..."
+              disabled={!canAct}
+              type="password"
+            />
+            <Field
+              label="App Secret"
+              value={cloudForm.appSecret}
+              onChange={(v) => setCloud({ appSecret: v })}
+              hint="Wajib - dari aplikasi Meta Anda (App Dashboard > Settings > Basic)"
+              disabled={!canAct}
+              type="password"
+            />
+            <Field
+              label="WhatsApp Business Account ID (WABA ID)"
+              value={cloudForm.businessAccountId}
+              onChange={(v) => setCloud({ businessAccountId: v })}
+              hint="Dipakai untuk sinkron template Meta (Business Settings > WhatsApp Business Accounts)"
+              disabled={!canAct}
+            />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <CopyField label="Callback URL" hint="HTTPS Endpoint" value={webhookUrl} />
+              <CopyField
+                label="Verify Token"
+                hint="Untuk aplikasi Meta manual"
+                value={verifyToken}
+                onRotate={canConfig ? () => void rotateVerifyToken() : undefined}
+                rotating={rotating}
+              />
             </div>
-          )}
-
-          {addStep === 3 && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field
-                  label="Nama Label Saluran"
-                  value={byoLabel}
-                  onChange={setByoLabel}
-                  hint="mis. Support Cabang"
-                  disabled={!canAct}
-                />
-                <AgentPicker
-                  agents={activeAgents}
-                  value={agentId}
-                  onChange={setAgentId}
-                  disabled={!canAct}
-                />
-              </div>
-              <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-800">
-                <Warning size={16} weight="fill" className="mt-0.5 shrink-0 text-amber-600" />
-                <p>
-                  Metode perangkat tertaut menggunakan protokol non-resmi.
-                  Hindari pengiriman pesan massal (blast) agresif untuk
-                  mencegah pembatasan akun oleh WhatsApp.
-                </p>
-              </div>
-              <PairingMethodSwitch
-                mode={pairMode}
-                onChange={(m) => {
-                  setPairMode(m);
+            <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => {
                   setModalError(null);
+                  setAddScreen("whatsapp");
                 }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Kembali
+              </button>
+              <button
+                type="button"
+                onClick={() => void connectCloud()}
+                disabled={connecting || !canAct || !cloudForm.appSecret.trim()}
+                className="rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 disabled:opacity-50"
+              >
+                {connecting ? "Memverifikasi..." : "Verifikasi & Sambungkan"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {addScreen === "baileys" && (
+          <div className="space-y-4 p-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                label="Nama Label Saluran"
+                value={byoLabel}
+                onChange={setByoLabel}
+                hint="mis. Support Cabang"
                 disabled={!canAct}
               />
-              {pairMode === "QR" ? (
-                <div className="flex flex-col items-center gap-4 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4 sm:flex-row">
-                  <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-300 shadow-xs">
-                    {qr ? (
-                      <QRCodeSVG value={qr} size={110} level="M" />
-                    ) : (
-                      <QrCode size={56} />
-                    )}
-                  </div>
-                  <div className="space-y-1.5 text-xs text-zinc-600">
-                    <p className="font-semibold text-zinc-900">Langkah Pemindaian:</p>
-                    <ol className="list-decimal space-y-1 pl-4 text-zinc-500">
-                      <li>Klik tombol <strong>Generate Kode QR</strong> di bawah.</li>
-                      <li>Buka WhatsApp di ponsel &rarr; <strong>Perangkat Tertaut</strong>.</li>
-                      <li>Arahkan kamera ke layar; status akan aktif otomatis.</li>
-                    </ol>
-                    {qrStale && (
-                      <p className="text-amber-600">Scan belum terdeteksi setelah 1 menit. Coba lagi.</p>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4">
-                  <Field
-                    label="Nomor WhatsApp yang akan ditautkan"
-                    value={pairNumber}
-                    onChange={setPairNumber}
-                    hint="mis. 6285231695940 (tanpa + atau spasi)"
-                    disabled={!canAct}
-                  />
-                  <PairingCodePanel code={pairCode} leftSec={codeLeftSec} onCopy={() => {
-                    if (pairCode) {
-                      void navigator.clipboard.writeText(pairCode);
-                      showToast("Kode pairing disalin");
-                    }
-                  }} />
-                  <p className="text-xs leading-relaxed text-zinc-500">
-                    Di ponsel: buka <strong>WhatsApp</strong> &rarr;{" "}
-                    <strong>Perangkat Tertaut</strong> &rarr;{" "}
-                    <strong>Tautkan perangkat</strong> &rarr;{" "}
-                    <strong>Tautkan dengan nomor telepon</strong>, lalu masukkan kode di atas.
-                  </p>
-                </div>
-              )}
-              <label className="flex items-start gap-2 text-xs text-zinc-600">
-                <input
-                  type="checkbox"
-                  checked={tos}
-                  disabled={!canAct}
-                  onChange={(e) => setTos(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-zinc-300 accent-zinc-900"
-                />
-                <span>
-                  Saya memahami risiko penggunaan metode perangkat tertaut dan
-                  menyetujui ketentuan layanan.
-                </span>
-              </label>
-              <div className="flex items-center justify-between border-t border-zinc-100 pt-4">
-                <button
-                  onClick={() => setAddStep(1)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-                >
-                  Kembali
-                </button>
-                <button
-                  onClick={() => void connectByo()}
-                  disabled={connecting || !canAct || !tos || (pairMode === "CODE" && !pairNumber.trim())}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  {connecting
-                    ? "Membuat sesi..."
-                    : pairMode === "CODE"
-                      ? "Buat Kode Pairing"
-                      : "Generate Kode QR"}
-                </button>
-              </div>
+              <AgentPicker
+                agents={activeAgents}
+                value={agentId}
+                onChange={setAgentId}
+                disabled={!canAct}
+              />
             </div>
-          )}
-
-          {addStep === 4 && (
-            <div className="space-y-4">
-              <div className="flex items-start gap-2 text-xs text-green-700">
-                <CheckCircle size={16} weight="fill" className="mt-0.5 shrink-0 text-green-600" />
-                <span>
-                  Nomor WhatsApp berhasil terhubung. Sekarang atur nama channel dan
-                  agent yang membalas pesan.
-                </span>
+            <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-800">
+              <Warning size={16} weight="fill" className="mt-0.5 shrink-0 text-amber-600" />
+              <p>
+                Metode perangkat tertaut menggunakan protokol non-resmi.
+                Hindari pengiriman pesan massal (blast) agresif untuk
+                mencegah pembatasan akun oleh WhatsApp.
+              </p>
+            </div>
+            <PairingMethodSwitch
+              mode={pairMode}
+              onChange={(m) => {
+                setPairMode(m);
+                setModalError(null);
+              }}
+              disabled={!canAct}
+            />
+            {pairMode === "QR" ? (
+              <div className="flex flex-col items-center gap-4 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4 sm:flex-row">
+                <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-300 shadow-xs">
+                  {qr ? (
+                    <QRCodeSVG value={qr} size={110} level="M" />
+                  ) : (
+                    <QrCode size={56} />
+                  )}
+                </div>
+                <div className="space-y-1.5 text-xs text-zinc-600">
+                  <p className="font-semibold text-zinc-900">Langkah Pemindaian:</p>
+                  <ol className="list-decimal space-y-1 pl-4 text-zinc-500">
+                    <li>Klik tombol <strong>Generate Kode QR</strong> di bawah.</li>
+                    <li>Buka WhatsApp di ponsel &rarr; <strong>Perangkat Tertaut</strong>.</li>
+                    <li>Arahkan kamera ke layar; status akan aktif otomatis.</li>
+                  </ol>
+                  {qrStale && (
+                    <p className="text-amber-600">Scan belum terdeteksi setelah 1 menit. Coba lagi.</p>
+                  )}
+                </div>
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            ) : (
+              <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4">
                 <Field
-                  label="Nama Channel"
-                  value={cloudForm.label}
-                  onChange={(v) => setCloud({ label: v })}
-                  hint="mis. Sales Utama"
+                  label="Nomor WhatsApp yang akan ditautkan"
+                  value={pairNumber}
+                  onChange={setPairNumber}
+                  hint="mis. 6285231695940 (tanpa + atau spasi)"
                   disabled={!canAct}
                 />
-                <AgentPicker
-                  agents={activeAgents}
-                  value={agentId}
-                  onChange={setAgentId}
-                  disabled={!canAct}
-                />
+                <PairingCodePanel code={pairCode} leftSec={codeLeftSec} onCopy={() => {
+                  if (pairCode) {
+                    void navigator.clipboard.writeText(pairCode);
+                    showToast("Kode pairing disalin");
+                  }
+                }} />
+                <p className="text-xs leading-relaxed text-zinc-500">
+                  Di ponsel: buka <strong>WhatsApp</strong> &rarr;{" "}
+                  <strong>Perangkat Tertaut</strong> &rarr;{" "}
+                  <strong>Tautkan perangkat</strong> &rarr;{" "}
+                  <strong>Tautkan dengan nomor telepon</strong>, lalu masukkan kode di atas.
+                </p>
               </div>
-              <div className="flex items-center justify-end gap-2 border-t border-zinc-100 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setModal(null)}
-                  className="rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-                >
-                  Atur Nanti
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void savePostConnect()}
-                  disabled={busy || !canAct || !cloudForm.label.trim()}
-                  className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
-                >
-                  {busy ? "Menyimpan..." : "Simpan & Selesai"}
-                </button>
-              </div>
+            )}
+            <label className="flex items-start gap-2 text-xs text-zinc-600">
+              <input
+                type="checkbox"
+                checked={tos}
+                disabled={!canAct}
+                onChange={(e) => setTos(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-zinc-300 accent-zinc-900"
+              />
+              <span>
+                Saya memahami risiko penggunaan metode perangkat tertaut dan
+                menyetujui ketentuan layanan.
+              </span>
+            </label>
+            <div className="flex items-center justify-between border-t border-zinc-100 pt-4">
+              <button
+                type="button"
+                onClick={() => setAddScreen("select")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+              >
+                Kembali
+              </button>
+              <button
+                type="button"
+                onClick={() => void connectByo()}
+                disabled={connecting || !canAct || !tos || (pairMode === "CODE" && !pairNumber.trim())}
+                className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                {connecting
+                  ? "Membuat sesi..."
+                  : pairMode === "CODE"
+                    ? "Buat Kode Pairing"
+                    : "Generate Kode QR"}
+              </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </Modal>
 
       {/* Pengaturan Saluran */}
@@ -2068,6 +1898,7 @@ function Modal(props: {
   open: boolean;
   onClose: () => void;
   maxWidth?: string;
+  locked?: boolean;
   children: React.ReactNode;
 }) {
   if (!props.open) return null;
@@ -2076,7 +1907,7 @@ function Modal(props: {
       className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[2px]"
       style={{ animation: "saluranFadeIn 0.15s ease-out" }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) props.onClose();
+        if (!props.locked && e.target === e.currentTarget) props.onClose();
       }}
     >
       <style>{`@keyframes saluranFadeIn { from { opacity: 0 } to { opacity: 1 } }
@@ -2098,20 +1929,24 @@ function ModalHeader(props: {
   title: string;
   subtitle?: string;
   onClose: () => void;
+  hideClose?: boolean;
 }) {
   return (
     <div className="flex items-center justify-between border-b border-zinc-100 px-6 py-4">
       <div>
         <h3 className="text-base font-semibold text-zinc-900">{props.title}</h3>
-        {props.subtitle && <p className="text-xs text-zinc-500">{props.subtitle}</p>}
+        {props.subtitle && <p className="text-xs text-slate-500">{props.subtitle}</p>}
       </div>
-      <button
-        onClick={props.onClose}
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-        aria-label="Tutup"
-      >
-        <X size={16} />
-      </button>
+      {!props.hideClose && (
+        <button
+          type="button"
+          onClick={props.onClose}
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+          aria-label="Tutup"
+        >
+          <X size={16} />
+        </button>
+      )}
     </div>
   );
 }

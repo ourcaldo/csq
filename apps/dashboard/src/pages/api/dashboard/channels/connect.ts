@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
+import type { Channel } from "@prisma/client";
 import { z } from "zod";
 import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
 import { canManageChannel } from "@attcos/core/lib/channel-access";
@@ -17,7 +18,10 @@ import { createChannelCommand, awaitChannelCommand } from "@attcos/core/lib/chan
 import { normalizePhone } from "@attcos/core/lib/contacts";
 import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
 import { syncMetaTemplates } from "@attcos/core/lib/message-templates";
-import { onboardEmbeddedSignup } from "@attcos/core/services/whatsapp";
+import {
+  EmbeddedSignupError,
+  onboardEmbeddedSignup,
+} from "@attcos/core/services/whatsapp";
 
 // Connect a WhatsApp channel (PRD 15, multi-channel). Each call connects ONE
 // channel: reconfiguring an existing channel (channelId given) keeps its
@@ -54,7 +58,35 @@ export type ConnectResult = {
   status: string;
   qr: string | null;
   code: string | null;
+  label: string;
+  phoneNumber: string | null;
+  wabaId: string | null;
+  externalId: string | null;
+  agentId: string | null;
 };
+
+function hasEmbeddedSignupConfig(config: unknown): boolean {
+  const parsed = cloudApiConfigSchema.safeParse(config);
+  return parsed.success && parsed.data.embeddedSignup === true;
+}
+
+function connectResultFromChannel(
+  channel: Channel,
+  statusOverride?: string
+): ConnectResult {
+  return {
+    channelId: channel.id,
+    provider: channel.provider,
+    status: statusOverride ?? channel.status,
+    qr: null,
+    code: null,
+    label: channel.label,
+    phoneNumber: channel.phoneNumber,
+    wabaId: channel.wabaId,
+    externalId: channel.externalId,
+    agentId: channel.agentId,
+  };
+}
 
 // Verify a Cloud API phone number ID against the Graph API and fetch the
 // display number + WABA (PRD 15 connect flow). Throws a plain Error with a
@@ -172,6 +204,35 @@ export default async function handler(
       return respondError(res, "NOT_FOUND", "Channel tidak ditemukan.");
     }
 
+    // Embedded Signup retry safety: a lost response followed by a retry must
+    // return the already-connected same-tenant channel instead of trying to
+    // register the number again or claiming it belongs to another workspace.
+    const esInput = parsed.data.embeddedSignup;
+    if (provider === "CLOUD_API" && esInput) {
+      const earlyDupe = await withSystemContext(async () =>
+        prisma.channel.findFirst({
+          where: { provider: "CLOUD_API", externalId: esInput.phoneNumberId },
+        })
+      );
+      if (earlyDupe && earlyDupe.id !== existing?.id) {
+        if (
+          earlyDupe.tenantId === tenantId &&
+          earlyDupe.status === "CONNECTED" &&
+          !earlyDupe.archivedAt &&
+          hasEmbeddedSignupConfig(earlyDupe.config)
+        ) {
+          return res.status(200).json(apiOk(connectResultFromChannel(earlyDupe)));
+        }
+        return respondError(
+          res,
+          "VALIDATION_ERROR",
+          earlyDupe.tenantId === tenantId
+            ? "Nomor WhatsApp ini sudah terdaftar di workspace ini."
+            : "Nomor WhatsApp ini sudah terhubung ke workspace lain."
+        );
+      }
+    }
+
     // Plan channel limit (PRD 14/15): only CONNECTED channels count.
     // Reconfiguring an already-connected channel is always allowed.
     const alreadyConnected = existing?.status === "CONNECTED";
@@ -236,6 +297,16 @@ export default async function handler(
           wabaId = onboarded.wabaId;
           externalId = onboarded.phoneNumberId;
         } catch (err) {
+          if (err instanceof EmbeddedSignupError) {
+            console.error(
+              `[channels/connect] embedded signup failed at ${err.stage}:`,
+              err.message
+            );
+            return respondError(res, "VALIDATION_ERROR", err.message, {
+              stage: err.stage,
+              retryable: err.retryable,
+            });
+          }
           return respondError(
             res,
             "VALIDATION_ERROR",
@@ -329,10 +400,21 @@ export default async function handler(
         })
       );
       if (dupe && dupe.id !== existing?.id) {
+        if (
+          es &&
+          dupe.tenantId === tenantId &&
+          dupe.status === "CONNECTED" &&
+          !dupe.archivedAt &&
+          hasEmbeddedSignupConfig(dupe.config)
+        ) {
+          return res.status(200).json(apiOk(connectResultFromChannel(dupe)));
+        }
         return respondError(
           res,
           "VALIDATION_ERROR",
-          "Nomor WhatsApp ini sudah terdaftar di workspace lain."
+          dupe.tenantId === tenantId
+            ? "Nomor WhatsApp ini sudah terdaftar di workspace ini."
+            : "Nomor WhatsApp ini sudah terhubung ke workspace lain."
         );
       }
       // No verify token here: it lives on the Tenant row (tenant-own-WABA,
@@ -359,34 +441,43 @@ export default async function handler(
     // Create a new channel, or reconfigure the named one. Baileys: do NOT
     // write status here - socket events own it (open writes CONNECTED, a
     // fatal close writes DISCONNECTED).
-    const channel = existing
-      ? await prisma.channel.update({
-          where: { id: existing.id },
-          data: rePairOnly
-            ? // KELOLA re-pair: pairing config only (audit run-4).
-              { config }
-            : {
-                agentId: agentId ?? existing.agentId,
-                label,
-                ...(provider === "CLOUD_API"
-                  ? { config, status, phoneNumber, externalId, wabaId }
-                  : { config }),
-              },
-        })
-      : await prisma.channel.create({
-          data: {
-            tenantId,
-            agentId,
-            type: "WHATSAPP",
-            provider,
-            label,
-            config,
-            status,
-            ...(provider === "CLOUD_API"
-              ? { phoneNumber, externalId, wabaId }
-              : {}),
-          },
-        });
+    let channel: Channel;
+    try {
+      channel = existing
+        ? await prisma.channel.update({
+            where: { id: existing.id },
+            data: rePairOnly
+              ? // KELOLA re-pair: pairing config only (audit run-4).
+                { config }
+              : {
+                  agentId: agentId ?? existing.agentId,
+                  label,
+                  ...(provider === "CLOUD_API"
+                    ? { config, status, phoneNumber, externalId, wabaId }
+                    : { config }),
+                },
+          })
+        : await prisma.channel.create({
+            data: {
+              tenantId,
+              agentId,
+              type: "WHATSAPP",
+              provider,
+              label,
+              config,
+              status,
+              ...(provider === "CLOUD_API"
+                ? { phoneNumber, externalId, wabaId }
+                : {}),
+            },
+          });
+    } catch (err) {
+      console.error(`[channels/connect] channel save failed:`, err);
+      return respondError(res, "INTERNAL_ERROR", "Gagal menyimpan saluran.", {
+        stage: "channel_save",
+        retryable: true,
+      });
+    }
 
     // Best-effort template sync right after a Cloud API channel connects or
     // its WABA ID changes; a sync failure never blocks the connection - the
@@ -478,9 +569,7 @@ export default async function handler(
 
     return res.status(200).json(
       apiOk({
-        channelId: channel.id,
-        provider: channel.provider,
-        status: open ? "CONNECTED" : channel.status,
+        ...connectResultFromChannel(channel, open ? "CONNECTED" : channel.status),
         qr,
         code,
       })
