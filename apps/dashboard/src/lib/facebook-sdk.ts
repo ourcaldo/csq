@@ -5,7 +5,7 @@ export type FbLoginResponse = {
   status?: string;
 };
 
-type FbSdk = {
+export type FbSdk = {
   init: (options: {
     appId: string;
     autoLogAppEvents: boolean;
@@ -22,6 +22,66 @@ type FbSdk = {
     }
   ) => void;
 };
+
+export type FbLoginOptions = Parameters<FbSdk["login"]>[1];
+
+const EMBEDDED_SIGNUP_WIDTH = 920;
+const EMBEDDED_SIGNUP_HEIGHT = 860;
+
+// Meta's SDK opens the login popup at 600x679, which clips the Embedded
+// Signup content (horizontal scrollbar) on scaled Windows displays.
+export function resizeFacebookPopupFeatures(
+  features: string,
+  screenWidth: number,
+  screenHeight: number
+): string {
+  const left = Math.max(
+    0,
+    Math.round((screenWidth - EMBEDDED_SIGNUP_WIDTH) / 2)
+  );
+  const top = Math.max(
+    0,
+    Math.round((screenHeight - EMBEDDED_SIGNUP_HEIGHT) / 2)
+  );
+  return features
+    .replace(/width=\d+/, `width=${EMBEDDED_SIGNUP_WIDTH}`)
+    .replace(/height=\d+/, `height=${EMBEDDED_SIGNUP_HEIGHT}`)
+    .replace(/left=[-\d.]+/, `left=${left}`)
+    .replace(/top=[-\d.]+/, `top=${top}`);
+}
+
+// FB.login opens the popup synchronously via window.open, so temporarily
+// resize only the Facebook OAuth popup while the call runs.
+export function loginFacebookWithSizedPopup(
+  fb: FbSdk,
+  callback: (response: FbLoginResponse) => void,
+  options: FbLoginOptions
+): void {
+  const originalOpen = window.open;
+  window.open = function (
+    url?: string | URL,
+    target?: string,
+    features?: string
+  ): Window | null {
+    if (
+      typeof url === "string" &&
+      url.includes("facebook.com") &&
+      typeof features === "string"
+    ) {
+      features = resizeFacebookPopupFeatures(
+        features,
+        window.screen.availWidth,
+        window.screen.availHeight
+      );
+    }
+    return originalOpen.call(window, url, target, features);
+  };
+  try {
+    fb.login(callback, options);
+  } finally {
+    window.open = originalOpen;
+  }
+}
 
 declare global {
   interface Window {

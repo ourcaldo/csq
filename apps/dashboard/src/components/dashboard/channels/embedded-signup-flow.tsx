@@ -4,6 +4,7 @@ import { apiSend } from "@/lib/api-client";
 import {
   isFacebookMessageOrigin,
   loadFacebookSdk,
+  loginFacebookWithSizedPopup,
   parseEmbeddedSignupMessage,
 } from "@/lib/facebook-sdk";
 import {
@@ -164,7 +165,8 @@ export function EmbeddedSignupFlow({
       try {
         const fb = await loadFacebookSdk(metaAppId);
         if (attemptRef.current !== attempt) return;
-        fb.login(
+        loginFacebookWithSizedPopup(
+          fb,
           (response) => {
             if (attemptRef.current !== attempt) return;
             const code = response.authResponse?.code;

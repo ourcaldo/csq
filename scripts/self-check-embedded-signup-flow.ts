@@ -8,6 +8,7 @@ import {
 import {
   isFacebookMessageOrigin,
   parseEmbeddedSignupMessage,
+  resizeFacebookPopupFeatures,
 } from "../apps/dashboard/src/lib/facebook-sdk";
 import { ApiError } from "../apps/dashboard/src/lib/api-client";
 import { parseConnectChannelKey } from "../apps/dashboard/src/components/dashboard/channels/connect-flow-config";
@@ -54,6 +55,14 @@ assert.strictEqual(isFacebookMessageOrigin("https://www.facebook.com"), true);
 assert.strictEqual(isFacebookMessageOrigin("https://evilfacebook.com"), false);
 assert.strictEqual(isFacebookMessageOrigin("https://facebook.com.evil.test"), false);
 assert.strictEqual(isFacebookMessageOrigin("http://facebook.com"), false);
+assert.strictEqual(
+  resizeFacebookPopupFeatures(
+    "width=600,height=679,left=59.5,top=15.6,scrollbars=1,toolbar=0",
+    1920,
+    1040
+  ),
+  "width=920,height=860,left=500,top=90,scrollbars=1,toolbar=0"
+);
 assert.ok(parseEmbeddedSignupMessage(JSON.stringify(finishEvent)) !== null);
 assert.ok(parseEmbeddedSignupMessage(finishEvent) !== null);
 assert.strictEqual(parseEmbeddedSignupMessage("{not-json"), null);
