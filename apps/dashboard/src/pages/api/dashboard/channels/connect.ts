@@ -28,8 +28,8 @@ import {
 // identity; without channelId a NEW channel row is created. Baileys is gated
 // on tosAcknowledged (ToS/ban risk, FR-WA-011) - enforced HERE in the backend,
 // not just the UI. For Baileys, starts the socket and returns the QR to scan;
-// for Cloud API, the Graph API verifies the phone number ID before anything
-// is stored, so a wrong ID fails here instead of at first webhook.
+// Cloud API only connects through Meta Embedded Signup (manual credential
+// paste was removed 2026-12-22).
 
 const embeddedSignupSchema = z.object({
   code: z.string().min(1),
@@ -88,45 +88,6 @@ function connectResultFromChannel(
   };
 }
 
-// Verify a Cloud API phone number ID against the Graph API and fetch the
-// display number + WABA (PRD 15 connect flow). Throws a plain Error with a
-// user-facing Indonesian message on failure.
-async function verifyPhoneNumberId(
-  phoneNumberId: string,
-  token: string
-): Promise<{ displayNumber: string; wabaId: string | null }> {
-  let res: Response;
-  try {
-    res = await fetch(
-      `https://graph.facebook.com/v25.0/${phoneNumberId}?fields=display_phone_number,quality_rating`,
-      { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) }
-    );
-  } catch {
-    throw new Error("Tidak dapat menghubungi Meta. Coba lagi sebentar.");
-  }
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    // Surface Meta's own error (wrong ID, bad token, or the registered-
-    // number cap) - never fail silently (PRD 15 limits).
-    throw new Error(`Verifikasi Meta gagal (${res.status}): ${text.slice(0, 300)}`);
-  }
-  const json: unknown = await res.json();
-  const parsed = z
-    .object({
-      display_phone_number: z.string().optional(),
-      // The phone number's parent WABA comes back on the id-with-fields call.
-      id: z.string(),
-    })
-    .safeParse(json);
-  if (!parsed.success) {
-    throw new Error("Respon Meta tidak dikenal. Periksa Phone Number ID dan token.");
-  }
-  return {
-    displayNumber: parsed.data.display_phone_number ?? "",
-    wabaId: null,
-  };
-}
-
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<ApiResponse<ConnectResult>>
@@ -153,6 +114,13 @@ export default async function handler(
       return respondError(res, "VALIDATION_ERROR", parsed.error.message);
     }
     const { provider, channelId, label, agentId } = parsed.data;
+    if (provider === "CLOUD_API" && !parsed.data.embeddedSignup) {
+      return respondError(
+        res,
+        "VALIDATION_ERROR",
+        "WhatsApp Business API hanya dapat dihubungkan melalui Embedded Signup."
+      );
+    }
     // Audit run-4 (connect-kelola-overscope): a KELOLA-only caller (no
     // saluran.ubah) reaches this branch for the branch QR-scan scenario -
     // that is RE-PAIRING, not reconfiguration. Everything below restricts
@@ -264,130 +232,60 @@ export default async function handler(
     let wabaId: string | null = null;
     if (provider === "CLOUD_API") {
       const es = parsed.data.embeddedSignup;
-      if (es) {
-        const appId = process.env.META_APP_ID?.trim();
-        const appSecret = process.env.META_APP_SECRET?.trim();
-        if (!appId || !appSecret) {
-          return respondError(
-            res,
-            "VALIDATION_ERROR",
-            "Embedded Signup belum dikonfigurasi di server (META_APP_ID / META_APP_SECRET)."
-          );
-        }
-        try {
-          const onboarded = await onboardEmbeddedSignup({
-            appId,
-            appSecret,
-            code: es.code,
-            wabaId: es.wabaId,
-            phoneNumberId: es.phoneNumberId,
-            pin: es.pin,
-          });
-          const cfgParsedFinal = cloudApiConfigSchema.safeParse({
-            phoneNumberId: onboarded.phoneNumberId,
-            token: onboarded.token,
-            embeddedSignup: true,
-            registrationPin: onboarded.pin,
-          });
-          if (!cfgParsedFinal.success) {
-            return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");
-          }
-          config = cfgParsedFinal.data;
-          phoneNumber = onboarded.displayNumber || null;
-          wabaId = onboarded.wabaId;
-          externalId = onboarded.phoneNumberId;
-        } catch (err) {
-          if (err instanceof EmbeddedSignupError) {
-            console.error(
-              `[channels/connect] embedded signup failed at ${err.stage}:`,
-              err.message
-            );
-            return respondError(res, "VALIDATION_ERROR", err.message, {
-              stage: err.stage,
-              retryable: err.retryable,
-            });
-          }
-          return respondError(
-            res,
-            "VALIDATION_ERROR",
-            err instanceof Error ? err.message : "Pendaftaran Embedded Signup gagal."
-          );
-        }
-      } else {
-        // Audit 2026-11-29 M18: safeParse + 400 - a malformed config must not
-        // escape as an unhandled 500. Token/appSecret may be blank on edit:
-        // the stored value is kept (label/WABA-only edits must not demand
-        // re-entering secrets).
-        const cfgInputSchema = z.object({
-          phoneNumberId: z.string().min(1),
-          token: z.string().optional(),
-          appSecret: z.string().optional(),
-          businessAccountId: z.string().optional(),
+      if (!es) {
+        return respondError(
+          res,
+          "VALIDATION_ERROR",
+          "WhatsApp Business API hanya dapat dihubungkan melalui Embedded Signup."
+        );
+      }
+      const appId = process.env.META_APP_ID?.trim();
+      const appSecret = process.env.META_APP_SECRET?.trim();
+      if (!appId || !appSecret) {
+        return respondError(
+          res,
+          "VALIDATION_ERROR",
+          "Embedded Signup belum dikonfigurasi di server (META_APP_ID / META_APP_SECRET)."
+        );
+      }
+      try {
+        const onboarded = await onboardEmbeddedSignup({
+          appId,
+          appSecret,
+          code: es.code,
+          wabaId: es.wabaId,
+          phoneNumberId: es.phoneNumberId,
+          pin: es.pin,
         });
-        const cfgParsed = cfgInputSchema.safeParse(parsed.data.config ?? {});
-        if (!cfgParsed.success) {
-          return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");
-        }
-        const prev = existing ? cloudApiConfigSchema.safeParse(existing.config) : null;
-        const prevCfg = prev?.success ? prev.data : null;
-        const token = cfgParsed.data.token?.trim() || prevCfg?.token || "";
-        if (!token) {
-          return respondError(
-            res,
-            "VALIDATION_ERROR",
-            "Access Token wajib diisi."
-          );
-        }
-        // PRD 15 amendment (owner 2026-11-24, tenant-own-WABA model): the app
-        // secret is the TENANT's Meta app secret - stored per channel in the
-        // DB, never env (HMAC would never match another app's secret).
-        // Required on a NEW channel; on reconfig an empty field keeps the
-        // stored secret (label-only edits must not demand re-entry).
-        const keepEmbedded =
-          prevCfg?.embeddedSignup === true && !cfgParsed.data.appSecret?.trim();
-        const appSecret = cfgParsed.data.appSecret?.trim() || prevCfg?.appSecret;
-        if (!appSecret && !keepEmbedded) {
-          return respondError(
-            res,
-            "VALIDATION_ERROR",
-            "App Secret wajib diisi (Meta App Dashboard > Settings > Basic milik aplikasi Anda)."
-          );
-        }
-        const businessAccountId =
-          cfgParsed.data.businessAccountId?.trim() || prevCfg?.businessAccountId;
         const cfgParsedFinal = cloudApiConfigSchema.safeParse({
-          phoneNumberId: cfgParsed.data.phoneNumberId.trim(),
-          token,
-          ...(appSecret ? { appSecret } : {}),
-          ...(businessAccountId ? { businessAccountId } : {}),
-          ...(keepEmbedded
-            ? {
-                embeddedSignup: true,
-                ...(prevCfg?.registrationPin
-                  ? { registrationPin: prevCfg.registrationPin }
-                  : {}),
-              }
-            : {}),
+          phoneNumberId: onboarded.phoneNumberId,
+          token: onboarded.token,
+          embeddedSignup: true,
+          registrationPin: onboarded.pin,
         });
         if (!cfgParsedFinal.success) {
           return respondError(res, "VALIDATION_ERROR", "Konfigurasi Cloud API tidak valid.");
         }
-        const cfg = cfgParsedFinal.data;
-        // Verify against Meta BEFORE storing anything or checking duplicates:
-        // a wrong ID/token must fail immediately with Meta's own error.
-        try {
-          const verified = await verifyPhoneNumberId(cfg.phoneNumberId, cfg.token);
-          phoneNumber = verified.displayNumber || null;
-          wabaId = cfg.businessAccountId ?? verified.wabaId;
-        } catch (err) {
-          return respondError(
-            res,
-            "VALIDATION_ERROR",
-            err instanceof Error ? err.message : "Verifikasi Meta gagal."
+        config = cfgParsedFinal.data;
+        phoneNumber = onboarded.displayNumber || null;
+        wabaId = onboarded.wabaId;
+        externalId = onboarded.phoneNumberId;
+      } catch (err) {
+        if (err instanceof EmbeddedSignupError) {
+          console.error(
+            `[channels/connect] embedded signup failed at ${err.stage}:`,
+            err.message
           );
+          return respondError(res, "VALIDATION_ERROR", err.message, {
+            stage: err.stage,
+            retryable: err.retryable,
+          });
         }
-        externalId = cfg.phoneNumberId;
-        config = cfg;
+        return respondError(
+          res,
+          "VALIDATION_ERROR",
+          err instanceof Error ? err.message : "Pendaftaran Embedded Signup gagal."
+        );
       }
       if (!externalId) {
         return respondError(res, "INTERNAL_ERROR", "Phone Number ID tidak terbaca.");
@@ -401,7 +299,6 @@ export default async function handler(
       );
       if (dupe && dupe.id !== existing?.id) {
         if (
-          es &&
           dupe.tenantId === tenantId &&
           dupe.status === "CONNECTED" &&
           !dupe.archivedAt &&
@@ -417,8 +314,6 @@ export default async function handler(
             : "Nomor WhatsApp ini sudah terhubung ke workspace lain."
         );
       }
-      // No verify token here: it lives on the Tenant row (tenant-own-WABA,
-      // PRD 15 amendment 2026-11-24), minted at provisioning.
       status = "CONNECTED";
     } else {
       // Audit 2026-11-29 M18: safeParse + 400, same as the Cloud API branch.

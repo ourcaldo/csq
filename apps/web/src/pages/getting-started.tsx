@@ -110,11 +110,12 @@ docker push ghcr.io/yourorg/attcos-nginx:latest`}</CodeBlock>
                 <li><span className="font-mono-data text-[13px]">LLM_API_KEY</span>, <span className="font-mono-data text-[13px]">LLM_BASE_URL</span>, <span className="font-mono-data text-[13px]">LLM_CHAT_MODEL</span>: penyedia LLM apa pun yang kompatibel dengan OpenAI, untuk loop agent, skenario, dan embeddings.</li>
               </ul>
               <p className="text-sm">
-                Kredensial WhatsApp Cloud API - token, phone number ID, App
-                Secret dari aplikasi Meta Anda, dan Verify Token yang tampil di
-                dashboard - semuanya diisi per toko lewat dashboard, bukan lewat
-                env. Verifikasi webhook bersifat per aplikasi Meta masing-masing
-                tenant; tidak ada token bersama tingkat server.
+                WhatsApp Cloud API dihubungkan lewat Embedded Signup dari
+                dashboard. Isi <span className="font-mono-data text-[13px]">META_APP_ID</span>,{" "}
+                <span className="font-mono-data text-[13px]">META_APP_SECRET</span>, dan{" "}
+                <span className="font-mono-data text-[13px]">META_EMBEDDED_SIGNUP_CONFIG_ID</span>{" "}
+                untuk aplikasi Meta platform; tidak ada input kredensial manual
+                di dashboard.
               </p>
             </Section>
 

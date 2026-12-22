@@ -40,7 +40,7 @@ Edit `.env.production` and fill in:
 - **`API_JWT_SECRET`** — signs the `/api/v1` user access JWTs. Generate with `openssl rand -base64 32`.
 - **`API_SERVICE_TOKEN`** — the shared token the dashboard BFF sends to the api service. Generate a long random string; the api accepts it via `API_SERVICE_TOKENS`.
 - **`LLM_API_KEY`** / **`LLM_BASE_URL`** / **`LLM_CHAT_MODEL`** — any OpenAI-compatible LLM provider. Serves the agent loop, scenario AI node, and embeddings.
-- **WhatsApp Cloud API** - all credentials (access token, phone number ID, App Secret, per-tenant Verify Token) are entered per store in the dashboard and stored in the database. No WhatsApp env vars are read by the app (PRD 15 amendment 2026-11-24).
+- **WhatsApp Cloud API** - connected from the dashboard through Meta Embedded Signup. Set the platform app env `META_APP_ID`, `META_APP_SECRET`, and `META_EMBEDDED_SIGNUP_CONFIG_ID`. Manual credential paste was removed 2026-12-22.
 
 #### Database: self-hosted or managed — choose one
 
@@ -57,7 +57,7 @@ Edit `.env.production` and fill in:
 Both modes require pgvector (`pgvector/pgvector:pg16` in Mode A; Neon has it
 built in). All other setup is identical.
 
-Other WhatsApp Cloud API credentials (`WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, etc.) are entered per-store through the dashboard UI and stored in the database — they are not read from env. See `.env.production.example` for details.
+WhatsApp Cloud API uses Embedded Signup with the platform Meta app env vars above. Existing legacy channel configs remain in the database for compatibility. See `.env.production.example` for details.
 
 ### 3. Issue the TLS certificate
 

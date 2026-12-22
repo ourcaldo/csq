@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GetServerSideProps } from "next";
 import Link from "next/link";
-import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import {
   Archive,
-  ArrowClockwise,
   CaretRight,
   CheckCircle,
   CloudArrowUp,
@@ -28,8 +26,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { QRCodeSVG } from "qrcode.react";
-import { withAuth, getSSRSession } from "@attcos/core/lib/auth";
-import prisma from "@attcos/core/lib/db";
+import { withAuth } from "@attcos/core/lib/auth";
 import { useEntitlements } from "@/components/dashboard/entitlements-context";
 import { apiFetch, apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
@@ -41,10 +38,8 @@ import { Toast } from "@/components/dashboard/channels/toast";
 import { ChannelAccessPanel } from "@/components/dashboard/channels/access-panel";
 import { EmbeddedSignupFlow } from "@/components/dashboard/channels/embedded-signup-flow";
 import {
-  EMPTY_CLOUD,
   type AgentItem,
   type ChannelView,
-  type CloudForm,
   type ConnectResult,
   type Provider,
   type ToastState,
@@ -62,15 +57,12 @@ function errMsg(e: unknown, fallback: string): string {
 }
 
 type FilterTab = "all" | "connected" | "disconnected" | "archived";
-type AddScreen = "select" | "whatsapp" | "manual" | "baileys";
+type AddScreen = "select" | "whatsapp" | "baileys";
 
 export default function SaluranPage({
-  webhookUrl,
-  verifyToken,
   metaAppId,
   metaEsConfigId,
 }: SaluranProps) {
-  const router = useRouter();
   const { data: session } = useSession();
   const isOwner = !!session?.user?.isOwner;
   const canConfig =
@@ -127,14 +119,10 @@ export default function SaluranPage({
     if (modal === "add" && !agentId && activeAgents[0]) setAgentId(activeAgents[0].id);
   }, [activeAgents, agentId, modal]);
 
-  const [cloudForm, setCloudForm] = useState<CloudForm>(EMPTY_CLOUD);
+  const [channelLabel, setChannelLabel] = useState("");
   const [byoLabel, setByoLabel] = useState("");
-  function setCloud(patch: Partial<CloudForm>) {
-    setCloudForm((f) => ({ ...f, ...patch }));
-  }
 
   const [connecting, setConnecting] = useState(false);
-  const [rotating, setRotating] = useState(false);
   const [tos, setTos] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
   const [qrAt, setQrAt] = useState<number | null>(null);
@@ -252,7 +240,7 @@ export default function SaluranPage({
     setAgentId("");
     setTos(false);
     setByoLabel("");
-    setCloudForm(EMPTY_CLOUD);
+    setChannelLabel("");
     setQr(null);
     setQrAt(null);
     setPairMode("QR");
@@ -272,7 +260,7 @@ export default function SaluranPage({
     setModal("setup");
     setSetupTab("dasar");
     setModalError(null);
-    setCloudForm({ ...EMPTY_CLOUD, label: channel.label });
+    setChannelLabel(channel.label);
     setAgentId(channel.agentId ?? "");
   }
 
@@ -298,7 +286,7 @@ export default function SaluranPage({
 
   async function saveChannelSetup() {
     if (!target) return;
-    const label = cloudForm.label.trim();
+    const label = channelLabel.trim();
     if (!label) {
       setModalError("Isi nama saluran terlebih dahulu.");
       return;
@@ -339,31 +327,6 @@ export default function SaluranPage({
   }
 
   // ── Actions ──
-  async function connectCloud() {
-    setConnecting(true);
-    setModalError(null);
-    try {
-      await apiSend<ConnectResult>("/api/dashboard/channels/connect", "POST", {
-        provider: "CLOUD_API",
-        label: cloudForm.label.trim(),
-        agentId: agentId || undefined,
-        config: {
-          phoneNumberId: cloudForm.phoneNumberId.trim(),
-          token: cloudForm.token.trim(),
-          appSecret: cloudForm.appSecret.trim(),
-          businessAccountId: cloudForm.businessAccountId.trim() || undefined,
-        },
-      });
-      setModal(null);
-      refresh();
-      showToast("Saluran Meta Cloud API berhasil diverifikasi & terhubung.");
-    } catch (e) {
-      setModalError(errMsg(e, "Gagal menyambungkan."));
-    } finally {
-      setConnecting(false);
-    }
-  }
-
   async function connectByo() {
     setConnecting(true);
     setModalError(null);
@@ -401,26 +364,6 @@ export default function SaluranPage({
       setModalError(errMsg(e, "Gagal memulai sambungan."));
     } finally {
       setConnecting(false);
-    }
-  }
-
-  async function rotateVerifyToken() {
-    if (
-      !window.confirm(
-        "Rotasi Verify Token? Token lama langsung tidak berlaku dan webhook Meta Anda berhenti terverifikasi sampai token baru ditempel di Meta App Dashboard."
-      )
-    ) {
-      return;
-    }
-    setRotating(true);
-    try {
-      await apiSend("/api/dashboard/channels/rotate-webhook-token", "POST");
-      showToast("Verify Token diputar. Tempel token baru di Meta App Dashboard.");
-      router.replace(router.asPath);
-    } catch (e) {
-      showToast(errMsg(e, "Gagal memutar token."), "error");
-    } finally {
-      setRotating(false);
     }
   }
 
@@ -500,11 +443,6 @@ export default function SaluranPage({
         return ["Tambah Saluran Baru", "Pilih metode koneksi nomor WhatsApp Anda"];
       case "whatsapp":
         return ["Hubungkan WhatsApp", undefined];
-      case "manual":
-        return [
-          "Hubungkan WhatsApp",
-          "Atur manual dengan kredensial Meta Cloud API Anda.",
-        ];
       case "baileys":
         return [
           "Tautkan Nomor WhatsApp",
@@ -853,10 +791,6 @@ export default function SaluranPage({
             canAct={canAct}
             onLockChange={setAddLocked}
             onBackToSelect={() => setAddScreen("select")}
-            onManual={() => {
-              setModalError(null);
-              setAddScreen("manual");
-            }}
             onClose={() => {
               setAddLocked(false);
               setModal(null);
@@ -864,86 +798,6 @@ export default function SaluranPage({
             onOpenSetup={openSetupFromResult}
             onConnected={() => refresh()}
           />
-        )}
-
-        {addScreen === "manual" && (
-          <div className="space-y-4 p-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field
-                label="Nama Label Saluran"
-                value={cloudForm.label}
-                onChange={(v) => setCloud({ label: v })}
-                hint="mis. Sales Utama"
-                disabled={!canAct}
-              />
-              <AgentPicker
-                agents={activeAgents}
-                value={agentId}
-                onChange={setAgentId}
-                disabled={!canAct}
-              />
-            </div>
-            <Field
-              label="Phone Number ID"
-              value={cloudForm.phoneNumberId}
-              onChange={(v) => setCloud({ phoneNumberId: v })}
-              hint="103xxxxxxxxxx"
-              disabled={!canAct}
-            />
-            <Field
-              label="Permanent Access Token"
-              value={cloudForm.token}
-              onChange={(v) => setCloud({ token: v })}
-              hint="EAAG..."
-              disabled={!canAct}
-              type="password"
-            />
-            <Field
-              label="App Secret"
-              value={cloudForm.appSecret}
-              onChange={(v) => setCloud({ appSecret: v })}
-              hint="Wajib - dari aplikasi Meta Anda (App Dashboard > Settings > Basic)"
-              disabled={!canAct}
-              type="password"
-            />
-            <Field
-              label="WhatsApp Business Account ID (WABA ID)"
-              value={cloudForm.businessAccountId}
-              onChange={(v) => setCloud({ businessAccountId: v })}
-              hint="Dipakai untuk sinkron template Meta (Business Settings > WhatsApp Business Accounts)"
-              disabled={!canAct}
-            />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <CopyField label="Callback URL" hint="HTTPS Endpoint" value={webhookUrl} />
-              <CopyField
-                label="Verify Token"
-                hint="Untuk aplikasi Meta manual"
-                value={verifyToken}
-                onRotate={canConfig ? () => void rotateVerifyToken() : undefined}
-                rotating={rotating}
-              />
-            </div>
-            <div className="flex items-center justify-between border-t border-slate-100 pt-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setModalError(null);
-                  setAddScreen("whatsapp");
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Kembali
-              </button>
-              <button
-                type="button"
-                onClick={() => void connectCloud()}
-                disabled={connecting || !canAct || !cloudForm.appSecret.trim()}
-                className="rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 disabled:opacity-50"
-              >
-                {connecting ? "Memverifikasi..." : "Verifikasi & Sambungkan"}
-              </button>
-            </div>
-          </div>
         )}
 
         {addScreen === "baileys" && (
@@ -1120,8 +974,8 @@ export default function SaluranPage({
                       />
                       <Field
                         label="Nama Saluran"
-                        value={cloudForm.label}
-                        onChange={(v) => setCloud({ label: v })}
+                        value={channelLabel}
+                        onChange={setChannelLabel}
                         disabled={!canAct}
                       />
                     </div>
@@ -1271,7 +1125,7 @@ export default function SaluranPage({
                 <button
                   type="button"
                   onClick={() => void saveChannelSetup()}
-                  disabled={connecting || !canAct || !cloudForm.label.trim()}
+                  disabled={connecting || !canAct || !channelLabel.trim()}
                   className="rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 disabled:opacity-50"
                 >
                   {connecting ? "Menyimpan..." : "Simpan Perubahan"}
@@ -1494,60 +1348,6 @@ function PairingCodePanel(props: {
           <Copy size={12} /> Salin
         </span>
       </button>
-    </div>
-  );
-}
-
-function CopyField(props: {
-  label: string;
-  hint: string;
-  value: string;
-  onRotate?: () => void;
-  rotating?: boolean;
-}) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between">
-        <label className="text-xs font-medium text-zinc-600">{props.label}</label>
-        <span className="text-[11px] text-zinc-400">{props.hint}</span>
-      </div>
-      <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-white px-3 py-2 transition focus-within:border-zinc-400">
-        <code className="truncate font-mono text-xs text-zinc-700 select-all">
-          {props.value}
-        </code>
-        <div className="ml-2 flex shrink-0 items-center gap-1">
-          {props.onRotate && (
-            <button
-              onClick={props.onRotate}
-              disabled={props.rotating}
-              title="Rotasi token"
-              aria-label="Rotasi token"
-              className="inline-flex items-center rounded p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-50"
-            >
-              <ArrowClockwise size={14} className={props.rotating ? "animate-spin" : undefined} />
-            </button>
-          )}
-          <button
-            className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
-            onClick={() => {
-              void navigator.clipboard.writeText(props.value).then(() => {
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1800);
-              });
-            }}
-          >
-            {copied ? (
-              <CheckCircle size={14} weight="bold" className="text-emerald-600" />
-            ) : (
-              <Copy size={14} />
-            )}
-            <span className={copied ? "text-emerald-600" : ""}>
-              {copied ? "Tersalin" : "Salin"}
-            </span>
-          </button>
-        </div>
-      </div>
     </div>
   );
 }
@@ -1952,42 +1752,15 @@ function ModalHeader(props: {
 }
 
 type SaluranProps = {
-  webhookUrl: string;
-  verifyToken: string;
   metaAppId: string;
   metaEsConfigId: string;
 };
 
 export const getServerSideProps: GetServerSideProps<SaluranProps> = withAuth<
   SaluranProps
->(async (ctx) => {
-  const apiBase = (process.env.API_URL ?? "").replace(/\/$/, "");
-  const fallback = (
-    process.env.NEXTAUTH_URL ?? `https://${ctx.req.headers.host}`
-  ).replace(/\/$/, "");
-  const webhookUrl = `${apiBase || fallback}/api/webhooks/whatsapp`;
+>(async () => {
   const metaAppId = process.env.META_APP_ID?.trim() ?? "";
   const metaEsConfigId = process.env.META_EMBEDDED_SIGNUP_CONFIG_ID?.trim() ?? "";
-
-  // PRD 15 amendment (tenant-own-WABA): the verify token lives on the Tenant
-  // row (minted at provisioning) - read it straight from the DB, no env token.
-  const session = await getSSRSession(ctx);
-  const tenant = session?.user.tenantId
-    ? await prisma.tenant.findUnique({
-        where: { id: session.user.tenantId },
-        select: { webhookVerifyToken: true },
-      })
-    : null;
-  if (!tenant) {
-    return { props: { webhookUrl, verifyToken: "", metaAppId, metaEsConfigId } };
-  }
-  return {
-    props: {
-      webhookUrl,
-      verifyToken: tenant.webhookVerifyToken,
-      metaAppId,
-      metaEsConfigId,
-    },
-  };
+  return { props: { metaAppId, metaEsConfigId } };
   // SEC-3 (PRD 16): channel configuration is OWNER-only (PRD 15.9).
 }, { requiredPermission: "saluran.lihat" });

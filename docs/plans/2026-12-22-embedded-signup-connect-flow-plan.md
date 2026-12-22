@@ -151,8 +151,7 @@ Steps:
 Primary CTA:
 "Hubungkan WhatsApp"
 
-Secondary link:
-"Atur manual dengan kredensial sendiri" (keep existing manual fallback, moved below the instruction block)
+Secondary link: removed 2026-12-22 (owner decision: manual credential flow is not used; Embedded Signup is the only Cloud API flow).
 
 The screen uses ATTCos brand green for primary action and active accents, slate for text and borders. No blue CTA.
 
@@ -195,7 +194,7 @@ Copy proposals:
 | Cancelled or popup closed before completion | "Pendaftaran dibatalkan" | "Jendela Meta ditutup sebelum pendaftaran selesai. Tidak ada perubahan yang disimpan." | "Coba Lagi" | "Tutup" |
 | Final screen closed without Finish | "Pendaftaran belum selesai" | "Jendela Meta ditutup sebelum tombol Finish ditekan. Buka lagi pendaftaran dan tekan Finish agar akses dapat diteruskan ke ATTCos." | "Ulangi Pendaftaran" | "Tutup" |
 | No phone number selected | "Nomor WhatsApp belum dipilih" | "Pendaftaran selesai tanpa nomor WhatsApp. Buka lagi dan pilih atau tambahkan nomor WhatsApp." | "Ulangi Pendaftaran" | "Tutup" |
-| Unsupported WhatsApp Business app number | "Nomor belum dapat dihubungkan" | "Nomor yang terdaftar di aplikasi WhatsApp Business belum didukung. Gunakan nomor Cloud API atau atur manual dengan kredensial sendiri." | "Atur Manual" | "Tutup" |
+| Unsupported WhatsApp Business app number | "Nomor belum dapat dihubungkan" | "Nomor yang terdaftar di aplikasi WhatsApp Business belum didukung. Gunakan nomor WhatsApp Business API." | "Ulangi Pendaftaran" | "Tutup" |
 | Meta ERROR event | "Pendaftaran gagal" | Safe Meta message or "Meta menolak pendaftaran. Periksa data lalu coba lagi." | "Coba Lagi" | "Tutup" |
 | Popup blocked or SDK load failed | "Jendela Meta tidak dapat dibuka" | "Izinkan popup untuk situs ini, lalu coba lagi." | "Coba Lagi" | "Tutup" |
 | Code expired or token exchange failed | "Kode pendaftaran kedaluwarsa" | "Kode dari Meta sudah tidak berlaku. Ulangi pendaftaran untuk mendapatkan kode baru." | "Ulangi Pendaftaran" | "Tutup" |
@@ -204,7 +203,7 @@ Copy proposals:
 
 Retry behavior:
 - `Coba Lagi` / `Ulangi Pendaftaran` resets attempt state and returns to the instruction or opens the Meta popup again according to the error type. It must never reuse a consumed code.
-- Manual fallback opens the existing manual credential section.
+- Manual fallback was removed 2026-12-22; there is no manual credential add path.
 - Channel is not created on failed onboarding, so retry does not create duplicate rows.
 
 ## 3. Backend and API changes
@@ -306,7 +305,7 @@ Use local dashboard dev server against the clone database and a test Meta app/po
 - Complete Meta flow with Finish: confirm processing state, success screen with real number, and list refresh.
 - Force a backend failure after token exchange: confirm stage-appropriate error and retry without duplicate channel.
 - Success: click `Atur Saluran`, confirm existing setup modal opens for the new channel; click `Selesai`, confirm list shows the channel.
-- Regression: manual credential connect, Baileys QR/pairing, channel setup modal, permission-restricted users.
+- Regression: Baileys QR/pairing, channel setup modal, permission-restricted users, and manual Cloud API connect rejected by the API.
 
 If Meta credentials or popup testing are unavailable in the local environment, report the exact blocker and ask the owner before calling verification complete. Do not substitute a static screenshot for the popup cases.
 
@@ -373,6 +372,13 @@ Not verified: real Meta Embedded Signup popup end-to-end, because the local
 environment has no `META_APP_ID` / `META_EMBEDDED_SIGNUP_CONFIG_ID` / Meta
 test credentials. Owner or test environment must exercise the real popup
 once after deploy.
+
+Follow-up 2026-12-22 (owner decision): removed the "Atur manual dengan
+kredensial sendiri" link, manual credential form, Callback URL/Verify Token
+panel, rotate-webhook-token route, CloudForm types, and manual Cloud API
+connect branch in `connect.ts`. `POST /api/dashboard/channels/connect` now
+requires Embedded Signup for Cloud API. Existing legacy channel rows remain
+readable and usable.
 
 ## 7. Explicitly out of scope
 

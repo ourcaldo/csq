@@ -22,7 +22,6 @@ type FlowProps = {
   canAct: boolean;
   onLockChange: (locked: boolean) => void;
   onBackToSelect: () => void;
-  onManual: () => void;
   onClose: () => void;
   onOpenSetup: (result: ConnectResult) => void;
   onConnected: (result: ConnectResult) => void;
@@ -32,8 +31,8 @@ type ErrorCopy = {
   title: string;
   body: string;
   detail?: string;
-  primary?: { label: string; action: "retry" | "manual" | "close" };
-  secondary?: { label: string; action: "manual" | "close" };
+  primary?: { label: string; action: "retry" | "close" };
+  secondary?: { label: string; action: "close" };
 };
 
 function formatPhone(phoneNumber: string | null): string {
@@ -68,8 +67,8 @@ function errorCopy(error: EmbeddedSignupError): ErrorCopy {
     case "unsupported_business_app":
       return {
         title: "Nomor belum dapat dihubungkan",
-        body: "Nomor yang terdaftar di aplikasi WhatsApp Business belum didukung. Gunakan nomor Cloud API atau atur manual dengan kredensial sendiri.",
-        primary: { label: "Atur Manual", action: "manual" },
+        body: "Nomor yang terdaftar di aplikasi WhatsApp Business belum didukung. Gunakan nomor WhatsApp Business API.",
+        primary: { label: "Ulangi Pendaftaran", action: "retry" },
         secondary: { label: "Tutup", action: "close" },
       };
     case "meta_error":
@@ -119,7 +118,6 @@ export function EmbeddedSignupFlow({
   canAct,
   onLockChange,
   onBackToSelect,
-  onManual,
   onClose,
   onOpenSetup,
   onConnected,
@@ -299,11 +297,9 @@ export function EmbeddedSignupFlow({
     onClose();
   }
 
-  function runErrorAction(action: "retry" | "manual" | "close") {
+  function runErrorAction(action: "retry" | "close") {
     if (action === "retry") {
       dispatch({ type: "START" });
-    } else if (action === "manual") {
-      onManual();
     } else {
       onClose();
     }
@@ -350,20 +346,13 @@ export function EmbeddedSignupFlow({
           >
             {config.cta}
           </button>
-          <div className="flex items-center justify-between gap-2">
+          <div>
             <button
               type="button"
               onClick={onBackToSelect}
               className="text-xs font-medium text-slate-500 hover:text-slate-900"
             >
               Kembali
-            </button>
-            <button
-              type="button"
-              onClick={onManual}
-              className="text-xs font-medium text-green-700 underline underline-offset-2 hover:text-green-800"
-            >
-              {config.manualCta}
             </button>
           </div>
         </div>

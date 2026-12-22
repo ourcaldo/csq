@@ -256,9 +256,10 @@ phone number with an auto-generated 6-digit two-step PIN. The resulting channel
 stores `embeddedSignup: true`, its business token, and `registrationPin`;
 webhook HMAC for these
 channels uses the platform `META_APP_SECRET` env on the API service, not a
-per-channel secret. Manual credential paste remains as a fallback for tenants
-connecting their own Meta app. `META_APP_ID` and
-`META_EMBEDDED_SIGNUP_CONFIG_ID` are passed to the Saluran page via SSR.
+per-channel secret. Manual credential paste was removed by the 2026-12-22
+amendment below; Embedded Signup is the only Cloud API add flow.
+`META_APP_ID` and `META_EMBEDDED_SIGNUP_CONFIG_ID` are passed to the Saluran
+page via SSR.
 
 ## Amendment 2026-12-22: Embedded Signup flow hardening
 
@@ -279,10 +280,23 @@ outcomes separately:
   clicking Finish) shows the missing-code retry state, not success or cancel.
 - Missing `phone_number_id` shows the missing-phone state.
 - `FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING` shows the unsupported business-app
-  state with manual fallback.
+  state with retry and close actions.
 - `CANCEL` and `ERROR` show distinct error states.
 - Code and session info may arrive in either order; duplicate events after
   processing are ignored, and retry starts a fresh attempt.
+
+Manual credential add flow removed (owner decision 2026-12-22):
+- The Saluran add popup no longer shows "Atur manual dengan kredensial
+  sendiri", the manual credential form, Callback URL/Verify Token panel, or
+  the rotate-webhook-token action.
+- `POST /api/dashboard/channels/connect` requires `embeddedSignup` for
+  `provider=CLOUD_API` and rejects a manual Cloud API connect request with
+  "WhatsApp Business API hanya dapat dihubungkan melalui Embedded Signup."
+- Existing legacy Cloud API channel rows remain readable and their stored
+  config continues to work for webhook HMAC and outbound sends. Only adding
+  new Cloud API channels is Embedded Signup-only.
+- `CloudForm`/`EMPTY_CLOUD` types, `CopyField`, `rotate-webhook-token.ts`, and
+  the SSR `webhookUrl`/`verifyToken` props were removed.
 
 Backend reliability:
 - `ApiResponse.error.details` carries optional `{ stage, retryable }` metadata.

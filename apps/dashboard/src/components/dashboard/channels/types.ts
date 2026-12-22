@@ -21,22 +21,6 @@ export type ChannelView = {
 
 export type AgentItem = { id: string; name: string; status: string };
 
-export type CloudForm = {
-  label: string;
-  phoneNumberId: string;
-  token: string;
-  appSecret: string;
-  businessAccountId: string;
-};
-
-export const EMPTY_CLOUD: CloudForm = {
-  label: "",
-  phoneNumberId: "",
-  token: "",
-  appSecret: "",
-  businessAccountId: "",
-};
-
 export type ToastState = { msg: string; tone: "success" | "error" };
 
 export type ConnectResult = {

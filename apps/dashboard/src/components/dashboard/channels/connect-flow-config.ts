@@ -6,7 +6,6 @@ export type ConnectFlowConfig = {
   intro: string;
   steps: string[];
   cta: string;
-  manualCta: string;
 };
 
 export const CONNECT_FLOWS: Record<ConnectChannelKey, ConnectFlowConfig> = {
@@ -21,6 +20,5 @@ export const CONNECT_FLOWS: Record<ConnectChannelKey, ConnectFlowConfig> = {
       "Kembali ke halaman ini. ATTCos akan menyelesaikan koneksi secara otomatis.",
     ],
     cta: "Hubungkan WhatsApp",
-    manualCta: "Atur manual dengan kredensial sendiri",
   },
 };
