@@ -30,6 +30,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { withAuth } from "@attcos/core/lib/auth";
 import { useEntitlements } from "@/components/dashboard/entitlements-context";
 import { apiFetch, apiSend } from "@/lib/api-client";
+import { loadFacebookSdk } from "@/lib/facebook-sdk";
 import { useApi } from "@/hooks/use-api";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
@@ -67,7 +68,7 @@ function errMsg(e: unknown, fallback: string): string {
 
 type FilterTab = "all" | "connected" | "disconnected" | "archived";
 
-export default function SaluranPage() {
+export default function SaluranPage({ metaAppId }: { metaAppId: string }) {
   const router = useRouter();
   const { data: session } = useSession();
   const isOwner = !!session?.user?.isOwner;
@@ -238,6 +239,13 @@ export default function SaluranPage() {
     void router.replace("/dashboard/saluran", undefined, { shallow: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setupId, channelsData, router]);
+
+  // Preload the Meta SDK when the add popup opens so the new page can call
+  // FB.login immediately on arrival while the click gesture is still active.
+  useEffect(() => {
+    if (modal !== "add" || !metaAppId) return;
+    void loadFacebookSdk(metaAppId).catch(() => {});
+  }, [modal, metaAppId]);
 
   // ── Flow openers ──
   function openAdd() {
@@ -694,35 +702,51 @@ export default function SaluranPage() {
 
       {/* ═══════════ Modals ═══════════ */}
 
-      {/* Tambah Saluran: pilih jenis saluran saja; flow ada di halaman baru */}
-      <Modal open={modal === "add"} onClose={() => setModal(null)} maxWidth="max-w-md">
+      {/* Tambah Saluran: pilih jenis saluran; flow ada di halaman baru */}
+      <Modal open={modal === "add"} onClose={() => setModal(null)} maxWidth="max-w-xl">
         <ModalHeader title="Tambah Saluran" onClose={() => setModal(null)} />
-        <div className="grid grid-cols-1 gap-3 p-6 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 p-6 sm:grid-cols-2">
           {CHANNEL_OPTIONS.map((option) => (
             <button
               key={option.key}
               type="button"
               onClick={() => chooseChannel(option.key)}
               disabled={!canAdd}
-              className="group flex flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-6 text-center transition hover:border-green-300 hover:bg-green-50/40 disabled:cursor-not-allowed disabled:opacity-50"
+              className="group flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 text-left transition hover:border-zinc-900 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <span
-                className={cn(
-                  "flex h-11 w-11 items-center justify-center rounded-full",
-                  option.key === "whatsapp"
-                    ? "bg-green-50 text-green-600"
-                    : "bg-slate-100 text-slate-600"
-                )}
-              >
-                {option.key === "whatsapp" ? (
-                  <CloudArrowUp size={22} />
-                ) : (
-                  <DeviceMobile size={22} />
-                )}
-              </span>
-              <span className="text-sm font-semibold text-slate-900">
-                {option.label}
-              </span>
+              <div>
+                <div className="mb-3 flex items-center justify-between">
+                  <div
+                    className={cn(
+                      "flex h-9 w-9 items-center justify-center rounded-lg border",
+                      option.key === "whatsapp"
+                        ? "border-blue-100 bg-blue-50 text-blue-600"
+                        : "border-zinc-200 bg-zinc-50 text-zinc-700"
+                    )}
+                  >
+                    {option.key === "whatsapp" ? (
+                      <CloudArrowUp size={18} />
+                    ) : (
+                      <QrCode size={18} />
+                    )}
+                  </div>
+                  <span
+                    className={cn(
+                      "rounded px-1.5 py-0.5 text-[10px] font-semibold",
+                      option.tagCls
+                    )}
+                  >
+                    {option.tag}
+                  </span>
+                </div>
+                <p className="text-sm font-semibold text-zinc-900">{option.label}</p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                  {option.desc}
+                </p>
+              </div>
+              <div className="mt-4 flex items-center gap-1 text-xs font-medium text-zinc-900 transition-transform group-hover:translate-x-0.5">
+                <span>{option.cta}</span>
+              </div>
             </button>
           ))}
         </div>
@@ -1451,6 +1475,10 @@ function ModalHeader(props: {
 }
 
 // SEC-3 (PRD 16): channel configuration is OWNER-only (PRD 15.9).
-export const getServerSideProps: GetServerSideProps = withAuth<
-  Record<string, unknown>
->(async () => ({ props: {} }), { requiredPermission: "saluran.lihat" });
+export const getServerSideProps: GetServerSideProps<{ metaAppId: string }> =
+  withAuth<{ metaAppId: string }>(
+    async () => ({
+      props: { metaAppId: process.env.META_APP_ID?.trim() ?? "" },
+    }),
+    { requiredPermission: "saluran.lihat" }
+  );

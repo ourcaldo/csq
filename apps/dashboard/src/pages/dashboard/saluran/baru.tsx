@@ -55,20 +55,25 @@ export default function SaluranBaruPage({
 
   const config = CONNECT_FLOWS[channel];
 
+  if (config.kind === "embedded_signup") {
+    return (
+      <DashboardShell title={config.title} flush>
+        <div className="scrollbar-slim min-h-0 flex-1 overflow-y-auto">
+          <EmbeddedSignupFlow
+            metaAppId={metaAppId}
+            metaEsConfigId={metaEsConfigId}
+            canAct
+            onClose={goBack}
+            onOpenSetup={(result) => openSetup(result.channelId)}
+          />
+        </div>
+      </DashboardShell>
+    );
+  }
+
   return (
     <DashboardShell title={config.title}>
-      {config.kind === "embedded_signup" ? (
-        <EmbeddedSignupFlow
-          metaAppId={metaAppId}
-          metaEsConfigId={metaEsConfigId}
-          canAct
-          onBack={goBack}
-          onClose={goBack}
-          onOpenSetup={(result) => openSetup(result.channelId)}
-        />
-      ) : (
-        <WhatsAppPribadiFlow onBack={goBack} onOpenSetup={openSetup} />
-      )}
+      <WhatsAppPribadiFlow onBack={goBack} onOpenSetup={openSetup} />
     </DashboardShell>
   );
 }

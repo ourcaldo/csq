@@ -391,6 +391,14 @@ pairing flow. Success opens the existing Pengaturan Saluran modal through
 new-page navigation, official instruction page, personal page, and
 success-to-setup transition.
 
+Follow-up 2026-12-22 (owner correction): restored the option card copy in the
+add-channel popup and replaced the hand-made official page with the Cekat.AI
+`/inboxes/new-inbox` layout: full-page `Petunjuk`, five illustrated steps
+using the Cekat step images, no header bar and no CTA button. The Meta
+Embedded Signup popup now opens automatically on arrival; the Facebook SDK is
+preloaded when the add popup opens. Browser-verified the illustrated page and
+absence of the CTA button.
+
 ## 7. Explicitly out of scope
 
 - Rebuilding Baileys pairing UI.

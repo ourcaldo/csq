@@ -267,13 +267,12 @@ The add-channel popup only chooses the channel type:
 `WhatsApp Business API (Official)` or `WhatsApp Pribadi`. Selecting either
 option navigates to a separate full page `/dashboard/saluran/baru` with a
 dynamic payload (`channel=whatsapp` or `channel=whatsapp-pribadi`). The
-official flow renders the Cekat-style instruction page (`Petunjuk`, numbered
-steps, primary CTA) and the Embedded Signup state machine
-(`embedded-signup-flow.ts`): instruction, opening popup, waiting for Meta,
-processing, success, error. The personal flow renders the Baileys pairing
-page. While the Meta popup or backend request is active the flow page shows
-the waiting/processing state, a deliberate cancel requires confirmation, and
-no cancel is allowed during processing. Success offers `Atur Saluran`, which
+official flow mirrors Cekat.AI `/inboxes/new-inbox`: a full-page `Petunjuk`
+layout with the WhatsApp icon, five illustrated steps, and no CTA button. The
+Meta Embedded Signup popup opens automatically on arrival (SDK preloaded from
+the Saluran add popup) and the Embedded Signup state machine
+(`embedded-signup-flow.ts`) handles success and error states. The personal
+flow renders the Baileys pairing page. Success offers `Atur Saluran`, which
 navigates to `/dashboard/saluran?setup=<channelId>` and opens the existing
 Pengaturan Saluran modal for label and agent edits.
 
