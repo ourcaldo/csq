@@ -337,7 +337,7 @@ If Meta credentials or popup testing are unavailable in the local environment, r
 ### Phase 3 - Verification and docs
 - [x] Extend self-check scripts.
 - [x] Run tsc, lint, encoding, and browser cases.
-- [ ] Build and verify on the monorepo test stack.
+- [x] Build and verify on the monorepo test stack.
 - [x] Amend PRD 15 with the final contract and flow.
 - [x] Commit and deploy only after owner approves the plan.
 
@@ -364,6 +364,10 @@ Implemented 2026-12-22:
 - Automated: `npx tsc --noEmit -p apps/dashboard`, other app tsc checks,
   `npm run lint -w apps/dashboard`, `npm run check:encoding`,
   `npm run check:embedded-signup`, `npm run check:embedded-signup-flow`.
+
+Build verified in Daytona (v0 large sandbox, compile-mode Next build passed)
+and deployed live on `csq-dashboard` (deploy `dep-dckvcck0916s73c6ep20`,
+status live). Sandbox deleted after verification.
 
 Not verified: real Meta Embedded Signup popup end-to-end, because the local
 environment has no `META_APP_ID` / `META_EMBEDDED_SIGNUP_CONFIG_ID` / Meta
