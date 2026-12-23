@@ -124,7 +124,7 @@ function MessageContent({
         t.key === templateName ||
         t.label.toLowerCase() === templateName.toLowerCase()
     );
-    return <WhatsAppText text={tpl?.body || templateName} />;
+    return <WhatsAppText text={tpl?.body || templateName} interactiveLinks />;
   }
   const placeholder = mediaPlaceholderLabel(body);
   if (placeholder) {
@@ -135,7 +135,7 @@ function MessageContent({
       </span>
     );
   }
-  return <WhatsAppText text={body} />;
+  return <WhatsAppText text={body} interactiveLinks />;
 }
 
 function MessageBubble({
@@ -173,7 +173,7 @@ function MessageBubble({
           </span>{" "}
           <span className="text-slate-400">{timeLabel(m.createdAt)}</span>
           <div>
-            <WhatsAppText text={m.body} />
+            <WhatsAppText text={m.body} interactiveLinks />
           </div>
         </div>
       </div>
