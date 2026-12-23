@@ -429,9 +429,9 @@
 
   function statusBadge(status) {
     if (status === "RESOLVED") {
-      return '<span class="inline-flex items-center rounded px-2 py-1 text-[11px] font-semibold" style="background:#fff;border:1px solid #0f8a5f;color:#064e3b">Selesai</span>';
+      return '<span class="inline-flex items-center rounded px-2 py-1 text-[11px] font-semibold" style="background:#fff;border:1px solid #cbd5e1;color:#64748b">Selesai</span>';
     }
-    return '<span class="inline-flex items-center rounded px-2 py-1 text-[11px] font-semibold" style="background:#fff;border:1px solid #c2410c;color:#7c2d12">Terbuka</span>';
+    return '<span class="inline-flex items-center rounded px-2 py-1 text-[11px] font-semibold" style="background:#fff;border:1px solid #1e293b;color:#0f172a">Terbuka</span>';
   }
 
   function filteredTickets() {
@@ -448,15 +448,15 @@
 
   function conversationButton(t) {
     if (!t.conversationId) return "";
-    return '<a href="#demo-inbox-' + esc(t.conversationId) + '" onclick="event.stopPropagation()" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 transition hover:border-green-200 hover:bg-green-50 hover:text-green-700"><i class="ph ph-chat-circle-dots text-sm text-green-600"></i>Lihat chat</a>';
+    return '<a href="#demo-inbox-' + esc(t.conversationId) + '" onclick="event.stopPropagation()" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"><i class="ph ph-chat-circle-dots text-sm text-slate-500"></i>Lihat chat</a>';
   }
 
   function actionsHtml(t) {
-    var detailBtn = '<button type="button" data-action="detail" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">Detail</button>';
+    var detailBtn = '<button type="button" data-action="detail" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" class="rounded-lg px-2 py-1.5 text-[11px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">Detail</button>';
     var chatBtn = conversationButton(t);
     var resolveBtn = "";
     if (role === "OWNER" && t.status === "OPEN") {
-      resolveBtn = '<button type="button" data-action="resolve" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" ' + (closingId === t.id ? "disabled " : "") + 'class="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-[11px] font-semibold text-green-800 transition hover:bg-green-100 disabled:opacity-50"><i class="ph-bold ph-check text-[11px]"></i>' + (closingId === t.id ? "Menutup..." : "Selesaikan") + '</button>';
+      resolveBtn = '<button type="button" data-action="resolve" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" ' + (closingId === t.id ? "disabled " : "") + 'class="inline-flex items-center gap-1 rounded-lg border border-[#0f8a5f] bg-[#0f8a5f] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:border-[#0b6b4a] hover:bg-[#0b6b4a] disabled:opacity-50"><i class="ph-bold ph-check text-[11px]"></i>' + (closingId === t.id ? "Menutup..." : "Selesaikan") + '</button>';
     }
     return detailBtn + chatBtn + resolveBtn;
   }
