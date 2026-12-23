@@ -482,6 +482,12 @@ connectors, website chat / Telegram / Messenger channels (future only).
      with the existing type and slate palette. No generic AI dashboard slop
      (stat-card strips, soft pill badges, repeated loud actions,
      card-inside-card).
+  8. Dashboard list pages follow the existing Produk/Pesanan system
+     (owner correction 2026-12-23: "stop making anything so random, follow
+     the system"): DashboardShell flush + FlushPage, hairline TelemetryStrip
+     band, underlined status tabs, hairline table with no card, plain text
+     row actions, and Pagination. Use Tailwind slate and green tokens from
+     the app, never invented exploration tokens.
 - Windows dev machines; deployment target is Linux VPS via Docker Compose + Nginx +
   Certbot (TLS required for WhatsApp webhook).
 - MVP demos a single tenant (Toko Kopi Nusantara) even though the schema is multi-tenant.
