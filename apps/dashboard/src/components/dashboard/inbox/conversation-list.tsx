@@ -187,7 +187,7 @@ const ConversationRow = memo(function ConversationRow({
           )}
         </div>
       </div>
-      <div className="flex w-full items-center justify-between gap-2">
+      <div className="flex w-full items-center justify-between gap-2 pt-2">
         <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500">
           <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-green-500 text-white">
             <WhatsappLogo size={9} weight="fill" />
