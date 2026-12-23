@@ -123,6 +123,21 @@ manually; internal templates / quick messages stay.
   template name, Saluran / Inbox, WABA, Kategori, Status, and Format, plus
   `Atur Ulang` and `Terapkan`; the button shows the active filter count and an
   inline `Hapus filter` shortcut appears when filters are active.
+- **Template send UX and delivery receipts (2026-12-23)**: sending a Meta
+  template from the inbox now stores the template BODY text as the Message
+  body instead of the `[Template: name]` marker, so the thread bubble and the
+  left conversation-list preview read like a normal outgoing message. Legacy
+  marker rows are resolved to the synced template body in
+  `GET /api/dashboard/inbox/conversations`. The chat panel appends an
+  optimistic pending bubble immediately when a template is chosen and
+  reconciles it with the server row when the POST resolves, removing the
+  worker-outbox wait from the visible UI. Cloud API delivery receipts
+  (`value.statuses`) are now parsed by `parseCloudApiStatuses`; the webhook
+  verifies the signature as for inbound groups and a `failed` receipt marks
+  the matching `OutboundMessage` row `FAILED` with Meta's error reason (e.g.
+  131026, 131042). The inbox messages API joins outbound rows by
+  `waMessageId` and returns `deliveryStatus`/`deliveryError`, and the bubble
+  shows `Gagal dikirim: ...` when Meta reports an async delivery failure.
 - Not in this amendment: template variable components on create, edit, or
-  send, buttons/header/media components, and webhook-driven status refresh
-  (Sync button refreshes status).
+  send, buttons/header/media components, and webhook-driven template approval
+  status refresh (Sync button refreshes template status).

@@ -118,7 +118,10 @@ Response `200`:
 - Approved templates outside the 24h window (future `template` object).
 - Video, audio, multiple images (documents added 2026-11-18; one media item per call).
 - Scheduling and bulk sends (campaigns own that).
-- Delivery-status webhooks.
+- Delivery-status webhooks for API responses (2026-12-23: Cloud API status
+  receipts are ingested for outbox rows and shown as failed-send reasons in
+  the inbox; the API response itself still reports only synchronous
+  acceptance).
 
 ## Documentation
 

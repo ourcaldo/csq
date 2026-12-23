@@ -73,11 +73,19 @@ export const messageSchema = z.object({
   document: z.object({ caption: z.string().optional() }).optional(),
 });
 
+const statusErrorSchema = z.object({
+  code: z.number().optional(),
+  title: z.string().optional(),
+  message: z.string().optional(),
+  error_data: z.object({ details: z.string().optional() }).optional(),
+});
+
 const statusSchema = z.object({
   id: z.string(),
   status: z.string(),
   recipient_id: z.string(),
   timestamp: z.string(),
+  errors: z.array(statusErrorSchema).optional(),
 });
 
 const valueSchema = z.object({
@@ -129,6 +137,17 @@ export type ParsedInbound = {
   // downloads the bytes (downloadCloudMedia) and attaches them to the
   // InboundMessage before ingest, so the inbox can render the photo.
   media?: { externalId: string; mimeType: string };
+};
+
+// Cloud API delivery receipt (value.statuses): Meta only accepts a send
+// synchronously; final delivery/failure arrives asynchronously via webhook.
+export type ParsedStatus = {
+  phoneNumberId: string;
+  waMessageId: string;
+  status: string;
+  recipientId: string;
+  timestamp: Date;
+  error?: string;
 };
 
 // Full inbound record used by the inbox ingest path (SDD §4.8 InboundMessage).

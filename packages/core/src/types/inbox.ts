@@ -113,4 +113,8 @@ export type Message = {
   filename: string | null;
   isInternal: boolean;
   createdAt: string;
+  // Delivery receipt from Meta's async status webhook (outbound only).
+  // FAILED carries Meta's error reason; null/SENT means accepted or delivered.
+  deliveryStatus?: "SENT" | "FAILED" | null;
+  deliveryError?: string | null;
 };

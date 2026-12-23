@@ -9,6 +9,7 @@ import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { getPnForLid } from "@attcos/core/lib/baileys-auth-db";
 import { findOrCreateConversation } from "@attcos/core/lib/inbox";
+import { listTemplates } from "@attcos/core/lib/message-templates";
 import type { Stage } from "@attcos/core/types/inbox";
 
 type Item = Prisma.ConversationGetPayload<{
@@ -192,6 +193,23 @@ export default async function handler(
         unreadRows.map((g) => [g.conversationId, g._count.id])
       );
 
+      // Legacy template rows stored "[Template: name]" as the message body.
+      // Resolve them to the synced template text so the left-pane preview
+      // matches what the customer sees, same as new sends.
+      const templateMarkerRe = /^\[Template:\s*(.+?)\]$/i;
+      const hasTemplateMarker = items.some((item) =>
+        templateMarkerRe.test((item.messages[0]?.body ?? "").trim())
+      );
+      const templateBodies = new Map<string, string>();
+      if (hasTemplateMarker) {
+        const templates = await listTemplates(tenantId);
+        for (const t of templates) {
+          if (t.kind === "META" && t.metaName && t.body.trim()) {
+            templateBodies.set(t.metaName, t.body.trim());
+          }
+        }
+      }
+
       // Resolve LID → real phone number for display + attach the last message + stage.
       // PRD 27 + audit run-2 (avatar PII): avatarUrl points at the SESSION-
       // AUTHENTICATED BFF route (same origin, tenantId enforced) - never the
@@ -207,9 +225,14 @@ export default async function handler(
             customerPhoneDisplay = item.customerPhone.split("@")[0];
           }
           const { messages: lastMsgs, ...rest } = item;
+          const rawLastBody = lastMsgs[0]?.body ?? "";
+          const marker = rawLastBody.trim().match(templateMarkerRe);
+          const lastBody = marker
+            ? templateBodies.get(marker[1].trim()) ?? rawLastBody
+            : rawLastBody;
           const lastMessage = lastMsgs[0]
             ? {
-                body: lastMsgs[0].body,
+                body: lastBody,
                 senderType: lastMsgs[0].senderType,
                 kind: lastMsgs[0].kind,
               }

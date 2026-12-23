@@ -11,8 +11,12 @@ import { processInboundWithAgent } from "@attcos/core/lib/agent-loop";
 import { replyToNonText } from "@attcos/core/lib/agent-outbox";
 import { isVisionImage } from "@attcos/core/lib/vision";
 import { cloudApiConfigSchema } from "@attcos/core/types/whatsapp";
-import type { ParsedInbound } from "@attcos/core/types/whatsapp";
-import { parseCloudApiInbound, downloadCloudMedia } from "@attcos/core/services/whatsapp";
+import type { ParsedInbound, ParsedStatus } from "@attcos/core/types/whatsapp";
+import {
+  parseCloudApiInbound,
+  parseCloudApiStatuses,
+  downloadCloudMedia,
+} from "@attcos/core/services/whatsapp";
 import {
   recordWebhookDiag,
   getWebhookDiags,
@@ -151,8 +155,9 @@ export default async function handler(
     }
 
     const inboundMessages = parseCloudApiInbound(payload);
-    if (inboundMessages.length === 0) {
-      // Status update or unknown type - nothing to ingest. ACK and return.
+    const statusUpdates = parseCloudApiStatuses(payload);
+    if (inboundMessages.length === 0 && statusUpdates.length === 0) {
+      // Unknown event type - nothing to ingest. ACK and return.
       res.status(200).send("EVENT_RECEIVED");
       return;
     }
@@ -164,11 +169,17 @@ export default async function handler(
     // Meta app, so every group's secret is verified against the same raw body;
     // a group whose channel/secret/signature does not check out is logged to
     // the webhook diagnostics and skipped while the rest still ingest.
-    const groups = new Map<string, ParsedInbound[]>();
+    type EventGroup = { messages: ParsedInbound[]; statuses: ParsedStatus[] };
+    const groups = new Map<string, EventGroup>();
     for (const m of inboundMessages) {
-      const list = groups.get(m.phoneNumberId);
-      if (list) list.push(m);
-      else groups.set(m.phoneNumberId, [m]);
+      const group = groups.get(m.phoneNumberId);
+      if (group) group.messages.push(m);
+      else groups.set(m.phoneNumberId, { messages: [m], statuses: [] });
+    }
+    for (const st of statusUpdates) {
+      const group = groups.get(st.phoneNumberId);
+      if (group) group.statuses.push(st);
+      else groups.set(st.phoneNumberId, { messages: [], statuses: [st] });
     }
 
     // Signature header is shared by every group in the delivery.
@@ -180,9 +191,10 @@ export default async function handler(
       channel: Channel;
       config: ConfigParse;
       messages: ParsedInbound[];
+      statuses: ParsedStatus[];
     };
     const resolvedGroups: ResolvedGroup[] = [];
-    for (const [phoneNumberId, messages] of groups) {
+    for (const [phoneNumberId, group] of groups) {
       // Cross-tenant lookup by phone id: bypass context (PRD 16 SEC-1).
       // Deterministic resolution (audit run-1,
       // channel-externalid-cross-tenant-race): query the identity COLUMN (the
@@ -250,7 +262,12 @@ export default async function handler(
         });
         continue;
       }
-      resolvedGroups.push({ channel, config, messages });
+      resolvedGroups.push({
+        channel,
+        config,
+        messages: group.messages,
+        statuses: group.statuses,
+      });
     }
 
     // ACK FIRST, then ingest (D3). Meta requires the 200 within ~5s; ingest is
@@ -259,6 +276,29 @@ export default async function handler(
     // one message - preferred over reprocessing duplicates, which the
     // (tenantId, waMessageId) unique index makes harmless anyway.
     res.status(200).send("EVENT_RECEIVED");
+
+    // Delivery receipts: Meta accepts sends synchronously, but the final
+    // delivered/failed result arrives here. Mark the outbox row FAILED with
+    // Meta's reason so the inbox can show why a message did not arrive. Never
+    // overwrite a FAILED row with a late sent/read event.
+    for (const group of resolvedGroups) {
+      const channel = group.channel;
+      for (const st of group.statuses) {
+        if (st.status !== "failed") continue;
+        void withTenantContext(channel.tenantId, async () => {
+          const error = st.error || "Pesan gagal dikirim ke pelanggan.";
+          await prisma.outboundMessage.updateMany({
+            where: { tenantId: channel.tenantId, waMessageId: st.waMessageId },
+            data: { status: "FAILED", error: error.slice(0, 500) },
+          });
+        }).catch((err: unknown) => {
+          console.error(
+            `[whatsapp-webhook] status update failed for ${st.waMessageId}:`,
+            err
+          );
+        });
+      }
+    }
 
     // Ingest each message via the shared path. Tenant comes from the channel,
     // never from message content. Then fire-and-forget the agent auto-reply

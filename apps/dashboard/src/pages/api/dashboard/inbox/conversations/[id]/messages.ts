@@ -78,12 +78,35 @@ export default async function handler(
         }),
         prisma.message.count({ where }),
       ]);
+      const waIds = rows
+        .map((m) => m.waMessageId)
+        .filter((x): x is string => !!x);
+      const outboxRows =
+        waIds.length > 0
+          ? await prisma.outboundMessage.findMany({
+              where: { tenantId, waMessageId: { in: waIds } },
+              select: { waMessageId: true, status: true, error: true },
+            })
+          : [];
+      const outboxByWaId = new Map<string, { status: string; error: string | null }>();
+      for (const r of outboxRows) {
+        if (r.waMessageId) {
+          outboxByWaId.set(r.waMessageId, { status: r.status, error: r.error });
+        }
+      }
       const items = rows
         .reverse()
-        .map(({ senderUser, ...m }) => ({
-          ...m,
-          senderUserName: senderUser?.name ?? senderUser?.email ?? null,
-        }));
+        .map(({ senderUser, ...m }) => {
+          const outbox = m.waMessageId ? outboxByWaId.get(m.waMessageId) : undefined;
+          const deliveryStatus: "SENT" | "FAILED" | null =
+            outbox?.status === "FAILED" ? "FAILED" : outbox ? "SENT" : null;
+          return {
+            ...m,
+            senderUserName: senderUser?.name ?? senderUser?.email ?? null,
+            deliveryStatus,
+            deliveryError: outbox?.status === "FAILED" ? outbox.error : null,
+          };
+        });
       return res.status(200).json(apiOk({ items, total, page: 1, pageSize }));
     }
 

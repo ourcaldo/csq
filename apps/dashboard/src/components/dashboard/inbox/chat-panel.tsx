@@ -306,6 +306,14 @@ function MessageBubble({
           )}
           {timeLabel(m.createdAt)}
         </span>
+        {m.deliveryStatus === "FAILED" && (
+          <p
+            className="mt-0.5 line-clamp-2 max-w-xs break-words text-right text-[10px] leading-snug text-red-600"
+            title={m.deliveryError ?? undefined}
+          >
+            Gagal dikirim{m.deliveryError ? `: ${m.deliveryError}` : ""}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -738,6 +746,28 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
     if (templateSending) return;
     setTemplateSending(true);
     setTemplateError(null);
+    // Optimistic bubble: the template POST waits for the worker outbox drain,
+    // so show the message text immediately and reconcile when it resolves.
+    const pendingId = `pending-${Date.now()}`;
+    const optimistic: Message = {
+      id: pendingId,
+      conversationId,
+      direction: "OUTBOUND",
+      senderType: "HUMAN",
+      senderAgentId: null,
+      senderUserId: session?.user?.id ?? null,
+      senderUserName: session?.user?.name ?? session?.user?.email ?? null,
+      body:
+        selectedTemplate.body.trim() ||
+        `[Template: ${selectedTemplate.metaName ?? selectedTemplate.label}]`,
+      waMessageId: null,
+      kind: "TEXT",
+      mediaId: null,
+      filename: null,
+      isInternal: false,
+      createdAt: new Date().toISOString(),
+    };
+    setMessages((prev) => [...(prev ?? []), optimistic]);
     try {
       // ATTCos: the saved body is sent as a normal reply (24h window applies,
       // same as typing it by hand). META: the pre-approved template name goes
@@ -758,8 +788,10 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
                 ...(replyFrom !== conversationChannelId ? { channelId: replyFrom } : {}),
               }
             );
-      setMessages((prev) => [...(prev ?? []), created]);
+      setMessages((prev) => (prev ?? []).map((m) => (m.id === pendingId ? created : m)));
+      markRead();
     } catch (err) {
+      setMessages((prev) => (prev ?? []).filter((m) => m.id !== pendingId));
       setTemplateError(err instanceof Error ? err.message : "Gagal mengirim template.");
     } finally {
       setTemplateSending(false);

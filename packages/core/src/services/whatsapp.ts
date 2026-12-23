@@ -2,6 +2,7 @@ import type {
   CloudApiConfig,
   MetaMessageTemplate,
   ParsedInbound,
+  ParsedStatus,
   SendDocumentInput,
   SendImageInput,
   SendTemplateInput,
@@ -107,6 +108,44 @@ export function parseCloudApiInbound(payload: unknown): ParsedInbound[] {
           timestamp: Number.isFinite(tsMs) ? new Date(tsMs) : new Date(),
           customerName: contact?.profile?.name,
           ...(media ? { media } : {}),
+        });
+      }
+    }
+  }
+  return out;
+}
+
+// Parse Cloud API delivery receipts (value.statuses). Failed receipts carry
+// Meta error details (e.g. 131026 undeliverable, 131042 payment issue) that
+// the webhook uses to mark the outbox row FAILED with a visible reason.
+export function parseCloudApiStatuses(payload: unknown): ParsedStatus[] {
+  const parsed = webhookPayloadSchema.safeParse(payload);
+  if (!parsed.success) return [];
+  const out: ParsedStatus[] = [];
+  for (const entry of parsed.data.entry) {
+    for (const change of entry.changes) {
+      const value = change.value;
+      if (!value.statuses) continue;
+      for (const st of value.statuses) {
+        const tsMs = Number.parseInt(st.timestamp, 10) * 1000;
+        const firstError = st.errors?.[0];
+        const parts: string[] = [];
+        if (firstError) {
+          const headline = firstError.title || firstError.message;
+          if (headline) {
+            parts.push(firstError.code ? `(#${firstError.code}) ${headline}` : headline);
+          }
+          if (firstError.error_data?.details) {
+            parts.push(firstError.error_data.details);
+          }
+        }
+        out.push({
+          phoneNumberId: value.metadata.phone_number_id,
+          waMessageId: st.id,
+          status: st.status,
+          recipientId: st.recipient_id,
+          timestamp: Number.isFinite(tsMs) ? new Date(tsMs) : new Date(),
+          ...(parts.length ? { error: parts.join(": ").slice(0, 500) } : {}),
         });
       }
     }

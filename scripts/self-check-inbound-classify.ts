@@ -2,7 +2,10 @@
 //   npx tsx scripts/self-check-inbound-classify.ts
 // No database needed: parseCloudApiInbound is a pure payload -> records map.
 // Verifies the three-way kind split the webhook branches on.
-import { parseCloudApiInbound } from "../packages/core/src/services/whatsapp";
+import {
+  parseCloudApiInbound,
+  parseCloudApiStatuses,
+} from "../packages/core/src/services/whatsapp";
 import type { ParsedInbound } from "../packages/core/src/types/whatsapp";
 
 function wrap(type: string, extra: Record<string, unknown>): ParsedInbound[] {
@@ -71,6 +74,54 @@ const checks: Array<[string, boolean]> = [
     wrap("text", { text: { body: "halo" } })[0]?.customerName === "Test",
   ],
 ];
+
+const statuses = parseCloudApiStatuses({
+  object: "whatsapp_business_account",
+  entry: [
+    {
+      id: "e1",
+      changes: [
+        {
+          field: "messages",
+          value: {
+            metadata: { phone_number_id: "123" },
+            statuses: [
+              {
+                id: "wamid.FAILED",
+                status: "failed",
+                recipient_id: "628111",
+                timestamp: "1730000000",
+                errors: [
+                  {
+                    code: 131026,
+                    title: "Message undeliverable",
+                    error_data: { details: "Recipient phone number not on WhatsApp" },
+                  },
+                ],
+              },
+              {
+                id: "wamid.DELIVERED",
+                status: "delivered",
+                recipient_id: "628111",
+                timestamp: "1730000000",
+              },
+            ],
+          },
+        },
+      ],
+    },
+  ],
+});
+checks.push(
+  ["status receipts parsed", statuses.length === 2],
+  [
+    "failed receipt keeps Meta error reason",
+    statuses[0]?.status === "failed" &&
+      !!statuses[0]?.error?.includes("131026") &&
+      !!statuses[0]?.error?.includes("not on WhatsApp"),
+  ],
+  ["delivered receipt has no error", statuses[1]?.status === "delivered" && !statuses[1]?.error]
+);
 
 let failed = 0;
 for (const [name, ok] of checks) {

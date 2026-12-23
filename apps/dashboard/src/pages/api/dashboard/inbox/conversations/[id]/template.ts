@@ -97,6 +97,7 @@ export default async function handler(
 
     // Meta templates belong to a specific WABA. Reject a cross-WABA send
     // before calling Meta (Meta 132001 template not found in translation).
+    let templateBody = "";
     if (targetChannel.provider === "CLOUD_API") {
       const wabaId = channelWabaId(targetChannel);
       if (!wabaId) {
@@ -128,6 +129,7 @@ export default async function handler(
             : `Template "${parsed.data.templateName}" (${parsed.data.language}) belum ada di daftar template tersinkron. Klik Sync di halaman Template Pesan.`
         );
       }
+      templateBody = match.body.trim();
     } else {
       return respondError(
         res,
@@ -152,7 +154,10 @@ export default async function handler(
         throw new HttpError("INTERNAL_ERROR", result.error ?? "Gagal mengirim template.");
       }
 
-      const body = `[Template: ${parsed.data.templateName}]`;
+      // Store the template text itself so the thread and left-pane preview
+      // read like a normal outgoing message; the marker stays only as a
+      // fallback when a synced template has no BODY preview.
+      const body = templateBody || `[Template: ${parsed.data.templateName}]`;
       const message = await recordOutboundMessage({
         tenantId,
         conversationId: id,
