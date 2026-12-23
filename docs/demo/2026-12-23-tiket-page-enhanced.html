@@ -237,7 +237,6 @@
                   <th class="px-5 py-3 font-semibold">Tiket &amp; Pelanggan</th>
                   <th class="px-5 py-3 font-semibold">Ringkasan Masalah</th>
                   <th class="px-5 py-3 font-semibold">Status</th>
-                  <th class="hidden px-5 py-3 font-semibold lg:table-cell">Percakapan</th>
                   <th class="hidden px-5 py-3 font-semibold sm:table-cell">Dibuat</th>
                   <th class="px-5 py-3 text-right font-semibold">Aksi</th>
                 </tr>
@@ -448,15 +447,18 @@
   }
 
   function conversationButton(t) {
-    if (!t.conversationId) return '<span class="text-xs text-slate-400">-</span>';
+    if (!t.conversationId) return "";
     return '<a href="#demo-inbox-' + esc(t.conversationId) + '" onclick="event.stopPropagation()" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 transition hover:border-green-200 hover:bg-green-50 hover:text-green-700"><i class="ph ph-chat-circle-dots text-sm text-green-600"></i>Lihat chat</a>';
   }
 
-  function actionsHtml(t, mobile) {
+  function actionsHtml(t) {
     var detailBtn = '<button type="button" data-action="detail" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">Detail</button>';
-    if (role !== "OWNER" || t.status !== "OPEN") return detailBtn;
-    var resolveBtn = '<button type="button" data-action="resolve" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" ' + (closingId === t.id ? "disabled " : "") + 'class="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-[11px] font-semibold text-green-800 transition hover:bg-green-100 disabled:opacity-50"><i class="ph-bold ph-check text-[11px]"></i>' + (closingId === t.id ? "Menutup..." : "Selesaikan") + '</button>';
-    return detailBtn + (mobile ? "" : " ") + resolveBtn;
+    var chatBtn = conversationButton(t);
+    var resolveBtn = "";
+    if (role === "OWNER" && t.status === "OPEN") {
+      resolveBtn = '<button type="button" data-action="resolve" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" ' + (closingId === t.id ? "disabled " : "") + 'class="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-[11px] font-semibold text-green-800 transition hover:bg-green-100 disabled:opacity-50"><i class="ph-bold ph-check text-[11px]"></i>' + (closingId === t.id ? "Menutup..." : "Selesaikan") + '</button>';
+    }
+    return detailBtn + chatBtn + resolveBtn;
   }
 
   function dateHtml(iso) {
@@ -477,10 +479,9 @@
         '<p class="line-clamp-2 max-w-[38ch] text-xs leading-5 text-slate-600">' + esc(t.body) + '</p>' +
       '</td>' +
       '<td class="px-5 py-4 align-top">' + statusBadge(t.status) + '</td>' +
-      '<td class="hidden px-5 py-4 align-top lg:table-cell">' + conversationButton(t) + '</td>' +
       '<td class="hidden px-5 py-4 align-top sm:table-cell">' + dateHtml(t.createdAt) + '</td>' +
       '<td class="px-5 py-4 align-top text-right">' +
-        '<div class="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">' + actionsHtml(t, false) + '</div>' +
+        '<div class="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">' + actionsHtml(t) + '</div>' +
       '</td>' +
     '</tr>';
   }
@@ -499,9 +500,8 @@
         statusBadge(t.status) +
       '</div>' +
       '<p class="line-clamp-2 mt-2.5 text-xs leading-5 text-slate-600">' + esc(t.body) + '</p>' +
-      '<div class="mt-3 flex flex-wrap items-center justify-between gap-2">' +
-        conversationButton(t) +
-        '<div class="ml-auto inline-flex items-center gap-1.5">' + actionsHtml(t, true) + '</div>' +
+      '<div class="mt-3 flex flex-wrap items-center justify-end gap-2">' +
+        '<div class="inline-flex items-center gap-1.5">' + actionsHtml(t) + '</div>' +
       '</div>' +
     '</article>';
   }
@@ -540,7 +540,7 @@
     var slice = rows.slice(0, PAGE_SIZE);
 
     if (slice.length === 0) {
-      tbodyEl.innerHTML = '<tr><td colspan="6" class="px-5 py-14 text-center">' +
+      tbodyEl.innerHTML = '<tr><td colspan="5" class="px-5 py-14 text-center">' +
         '<div class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400"><i class="ph ph-lifebuoy text-xl"></i></div>' +
         '<p class="mt-3 text-sm font-semibold text-slate-900">Tidak ada tiket ditemukan</p>' +
         '<p class="mt-1 text-xs text-slate-500">Coba ubah filter status atau kata kunci pencarian.</p>' +
