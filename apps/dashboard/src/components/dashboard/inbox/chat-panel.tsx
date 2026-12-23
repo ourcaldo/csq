@@ -3,8 +3,14 @@
 // (received), AI (blue), human reply (green sent), and private note (amber)
 // bubbles. Composer has Reply / Private Note quick actions.
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import type { ChangeEvent, KeyboardEvent } from "react";
+import type {
+  ChangeEvent,
+  KeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from "react";
 import {
+  ArrowBendUpLeft,
   PaperPlaneRight,
   Smiley,
   Paperclip,
@@ -26,7 +32,7 @@ import {
 } from "@phosphor-icons/react";
 import { cn } from "@attcos/ui/lib/utils";
 import { apiFetch, apiSend } from "@/lib/api-client";
-import type { Message } from "@attcos/core/types/inbox";
+import type { Message, MessageReplyPreview } from "@attcos/core/types/inbox";
 import type {
   MessageTemplate,
   MetaTemplateTarget,
@@ -38,6 +44,7 @@ import { EmptyState } from "@/components/dashboard/empty-state";
 import {
   WhatsAppText,
   mediaPlaceholderLabel,
+  messagePreviewText,
   templateNameFromBody,
 } from "@/components/dashboard/inbox/rich-text";
 
@@ -107,6 +114,156 @@ function DateSeparator({ iso }: { iso: string }) {
   );
 }
 
+type ReplyQuoteData = Pick<
+  Message,
+  | "direction"
+  | "senderType"
+  | "senderUserName"
+  | "body"
+  | "kind"
+  | "mediaId"
+  | "filename"
+>;
+
+function replySenderLabel(reply: ReplyQuoteData, customerName: string): string {
+  if (reply.direction === "INBOUND") return customerName;
+  if (reply.senderType === "AGENT") return "AI";
+  if (reply.senderType === "HUMAN") return reply.senderUserName ?? "Tim";
+  if (reply.senderType === "API") return "API";
+  if (reply.senderType === "SCENARIO") return "Skenario";
+  if (reply.senderType === "CAMPAIGN") return "Kampanye";
+  return "Anda";
+}
+
+function replySnippet(reply: ReplyQuoteData): string {
+  if (reply.filename) return reply.filename;
+  if (reply.mediaId) return "Gambar";
+  return messagePreviewText(reply.body, reply.kind) || "Pesan";
+}
+
+function toReplyPreview(m: Message): MessageReplyPreview {
+  return {
+    id: m.id,
+    body: m.body,
+    direction: m.direction,
+    senderType: m.senderType,
+    senderUserName: m.senderUserName,
+    kind: m.kind,
+    mediaId: m.mediaId,
+    filename: m.filename,
+  };
+}
+
+function ReplyQuote({
+  replyTo,
+  customerName,
+  variant,
+}: {
+  replyTo: MessageReplyPreview;
+  customerName: string;
+  variant: "received" | "sent" | "ai" | "scenario";
+}) {
+  const tone =
+    variant === "sent"
+      ? { border: "border-white/50", label: "text-white/80", text: "text-white/90" }
+      : variant === "ai"
+        ? { border: "border-blue-200", label: "text-blue-700", text: "text-blue-900/80" }
+        : variant === "scenario"
+          ? { border: "border-violet-200", label: "text-violet-700", text: "text-violet-900/80" }
+          : { border: "border-slate-300", label: "text-slate-500", text: "text-slate-600" };
+  return (
+    <div className={cn("mb-1.5 border-l-2 pl-2 text-left", tone.border)}>
+      <p className={cn("truncate text-[11px] font-semibold", tone.label)}>
+        {replySenderLabel(replyTo, customerName)}
+      </p>
+      <p className={cn("truncate text-xs", tone.text)}>{replySnippet(replyTo)}</p>
+    </div>
+  );
+}
+
+// Swipe a bubble to the right to reply, matching WhatsApp. Vertical gestures
+// stay with the scroll container (touch-pan-y).
+function useSwipeReply(enabled: boolean, onReply: () => void) {
+  const [offset, setOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const offsetRef = useRef(0);
+  const gesture = useRef<{ x: number; y: number; active: boolean } | null>(null);
+  const suppressClick = useRef(false);
+
+  function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!enabled) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    gesture.current = { x: e.clientX, y: e.clientY, active: false };
+  }
+
+  function onPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    const g = gesture.current;
+    if (!g || !enabled) return;
+    const dx = e.clientX - g.x;
+    const dy = e.clientY - g.y;
+    if (!g.active) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        gesture.current = null;
+        return;
+      }
+      if (dx < 8) return;
+      g.active = true;
+      setDragging(true);
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    const next = Math.min(72, Math.max(0, dx));
+    offsetRef.current = next;
+    setOffset(next);
+  }
+
+  function finish(e: ReactPointerEvent<HTMLDivElement>) {
+    const g = gesture.current;
+    if (!g) return;
+    if (g.active) {
+      suppressClick.current = true;
+      if (offsetRef.current >= 44) onReply();
+      window.setTimeout(() => {
+        suppressClick.current = false;
+      }, 0);
+    }
+    gesture.current = null;
+    offsetRef.current = 0;
+    setDragging(false);
+    setOffset(0);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  }
+
+  function onClickCapture(e: ReactMouseEvent<HTMLDivElement>) {
+    if (suppressClick.current) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+
+  return {
+    offset,
+    dragging,
+    handlers: enabled
+      ? {
+          onPointerDown,
+          onPointerMove,
+          onPointerUp: finish,
+          onPointerCancel: finish,
+          onClickCapture,
+        }
+      : {},
+    iconStyle: { opacity: Math.min(1, offset / 44) },
+    contentStyle: {
+      // transform: none at rest keeps fixed-position link previews anchored
+      // to the viewport (a transform ancestor would become their containing block).
+      transform: offset === 0 ? "none" : `translateX(${offset}px)`,
+      transition: dragging ? "none" : "transform 150ms ease",
+    },
+  };
+}
+
 function MessageContent({
   body,
   hasMedia,
@@ -142,14 +299,17 @@ function MessageBubble({
   m,
   readByAgent,
   customerInitial,
+  customerName,
   avatarUrl,
   myUserId,
   templates,
   onZoom,
+  onReply,
 }: {
   m: Message;
   readByAgent: boolean;
   customerInitial: string;
+  customerName: string;
   avatarUrl: string | null;
   // Current session user - a staff reply shows its author's name only to
   // OTHER staff (owner request 2026-11-15).
@@ -157,7 +317,12 @@ function MessageBubble({
   templates: MessageTemplate[];
   /** Image click -> zoom overlay (owner request 2026-12-03). */
   onZoom: (url: string) => void;
+  onReply: (m: Message) => void;
 }) {
+  const canReply = !m.isInternal && !m.id.startsWith("pending-");
+  const swipe = useSwipeReply(canReply, () => onReply(m));
+  const replyButtonClass =
+    "mb-4 shrink-0 rounded-full p-1.5 text-slate-400 transition-opacity hover:bg-slate-100 hover:text-slate-600 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100";
   // Whitespace-pre-line: agent replies carry markdown/newlines (lists, line
   // breaks) that must render as-written like WhatsApp does, not collapse.
   const bodyClass =
@@ -182,43 +347,77 @@ function MessageBubble({
   const inbound = m.direction === "INBOUND";
   if (inbound) {
     return (
-      <div className="my-1 flex max-w-[80%] items-end gap-2">
-        {avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={avatarUrl}
-            alt=""
-            className="h-8 w-8 shrink-0 rounded-full object-cover"
-            loading="lazy"
-          />
-        ) : (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
-            {/* Customer avatar: stable per conversation (contact-name or phone
-                initial) - never the first letter of whatever they sent. */}
-            {customerInitial}
-          </div>
-        )}
-        <div className="min-w-0">
-          <div className={cn("msg-received min-w-0 max-w-full", bodyClass)}>
-            {/* Inbound media (customer photos): render the real image with the
-                caption below it in the same bubble. */}
-            {m.mediaId && (
+      <div className="group my-1 flex max-w-[80%] items-end gap-2">
+        <div
+          className={cn("relative min-w-0 touch-pan-y", swipe.dragging && "select-none")}
+          {...swipe.handlers}
+        >
+          <span
+            className="pointer-events-none absolute left-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-200 text-slate-600"
+            style={swipe.iconStyle}
+            aria-hidden="true"
+          >
+            <ArrowBendUpLeft size={15} weight="bold" />
+          </span>
+          <div style={swipe.contentStyle} className="flex min-w-0 items-end gap-2">
+            {avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={`/api/dashboard/media/${m.mediaId}`}
-                alt="Gambar pelanggan"
-                onClick={() => onZoom(`/api/dashboard/media/${m.mediaId}`)}
-                className="mb-1 max-h-64 w-full cursor-zoom-in rounded-md object-cover"
+                src={avatarUrl}
+                alt=""
+                className="h-8 w-8 shrink-0 rounded-full object-cover"
+                loading="lazy"
               />
+            ) : (
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+                {/* Customer avatar: stable per conversation (contact-name or phone
+                    initial) - never the first letter of whatever they sent. */}
+                {customerInitial}
+              </div>
             )}
-            <MessageContent
-              body={m.body}
-              hasMedia={!!m.mediaId}
-              templates={templates}
-            />
+            <div className="min-w-0">
+              <div className={cn("msg-received min-w-0 max-w-full", bodyClass)}>
+                {m.replyTo && (
+                  <ReplyQuote
+                    replyTo={m.replyTo}
+                    customerName={customerName}
+                    variant="received"
+                  />
+                )}
+                {/* Inbound media (customer photos): render the real image with the
+                    caption below it in the same bubble. */}
+                {m.mediaId && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/dashboard/media/${m.mediaId}`}
+                    alt="Gambar pelanggan"
+                    onClick={() => onZoom(`/api/dashboard/media/${m.mediaId}`)}
+                    className="mb-1 max-h-64 w-full cursor-zoom-in rounded-md object-cover"
+                  />
+                )}
+                <MessageContent
+                  body={m.body}
+                  hasMedia={!!m.mediaId}
+                  templates={templates}
+                />
+              </div>
+              <span className="mt-1 ml-1 block text-[10px] text-slate-400">
+                {timeLabel(m.createdAt)}
+              </span>
+            </div>
           </div>
-          <span className="mt-1 ml-1 block text-[10px] text-slate-400">{timeLabel(m.createdAt)}</span>
         </div>
+        {canReply && (
+          <button
+            type="button"
+            onClick={() => onReply(m)}
+            className={replyButtonClass}
+            aria-label="Balas pesan"
+            title="Balas pesan"
+          >
+            <ArrowBendUpLeft size={16} />
+          </button>
+        )}
       </div>
     );
   }
@@ -237,96 +436,129 @@ function MessageBubble({
       ? `Gagal dikirim${m.deliveryError ? `: ${m.deliveryError}` : ""}`
       : "";
   return (
-    <div className="my-1 flex max-w-[80%] items-end justify-end gap-2 self-end">
-      <div className="min-w-0">
-        {isAi && (
-          <span className="mb-1 ml-1 inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700">
-            <Robot size={12} weight="fill" /> AI
-          </span>
+    <div className="group my-1 flex max-w-[80%] items-end justify-end gap-2 self-end">
+      {canReply && (
+        <button
+          type="button"
+          onClick={() => onReply(m)}
+          className={replyButtonClass}
+          aria-label="Balas pesan"
+          title="Balas pesan"
+        >
+          <ArrowBendUpLeft size={16} />
+        </button>
+      )}
+      <div
+        className={cn(
+          "relative min-w-0 max-w-full touch-pan-y",
+          swipe.dragging && "select-none"
         )}
-        {isApi && (
-          <span className="mb-1 ml-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-            <Code size={12} weight="bold" /> API
-          </span>
-        )}
-        {isCampaign && (
-          <span className="mb-1 ml-1 inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-700">
-            Kampanye
-          </span>
-        )}
-        {isScenario && (
-          <span className="mb-1 ml-1 inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-700">
-            Skenario
-          </span>
-        )}
-        {showStaffName && (
-          <span className="mb-1 ml-1 inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-            {m.senderUserName}
-          </span>
-        )}
-        <div className="flex min-w-0 items-end justify-end gap-2">
-          {deliveryErrorText && (
-            <span
-              tabIndex={0}
-              role="img"
-              aria-label={deliveryErrorText}
-              className="group relative mb-1 flex h-5 w-5 shrink-0 items-center justify-center text-red-600 outline-none"
-            >
-              <WarningCircle size={18} weight="fill" />
-              <span
-                role="tooltip"
-                className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 w-max max-w-[min(260px,calc(100vw-3rem))] break-words rounded-md bg-slate-900 px-2.5 py-1.5 text-left text-[11px] font-medium leading-snug text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100"
-              >
-                {deliveryErrorText}
-              </span>
-            </span>
-          )}
-          <div
-            className={cn(
-              "min-w-0 max-w-full",
-              bodyClass,
-              isScenario || isCampaign ? "msg-scenario" : isAi ? "msg-ai" : "msg-sent"
-            )}
-          >
-            {/* Outbound media: documents render as a file card; images render
-                the real image with the caption below in the same bubble. */}
-            {m.mediaId && m.filename && (
-              <a
-                href={`/api/dashboard/media/${m.mediaId}`}
-                target="_blank"
-                rel="noreferrer"
-                className="mb-1 flex items-center gap-2 rounded-md bg-slate-900/5 px-2.5 py-2 hover:bg-slate-900/10"
-              >
-                <FilePdf size={22} className="shrink-0 text-red-500" />
-                <span className="min-w-0 truncate text-xs font-medium text-slate-700">
-                  {m.filename}
-                </span>
-              </a>
-            )}
-            {m.mediaId && !m.filename && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={`/api/dashboard/media/${m.mediaId}`}
-                alt="Gambar"
-                onClick={() => onZoom(`/api/dashboard/media/${m.mediaId}`)}
-                className="mb-1 max-h-64 w-full cursor-zoom-in rounded-md object-cover"
-              />
-            )}
-            <MessageContent
-              body={m.body}
-              hasMedia={!!m.mediaId}
-              templates={templates}
-            />
-          </div>
-        </div>
-        <span className="mt-1 mr-1 flex items-center justify-end gap-1 text-[10px] text-slate-400">
-          {readByAgent && (
-            <span className="text-blue-500" aria-label="Dibaca AI" title="Dibaca AI">
-              <Checks size={13} weight="bold" />
-            </span>
-          )}
-          {timeLabel(m.createdAt)}
+        {...swipe.handlers}
+      >
+        <span
+          className="pointer-events-none absolute left-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-200 text-slate-600"
+          style={swipe.iconStyle}
+          aria-hidden="true"
+        >
+          <ArrowBendUpLeft size={15} weight="bold" />
         </span>
+        <div style={swipe.contentStyle} className="min-w-0">
+          {isAi && (
+            <span className="mb-1 ml-1 inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700">
+              <Robot size={12} weight="fill" /> AI
+            </span>
+          )}
+          {isApi && (
+            <span className="mb-1 ml-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+              <Code size={12} weight="bold" /> API
+            </span>
+          )}
+          {isCampaign && (
+            <span className="mb-1 ml-1 inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-700">
+              Kampanye
+            </span>
+          )}
+          {isScenario && (
+            <span className="mb-1 ml-1 inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-700">
+              Skenario
+            </span>
+          )}
+          {showStaffName && (
+            <span className="mb-1 ml-1 inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+              {m.senderUserName}
+            </span>
+          )}
+          <div className="flex min-w-0 items-end justify-end gap-2">
+            {deliveryErrorText && (
+              <span
+                tabIndex={0}
+                role="img"
+                aria-label={deliveryErrorText}
+                className="group relative mb-1 flex h-5 w-5 shrink-0 items-center justify-center text-red-600 outline-none"
+              >
+                <WarningCircle size={18} weight="fill" />
+                <span
+                  role="tooltip"
+                  className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 w-max max-w-[min(260px,calc(100vw-3rem))] break-words rounded-md bg-slate-900 px-2.5 py-1.5 text-left text-[11px] font-medium leading-snug text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100"
+                >
+                  {deliveryErrorText}
+                </span>
+              </span>
+            )}
+            <div
+              className={cn(
+                "min-w-0 max-w-full",
+                bodyClass,
+                isScenario || isCampaign ? "msg-scenario" : isAi ? "msg-ai" : "msg-sent"
+              )}
+            >
+              {m.replyTo && (
+                <ReplyQuote
+                  replyTo={m.replyTo}
+                  customerName={customerName}
+                  variant={isScenario || isCampaign ? "scenario" : isAi ? "ai" : "sent"}
+                />
+              )}
+              {/* Outbound media: documents render as a file card; images render
+                  the real image with the caption below in the same bubble. */}
+              {m.mediaId && m.filename && (
+                <a
+                  href={`/api/dashboard/media/${m.mediaId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mb-1 flex items-center gap-2 rounded-md bg-slate-900/5 px-2.5 py-2 hover:bg-slate-900/10"
+                >
+                  <FilePdf size={22} className="shrink-0 text-red-500" />
+                  <span className="min-w-0 truncate text-xs font-medium text-slate-700">
+                    {m.filename}
+                  </span>
+                </a>
+              )}
+              {m.mediaId && !m.filename && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={`/api/dashboard/media/${m.mediaId}`}
+                  alt="Gambar"
+                  onClick={() => onZoom(`/api/dashboard/media/${m.mediaId}`)}
+                  className="mb-1 max-h-64 w-full cursor-zoom-in rounded-md object-cover"
+                />
+              )}
+              <MessageContent
+                body={m.body}
+                hasMedia={!!m.mediaId}
+                templates={templates}
+              />
+            </div>
+          </div>
+          <span className="mt-1 mr-1 flex items-center justify-end gap-1 text-[10px] text-slate-400">
+            {readByAgent && (
+              <span className="text-blue-500" aria-label="Dibaca AI" title="Dibaca AI">
+                <Checks size={13} weight="bold" />
+              </span>
+            )}
+            {timeLabel(m.createdAt)}
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -366,6 +598,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<ComposerMode>("reply");
+  const [replyTarget, setReplyTarget] = useState<Message | null>(null);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [fileSending, setFileSending] = useState(false);
@@ -473,6 +706,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
     currentConversationRef.current = conversationId;
     setMessages(null);
     setDraft("");
+    setReplyTarget(null);
     setAttachment(null);
     setSendError(null);
     hadMessagesRef.current = false;
@@ -556,6 +790,14 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
 
+  function startReply(m: Message) {
+    if (m.isInternal || m.id.startsWith("pending-")) return;
+    setMode("reply");
+    setReplyTarget(m);
+    setSendError(null);
+    textareaRef.current?.focus();
+  }
+
   async function send() {
     // A staged attachment sends through the media pipeline; the draft (if
     // any) rides along as the caption.
@@ -565,9 +807,11 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
     }
     const body = draft.trim();
     if (!body || sending) return;
+    const target = mode === "reply" ? replyTarget : null;
     setSending(true);
     setSendError(null);
     setDraft("");
+    if (mode === "reply") setReplyTarget(null);
     // Optimistic bubble (owner report 2026-11-10): the send POST waits for
     // the worker's outbox drain (~1-2s), so the message is appended to the
     // thread immediately and reconciled with the real row when the POST
@@ -591,6 +835,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
       kind: "TEXT",
       mediaId: null,
       filename: null,
+      replyTo: target ? toReplyPreview(target) : null,
       isInternal: mode === "note",
       createdAt: new Date().toISOString(),
     };
@@ -602,10 +847,13 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
           : `/api/dashboard/inbox/conversations/${conversationId}/messages`;
       // PRD 28 Part A: send through the selected channel when the staff
       // overrode the default (matches sendHumanReply's channelOverrideId).
-      const payload =
-        mode === "reply" && replyFrom !== conversationChannelId
-          ? { body, channelId: replyFrom }
-          : { body };
+      const payload = {
+        body,
+        ...(mode === "reply" && replyFrom !== conversationChannelId
+          ? { channelId: replyFrom }
+          : {}),
+        ...(target ? { replyToId: target.id } : {}),
+      };
       const created = await apiSend<Message>(endpoint, "POST", payload);
       setMessages((prev) => (prev ?? []).map((m) => (m.id === pendingId ? created : m)));
       // Replying means the thread was read: advance the watermark so the
@@ -614,6 +862,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
     } catch (err) {
       setMessages((prev) => (prev ?? []).filter((m) => m.id !== pendingId));
       setDraft(body);
+      if (target) setReplyTarget(target);
       setSendError(err instanceof Error ? err.message : "Gagal mengirim.");
     } finally {
       setSending(false);
@@ -661,6 +910,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
     if (fileSending) return;
     setFileSending(true);
     setSendError(null);
+    const target = replyTarget;
     try {
       const caption = draft.trim();
       const created = await fetch(
@@ -670,6 +920,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
           headers: {
             "Content-Type": file.type || "application/octet-stream",
             ...(caption ? { "X-Caption": encodeURIComponent(caption) } : {}),
+            ...(target ? { "X-Reply-To-Id": target.id } : {}),
           },
           body: file,
         }
@@ -685,6 +936,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
       setMessages((prev) => [...(prev ?? []), message]);
       if (caption) setDraft("");
       setAttachment(null);
+      if (target) setReplyTarget(null);
     } catch (err) {
       setSendError(err instanceof Error ? err.message : "Gagal mengirim berkas.");
     } finally {
@@ -759,6 +1011,9 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
     if (templateSending) return;
     setTemplateSending(true);
     setTemplateError(null);
+    // Only ATTCos free-text templates go through the reply endpoint; Meta
+    // templates have no quote context in this path.
+    const target = selectedTemplate.kind === "ATTCos" ? replyTarget : null;
     // Optimistic bubble: the template POST waits for the worker outbox drain,
     // so show the message text immediately and reconcile when it resolves.
     const pendingId = `pending-${Date.now()}`;
@@ -777,6 +1032,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
       kind: "TEXT",
       mediaId: null,
       filename: null,
+      replyTo: target ? toReplyPreview(target) : null,
       isInternal: false,
       createdAt: new Date().toISOString(),
     };
@@ -790,7 +1046,10 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
           ? await apiSend<Message>(
               `/api/dashboard/inbox/conversations/${conversationId}/messages`,
               "POST",
-              { body: selectedTemplate.body }
+              {
+                body: selectedTemplate.body,
+                ...(target ? { replyToId: target.id } : {}),
+              }
             )
           : await apiSend<Message>(
               `/api/dashboard/inbox/conversations/${conversationId}/template`,
@@ -802,6 +1061,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
               }
             );
       setMessages((prev) => (prev ?? []).map((m) => (m.id === pendingId ? created : m)));
+      if (replyTarget) setReplyTarget(null);
       markRead();
     } catch (err) {
       setMessages((prev) => (prev ?? []).filter((m) => m.id !== pendingId));
@@ -870,7 +1130,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
       )}
 
       {/* Messages */}
-      <div ref={scrollRef} className="scrollbar-slim flex flex-1 flex-col overflow-y-auto bg-slate-50/40 p-4 md:p-6">
+      <div ref={scrollRef} className="scrollbar-slim flex flex-1 flex-col overflow-x-hidden overflow-y-auto bg-slate-50/40 p-4 md:p-6">
         {loading && <LoadingSkeleton count={4} />}
         {error && <div className="text-sm text-red-600">{error}</div>}
         {!loading && !error && (messages?.length ?? 0) === 0 && (
@@ -888,10 +1148,12 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
               <MessageBubble
                 m={m}
                 customerInitial={customerInitial}
+                customerName={customerName}
                 avatarUrl={avatarUrl}
                 myUserId={session?.user?.id ?? null}
                 templates={templates ?? []}
                 onZoom={setZoomUrl}
+                onReply={startReply}
                 readByAgent={
                   m.direction === "INBOUND" &&
                   !!messages.some(
@@ -986,7 +1248,10 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
             <Lightning size={14} /> Balas
           </button>
           <button
-            onClick={() => setMode("note")}
+            onClick={() => {
+              setMode("note");
+              setReplyTarget(null);
+            }}
             className={cn(
               "flex items-center gap-1 rounded-md px-3 py-1.5 text-xs transition-colors",
               mode === "note"
@@ -1000,6 +1265,29 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
             Ketik <kbd className="rounded border border-slate-200 bg-slate-50 px-1 font-mono">/</kbd> untuk template
           </span>
         </div>
+
+        {/* Quoted reply target: shown above the composer until sent/cancelled. */}
+        {replyTarget && mode === "reply" && (
+          <div className="mb-2 flex items-center justify-between gap-3 border-l-4 border-green-500 bg-green-50/70 px-3 py-2">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-green-700">
+                Membalas {replySenderLabel(replyTarget, customerName)}
+              </p>
+              <p className="truncate text-xs text-slate-600">
+                {replySnippet(replyTarget)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReplyTarget(null)}
+              className="shrink-0 rounded-full p-1 text-slate-400 hover:bg-green-100 hover:text-slate-600"
+              aria-label="Batalkan balasan"
+              title="Batalkan balasan"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
 
         {/* Staged attachment (owner request 2026-12-03): a picked file waits
             here - image shows a thumbnail, documents show a name chip. The

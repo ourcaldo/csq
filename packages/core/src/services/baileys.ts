@@ -35,6 +35,7 @@ import type {
   BaileysConfig,
   InboundKind,
   ParsedInbound,
+  ReplyContext,
   SendImageInput,
   SendDocumentInput,
   SendTemplateInput,
@@ -583,6 +584,40 @@ async function readStreamCapped(
   }
 }
 
+function extractReplyToWaMessageId(
+  message: proto.IMessage | null | undefined
+): string | undefined {
+  const content = normalizeMessageContent(message);
+  if (!content) return undefined;
+  const contextInfo =
+    content.extendedTextMessage?.contextInfo ??
+    content.imageMessage?.contextInfo ??
+    content.videoMessage?.contextInfo ??
+    content.documentMessage?.contextInfo ??
+    content.audioMessage?.contextInfo ??
+    content.stickerMessage?.contextInfo;
+  return typeof contextInfo?.stanzaId === "string" && contextInfo.stanzaId
+    ? contextInfo.stanzaId
+    : undefined;
+}
+
+// Build the minimal WAMessage Baileys needs for a quoted reply.
+function quotedFromReply(
+  jid: string,
+  replyTo: ReplyContext | undefined
+): WAMessage | undefined {
+  if (!replyTo) return undefined;
+  const quoted: WAMessage = {
+    key: {
+      remoteJid: jid,
+      fromMe: replyTo.fromMe,
+      id: replyTo.waMessageId,
+    },
+    message: { conversation: replyTo.body || "Media" },
+  };
+  return quoted;
+}
+
 function extractContent(
   message: proto.IMessage | null | undefined
 ): {
@@ -1110,6 +1145,7 @@ async function connectBaileysChannelInner(
           );
         }
         const tenantId = channel.tenantId;
+        const replyToWaMessageId = extractReplyToWaMessageId(m.message);
         void (async () => {
           // Inbound image: download the bytes (bounded - 10 MB cap, best
           // effort; on failure the message still ingests with the
@@ -1152,6 +1188,7 @@ async function connectBaileysChannelInner(
             // webhook.profile-name-prompt-injection: same unbounded-store
             // hazard as the Cloud API profile name).
             customerName: m.pushName ? m.pushName.slice(0, 200) : undefined,
+            ...(replyToWaMessageId ? { replyToWaMessageId } : {}),
             ...(media ? { media } : {}),
           });
           // Redelivery of a waMessageId we already stored: no second turn.
@@ -1431,7 +1468,12 @@ export class BaileysProvider implements WhatsAppProvider {
     // by WhatsApp (no echo, no error) - the destination is the only clue.
     const jid = await this.destination(input.to);
     console.log(`[baileys:${this.channelId}] sendText to=${jid}`);
-    const sent = await entry.sock.sendMessage(jid, { text: input.body });
+    const quoted = quotedFromReply(jid, input.replyTo);
+    const sent = await entry.sock.sendMessage(
+      jid,
+      { text: input.body },
+      quoted ? { quoted } : undefined
+    );
     // Zod-parse the returned key.id (no `as` casts on the send result).
     const sentKeySchema = z.object({ key: z.object({ id: z.string() }).optional() });
     const parsed = sentKeySchema.safeParse(sent);
@@ -1452,11 +1494,16 @@ export class BaileysProvider implements WhatsAppProvider {
     }
     const jid = await this.destination(input.to);
     console.log(`[baileys:${this.channelId}] sendImage to=${jid}`);
-    const sent = await entry.sock.sendMessage(jid, {
-      image: input.bytes,
-      mimetype: input.mimeType,
-      ...(input.caption ? { caption: input.caption } : {}),
-    });
+    const quoted = quotedFromReply(jid, input.replyTo);
+    const sent = await entry.sock.sendMessage(
+      jid,
+      {
+        image: input.bytes,
+        mimetype: input.mimeType,
+        ...(input.caption ? { caption: input.caption } : {}),
+      },
+      quoted ? { quoted } : undefined
+    );
     const sentKeySchema = z.object({ key: z.object({ id: z.string() }).optional() });
     const parsed = sentKeySchema.safeParse(sent);
     return { waMessageId: parsed.success ? parsed.data.key?.id : undefined };
@@ -1476,12 +1523,17 @@ export class BaileysProvider implements WhatsAppProvider {
     }
     const jid = await this.destination(input.to);
     console.log(`[baileys:${this.channelId}] sendDocument to=${jid}`);
-    const sent = await entry.sock.sendMessage(jid, {
-      document: input.bytes,
-      mimetype: input.mimeType ?? "application/octet-stream",
-      fileName: input.filename,
-      ...(input.caption ? { caption: input.caption } : {}),
-    });
+    const quoted = quotedFromReply(jid, input.replyTo);
+    const sent = await entry.sock.sendMessage(
+      jid,
+      {
+        document: input.bytes,
+        mimetype: input.mimeType ?? "application/octet-stream",
+        fileName: input.filename,
+        ...(input.caption ? { caption: input.caption } : {}),
+      },
+      quoted ? { quoted } : undefined
+    );
     const sentKeySchema = z.object({ key: z.object({ id: z.string() }).optional() });
     const parsed = sentKeySchema.safeParse(sent);
     return { waMessageId: parsed.success ? parsed.data.key?.id : undefined };

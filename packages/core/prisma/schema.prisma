@@ -712,6 +712,11 @@ model OutboundMessage {
   // provider. `filename` is set for document sends only.
   mediaId      String?
   filename     String?
+  // Quoted reply target for the provider send (Cloud API context.message_id /
+  // Baileys quoted). Snapshot fields keep the outbox row self-contained.
+  replyToWaMessageId String?
+  replyToFromMe      Boolean?
+  replyToBody        String?
   // M5 (PRD 33 amendment, audit 2026-11-29): caller-chosen idempotency key on
   // /api/v1/messages sends. A retry after a 502 timeout reuses the first
   // attempt's row instead of double-sending the customer. Partial unique index
@@ -1236,6 +1241,9 @@ model Message {
   // documents - the inbox renders a file card with this name instead of an
   // image, and it rides to WhatsApp as the bubble filename.
   filename       String?
+  // Message this one replies to (WhatsApp quoted reply). Null for normal
+  // messages and for rows whose quoted message is unknown/not stored.
+  replyToId      String?
   isInternal     Boolean           @default(false)
   createdAt      DateTime          @default(now())
 
@@ -1249,8 +1257,11 @@ model Message {
   tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   senderAgent  Agent?       @relation("MessageSenderAgent", fields: [senderAgentId], references: [id], onDelete: SetNull)
   senderUser   User?        @relation("MessageSenderUser", fields: [senderUserId], references: [id], onDelete: SetNull)
+  replyTo      Message?     @relation("MessageReplyTo", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies      Message[]    @relation("MessageReplyTo")
 
   @@index([tenantId, conversationId, createdAt])
+  @@index([tenantId, replyToId])
 }
 
 model Tag {

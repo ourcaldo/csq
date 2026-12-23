@@ -40,6 +40,9 @@ export async function enqueueOutbound(input: {
   language?: string;
   mediaId?: string;
   filename?: string;
+  replyToWaMessageId?: string;
+  replyToFromMe?: boolean;
+  replyToBody?: string;
   // M5: optional caller idempotency key. The partial unique index
   // (tenantId, idempotencyKey) makes a duplicate enqueue throw P2002 - the
   // caller re-reads the first attempt's row and returns its state.
@@ -56,6 +59,9 @@ export async function enqueueOutbound(input: {
       language: input.language ?? null,
       mediaId: input.mediaId ?? null,
       filename: input.filename ?? null,
+      replyToWaMessageId: input.replyToWaMessageId ?? null,
+      replyToFromMe: input.replyToFromMe ?? null,
+      replyToBody: input.replyToBody ?? null,
       idempotencyKey: input.idempotencyKey ?? null,
       source: input.source,
     },
@@ -160,6 +166,13 @@ export async function drainOutbox(): Promise<void> {
             throw new Error("Channel tidak terhubung.");
           }
           const provider = getProvider(channel);
+          const replyTo = row.replyToWaMessageId
+            ? {
+                waMessageId: row.replyToWaMessageId,
+                fromMe: row.replyToFromMe ?? false,
+                body: row.replyToBody ?? "",
+              }
+            : undefined;
           let result: { waMessageId?: string };
           if (row.mediaId) {
             // Media send (PRD 24): `body` is the caption when present. The
@@ -177,6 +190,7 @@ export async function drainOutbox(): Promise<void> {
                   bytes: Buffer.from(asset.data),
                   mimeType: asset.mimeType,
                   ...(row.body && row.body.length > 0 ? { caption: row.body } : {}),
+                  ...(replyTo ? { replyTo } : {}),
                 })
               : await provider.sendDocument({
                   to: row.toJid,
@@ -185,6 +199,7 @@ export async function drainOutbox(): Promise<void> {
                   mimeType: asset.mimeType,
                   filename: row.filename ?? "document",
                   ...(row.body && row.body.length > 0 ? { caption: row.body } : {}),
+                  ...(replyTo ? { replyTo } : {}),
                 });
           } else if (row.templateName) {
             result = await provider.sendTemplate({
@@ -193,7 +208,11 @@ export async function drainOutbox(): Promise<void> {
               languageCode: row.language ?? "id",
             });
           } else {
-            result = await provider.sendText({ to: row.toJid, body: row.body ?? "" });
+            result = await provider.sendText({
+              to: row.toJid,
+              body: row.body ?? "",
+              ...(replyTo ? { replyTo } : {}),
+            });
           }
           await prisma.outboundMessage.update({
             where: { id: row.id },

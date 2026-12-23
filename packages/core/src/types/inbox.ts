@@ -88,6 +88,17 @@ export type ConversationListItem = {
   tags: ConversationTag[];
 };
 
+export type MessageReplyPreview = {
+  id: string;
+  body: string;
+  direction: MessageDirection;
+  senderType: MessageSenderType;
+  senderUserName: string | null;
+  kind: "TEXT" | "MEDIA" | "OTHER";
+  mediaId: string | null;
+  filename: string | null;
+};
+
 export type Message = {
   id: string;
   conversationId: string;
@@ -111,6 +122,8 @@ export type Message = {
   // Document sends (PRD 24 amendment 2026-11-18): alongside mediaId for
   // documents - the chat renders a file card with this name.
   filename: string | null;
+  // Quoted message this bubble replies to (null when not a reply).
+  replyTo?: MessageReplyPreview | null;
   isInternal: boolean;
   createdAt: string;
   // Delivery receipt from Meta's async status webhook (outbound only).

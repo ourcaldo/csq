@@ -21,6 +21,7 @@ import { sendHumanReply } from "@attcos/core/lib/inbox";
 const sendReplySchema = z.object({
   body: z.string().min(1).max(4096),
   channelId: z.string().uuid().optional(),
+  replyToId: z.string().uuid().optional(),
 });
 
 type ListResult = {
@@ -78,8 +79,23 @@ export default async function handler(
           where,
           take: pageSize,
           orderBy: { createdAt: "desc" },
-          // Join the human author so internal notes can show who wrote them.
-          include: { senderUser: { select: { name: true, email: true } } },
+          // Join the human author so internal notes can show who wrote them,
+          // and the quoted message preview for replies.
+          include: {
+            senderUser: { select: { name: true, email: true } },
+            replyTo: {
+              select: {
+                id: true,
+                body: true,
+                direction: true,
+                senderType: true,
+                kind: true,
+                mediaId: true,
+                filename: true,
+                senderUser: { select: { name: true, email: true } },
+              },
+            },
+          },
         }),
         prisma.message.count({ where }),
       ]);
@@ -101,13 +117,27 @@ export default async function handler(
       }
       const items = rows
         .reverse()
-        .map(({ senderUser, ...m }) => {
+        .map(({ senderUser, replyTo, ...m }) => {
           const outbox = m.waMessageId ? outboxByWaId.get(m.waMessageId) : undefined;
           const deliveryStatus: "SENT" | "FAILED" | null =
             outbox?.status === "FAILED" ? "FAILED" : outbox ? "SENT" : null;
+          const replyPreview = replyTo
+            ? {
+                id: replyTo.id,
+                body: replyTo.body,
+                direction: replyTo.direction,
+                senderType: replyTo.senderType,
+                senderUserName:
+                  replyTo.senderUser?.name ?? replyTo.senderUser?.email ?? null,
+                kind: replyTo.kind,
+                mediaId: replyTo.mediaId,
+                filename: replyTo.filename,
+              }
+            : null;
           return {
             ...m,
             senderUserName: senderUser?.name ?? senderUser?.email ?? null,
+            replyTo: replyPreview,
             deliveryStatus,
             deliveryError: outbox?.status === "FAILED" ? outbox.error : null,
           };
@@ -149,6 +179,7 @@ export default async function handler(
           userId: session.user.id,
           body: parsed.data.body,
           ...(parsed.data.channelId ? { channelOverrideId: parsed.data.channelId } : {}),
+          ...(parsed.data.replyToId ? { replyToId: parsed.data.replyToId } : {}),
         });
         // Enrich with the author's display name (same shape as the GET).
         const enriched = {

@@ -13,6 +13,7 @@ import {
   setDealValue,
 } from "@attcos/core/lib/pipeline";
 import type { InboundMessage, InboundKind } from "@attcos/core/types/whatsapp";
+import type { MessageReplyPreview } from "@attcos/core/types/inbox";
 import { events } from "@attcos/core/lib/events";
 
 // Inbox domain logic shared by the dashboard routes and the webhook ingest
@@ -360,6 +361,7 @@ export async function ingestInboundMessage(
       waMessageId: msg.waMessageId,
       receivedAt: msg.receivedAt,
       customerName: msg.customerName,
+      ...(msg.replyToWaMessageId ? { replyToWaMessageId: msg.replyToWaMessageId } : {}),
       // Media bytes MUST cross this boundary: recordInboundMessage stores
       // them as a MediaAsset and links Message.mediaId. Dropping them here
       // was why inbound photos rendered as "[image]".
@@ -410,9 +412,11 @@ export async function recordInboundMessage(input: {
   waMessageId: string;
   receivedAt: Date;
   customerName?: string;
+  replyToWaMessageId?: string;
   media?: { bytes: Buffer; mimeType: string };
 }): Promise<{ message: Message; duplicate: boolean }> {
   let mediaId: string | null = null;
+  let replyToId: string | null = null;
   try {
     // Inbound image bytes become a MediaAsset; the Message links it via
     // mediaId so the inbox renders the photo. A failed download keeps the
@@ -440,6 +444,17 @@ export async function recordInboundMessage(input: {
         );
       }
     }
+    if (input.replyToWaMessageId) {
+      const target = await prisma.message.findFirst({
+        where: {
+          tenantId: input.tenantId,
+          conversationId: input.conversationId,
+          waMessageId: input.replyToWaMessageId,
+        },
+        select: { id: true },
+      });
+      replyToId = target?.id ?? null;
+    }
     const body = input.body || (mediaId ? "" : "[image]");
     const message = await prisma.message.create({
       data: {
@@ -448,6 +463,7 @@ export async function recordInboundMessage(input: {
         direction: "INBOUND",
         senderType: "CUSTOMER",
         body,
+        replyToId,
         // Map the lowercase wire form onto the Prisma enum (no string→enum cast).
         kind:
           input.kind === "text"
@@ -510,6 +526,7 @@ export async function recordOutboundMessage(input: {
   kind?: "TEXT" | "MEDIA";
   mediaId?: string;
   filename?: string;
+  replyToId?: string;
   // WhatsApp timestamp for messages recorded from the paired phone (the
   // Baileys echo path); dashboard/API sends keep now().
   createdAt?: Date;
@@ -536,6 +553,7 @@ export async function recordOutboundMessage(input: {
         ...(input.kind ? { kind: input.kind } : {}),
         ...(input.mediaId ? { mediaId: input.mediaId } : {}),
         ...(input.filename ? { filename: input.filename } : {}),
+        ...(input.replyToId ? { replyToId: input.replyToId } : {}),
       },
     })
     .catch(async (err: unknown) => {
@@ -551,10 +569,18 @@ export async function recordOutboundMessage(input: {
         if (existing) {
           // The echo row has no author; this caller knows who sent it. Stamp
           // the user so the thread shows the staff name, not a bare bubble.
+          // Same for the quoted reply target when the echo raced the send.
+          const data: { senderUserId?: string; replyToId?: string } = {};
           if (input.senderUserId && !existing.senderUserId) {
+            data.senderUserId = input.senderUserId;
+          }
+          if (input.replyToId && !existing.replyToId) {
+            data.replyToId = input.replyToId;
+          }
+          if (Object.keys(data).length > 0) {
             return prisma.message.update({
               where: { id: existing.id },
-              data: { senderUserId: input.senderUserId },
+              data,
             });
           }
           return existing;
@@ -653,13 +679,41 @@ export async function sendHumanReply(input: {
   mediaId?: string;
   filename?: string;
   channelOverrideId?: string;
-}): Promise<Message> {
+  replyToId?: string;
+}): Promise<Message & { replyTo: MessageReplyPreview | null }> {
   const conv = await prisma.conversation.findFirst({
     where: { id: input.conversationId, tenantId: input.tenantId },
     include: { channel: true },
   });
   if (!conv) {
     throw new HttpError("NOT_FOUND", "Percakapan tidak ditemukan.");
+  }
+
+  // Quoted reply target must belong to this tenant and conversation, and a
+  // private note cannot be quoted to the customer.
+  const replyTarget = input.replyToId
+    ? await prisma.message.findFirst({
+        where: {
+          id: input.replyToId,
+          tenantId: input.tenantId,
+          conversationId: input.conversationId,
+          isInternal: false,
+        },
+        select: {
+          id: true,
+          body: true,
+          direction: true,
+          senderType: true,
+          waMessageId: true,
+          kind: true,
+          mediaId: true,
+          filename: true,
+          senderUser: { select: { name: true, email: true } },
+        },
+      })
+    : null;
+  if (input.replyToId && !replyTarget) {
+    throw new HttpError("VALIDATION_ERROR", "Pesan yang dibalas tidak ditemukan.");
   }
 
   let sendChannel = conv.channel;
@@ -711,6 +765,13 @@ export async function sendHumanReply(input: {
     ...(input.body ? { body: input.body } : {}),
     ...(input.mediaId ? { mediaId: input.mediaId } : {}),
     ...(input.filename ? { filename: input.filename } : {}),
+    ...(replyTarget?.waMessageId
+      ? {
+          replyToWaMessageId: replyTarget.waMessageId,
+          replyToFromMe: replyTarget.direction === "OUTBOUND",
+          replyToBody: replyTarget.body,
+        }
+      : {}),
     source: "REPLY",
   });
   const result = await awaitOutbound(outboxId);
@@ -727,6 +788,7 @@ export async function sendHumanReply(input: {
     ...(input.mediaId
       ? { kind: "MEDIA" as const, mediaId: input.mediaId, filename: input.filename }
       : {}),
+    ...(replyTarget ? { replyToId: replyTarget.id } : {}),
   });
 
   await prisma.conversation.update({
@@ -743,8 +805,26 @@ export async function sendHumanReply(input: {
     entityId: message.id,
     approvalStatus: "NONE",
     customerPhone: conv.customerPhone,
-    afterValue: { body: input.body, waMessageId: result.waMessageId },
+    afterValue: {
+      body: input.body,
+      waMessageId: result.waMessageId,
+      replyToId: replyTarget?.id ?? null,
+    },
   });
 
-  return message;
+  const replyTo: MessageReplyPreview | null = replyTarget
+    ? {
+        id: replyTarget.id,
+        body: replyTarget.body,
+        direction: replyTarget.direction,
+        senderType: replyTarget.senderType,
+        senderUserName:
+          replyTarget.senderUser?.name ?? replyTarget.senderUser?.email ?? null,
+        kind: replyTarget.kind,
+        mediaId: replyTarget.mediaId,
+        filename: replyTarget.filename,
+      }
+    : null;
+
+  return { ...message, replyTo };
 }

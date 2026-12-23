@@ -116,6 +116,17 @@ export default async function handler(
       return respondError(res, "VALIDATION_ERROR", "Nama berkas tidak valid.");
     }
 
+    const replyToRaw = req.headers["x-reply-to-id"];
+    const replyToHeader = Array.isArray(replyToRaw) ? replyToRaw[0] : replyToRaw;
+    let replyToId: string | undefined;
+    if (replyToHeader) {
+      const parsedReplyTo = z.string().uuid().safeParse(replyToHeader);
+      if (!parsedReplyTo.success) {
+        return respondError(res, "VALIDATION_ERROR", "ID pesan balasan tidak valid.");
+      }
+      replyToId = parsedReplyTo.data;
+    }
+
     const rawMime = req.headers["content-type"];
     const mimeType = Array.isArray(rawMime) ? rawMime[0] ?? "" : rawMime ?? "";
     const isDocument = !mimeType.startsWith("image/");
@@ -214,6 +225,7 @@ export default async function handler(
         ...(isDocument
           ? { mediaId: asset.id, filename: parsedFilename.data }
           : { mediaId: asset.id }),
+        ...(replyToId ? { replyToId } : {}),
       });
       const enriched = {
         ...message,

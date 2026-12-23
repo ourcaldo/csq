@@ -59,6 +59,7 @@ export const messageSchema = z.object({
   id: z.string().max(200),
   from: z.string().max(32),
   timestamp: z.string().max(20),
+  context: z.object({ id: z.string().max(200) }).optional(),
   text: z.object({ body: z.string().max(4096) }).optional(),
   image: z
     .object({
@@ -133,6 +134,8 @@ export type ParsedInbound = {
   waMessageId: string;
   timestamp: Date;
   customerName?: string;
+  // WhatsApp id of the message this inbound is quoting, when present.
+  replyToWaMessageId?: string;
   // Present on inbound image messages: the Meta media id + mime. The webhook
   // downloads the bytes (downloadCloudMedia) and attaches them to the
   // InboundMessage before ingest, so the inbox can render the photo.
@@ -161,6 +164,7 @@ export type InboundMessage = {
   waMessageId: string;
   receivedAt: Date;
   customerName?: string;
+  replyToWaMessageId?: string;
   // Inbound image bytes (downloaded by the provider/webhook layer). Ingest
   // stores them as a MediaAsset and links Message.mediaId so the inbox
   // renders the photo; without them a caption-less image falls back to the
@@ -170,11 +174,22 @@ export type InboundMessage = {
 
 // ─────────────────────────── Outbound send ───────────────────────────
 
+// Quoted message metadata needed by both providers: Cloud API only needs the
+// WhatsApp message id; Baileys also needs direction and body to build the
+// quoted WAMessage context.
+export type ReplyContext = {
+  waMessageId: string;
+  fromMe: boolean;
+  body: string;
+};
+
 export const sendTextSchema = z.object({
   to: z.string().min(1),
   body: z.string().min(1).max(4096),
 });
-export type SendTextInput = z.infer<typeof sendTextSchema>;
+export type SendTextInput = z.infer<typeof sendTextSchema> & {
+  replyTo?: ReplyContext;
+};
 
 export type SendTextResult = { waMessageId?: string };
 
@@ -190,6 +205,7 @@ export type SendImageInput = {
   // Optional caption shown under the image. Callers use it when a single
   // image carries the campaign text (one bubble instead of two).
   caption?: string;
+  replyTo?: ReplyContext;
 };
 
 // Document send (PRD 24 amendment 2026-11-18): same shape as images plus a
@@ -202,6 +218,7 @@ export type SendDocumentInput = {
   mimeType?: string;
   filename: string;
   caption?: string;
+  replyTo?: ReplyContext;
 };
 
 // Meta's response to POST /messages: { messaging_product, contacts[], messages[{id}] }.

@@ -329,6 +329,9 @@ export default async function handler(
             waMessageId: m.waMessageId,
             receivedAt: m.timestamp,
             customerName: m.customerName,
+            ...(m.replyToWaMessageId
+              ? { replyToWaMessageId: m.replyToWaMessageId }
+              : {}),
             ...(media ? { media } : {}),
           });
           if (recorded.duplicate) return;

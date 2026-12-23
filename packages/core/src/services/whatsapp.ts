@@ -107,6 +107,7 @@ export function parseCloudApiInbound(payload: unknown): ParsedInbound[] {
           waMessageId: msg.id,
           timestamp: Number.isFinite(tsMs) ? new Date(tsMs) : new Date(),
           customerName: contact?.profile?.name,
+          ...(msg.context?.id ? { replyToWaMessageId: msg.context.id } : {}),
           ...(media ? { media } : {}),
         });
       }
@@ -702,6 +703,9 @@ export class CloudApiProvider implements WhatsAppProvider {
         to: input.to,
         type: "text",
         text: { preview_url: false, body: input.body },
+        ...(input.replyTo
+          ? { context: { message_id: input.replyTo.waMessageId } }
+          : {}),
       }),
     });
     if (!res.ok) {
@@ -735,6 +739,9 @@ export class CloudApiProvider implements WhatsAppProvider {
           link: input.link,
           ...(input.caption ? { caption: input.caption } : {}),
         },
+        ...(input.replyTo
+          ? { context: { message_id: input.replyTo.waMessageId } }
+          : {}),
       }),
     });
     if (!res.ok) {
@@ -767,6 +774,9 @@ export class CloudApiProvider implements WhatsAppProvider {
           filename: input.filename,
           ...(input.caption ? { caption: input.caption } : {}),
         },
+        ...(input.replyTo
+          ? { context: { message_id: input.replyTo.waMessageId } }
+          : {}),
       }),
     });
     if (!res.ok) {
