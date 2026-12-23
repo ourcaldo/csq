@@ -430,9 +430,9 @@
 
   function statusBadge(status) {
     if (status === "RESOLVED") {
-      return '<span class="inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-800"><span class="h-1.5 w-1.5 rounded-full bg-green-600"></span>Selesai</span>';
+      return '<span class="inline-flex items-center rounded px-2 py-1 text-[11px] font-semibold text-white" style="background:#0f8a5f">Selesai</span>';
     }
-    return '<span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Terbuka</span>';
+    return '<span class="inline-flex items-center rounded px-2 py-1 text-[11px] font-semibold text-white" style="background:#b45309">Terbuka</span>';
   }
 
   function filteredTickets() {

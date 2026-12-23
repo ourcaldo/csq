@@ -470,6 +470,12 @@ connectors, website chat / Telegram / Messenger channels (future only).
      (owner correction 2026-12-21). Plan gating is intentional: if a menu is
      hidden because the plan lacks the feature, fix the UI so it hides
      cleanly, do not upgrade the tenant unless explicitly asked.
+  7. NO pill-shaped status badges or labels (owner correction 2026-12-23:
+     "stop using pill like this"). Do not use `rounded-full` with a dot for
+     status tags, counts, or labels. Use compact rectangular tags with a
+     small radius and strong high-contrast fills or borders. No pastel/nude
+     status fills, no generic AI dashboard slop (stat-card strips, soft
+     pill badges, repeated loud actions, card-inside-card).
 - Windows dev machines; deployment target is Linux VPS via Docker Compose + Nginx +
   Certbot (TLS required for WhatsApp webhook).
 - MVP demos a single tenant (Toko Kopi Nusantara) even though the schema is multi-tenant.
