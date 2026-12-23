@@ -473,10 +473,12 @@ connectors, website chat / Telegram / Messenger channels (future only).
   7. NO pill-shaped status badges or labels (owner correction 2026-12-23:
      "stop using pill like this"). Do not use `rounded-full` with a dot for
      status tags, counts, or labels. Do not use solid colored fills or
-     pastel/nude blocks for status tags ("stop using pill color"). Use
-     compact rectangular tags with a small radius, white/neutral surface,
-     thin border, and dark text. No generic AI dashboard slop (stat-card
-     strips, soft pill badges, repeated loud actions, card-inside-card).
+     pastel/nude blocks for status tags ("stop using pill color"). Do not
+     put status in a box at all (owner correction 2026-12-23: "just use the
+     text Terbuka, not fucking use the box again"): render status as plain
+     text, no border, no background, no badge. No generic AI dashboard slop
+     (stat-card strips, soft pill badges, repeated loud actions,
+     card-inside-card).
 - Windows dev machines; deployment target is Linux VPS via Docker Compose + Nginx +
   Certbot (TLS required for WhatsApp webhook).
 - MVP demos a single tenant (Toko Kopi Nusantara) even though the schema is multi-tenant.
