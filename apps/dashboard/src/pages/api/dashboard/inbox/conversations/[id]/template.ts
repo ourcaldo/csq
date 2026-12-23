@@ -14,6 +14,11 @@ import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { recordOutboundMessage } from "@attcos/core/lib/inbox";
 import { enqueueOutbound, awaitOutbound } from "@attcos/core/lib/outbox";
 import { logAction } from "@attcos/core/lib/audit";
+import { listTemplates } from "@attcos/core/lib/message-templates";
+import {
+  channelWabaId,
+  findMetaTemplateForWaba,
+} from "@attcos/core/lib/template-scope";
 
 // Human-initiated template send. Templates are pre-approved in Meta Business
 // Manager and are the only way to reach a customer outside the 24h Cloud API
@@ -23,6 +28,8 @@ import { logAction } from "@attcos/core/lib/audit";
 const sendTemplateSchema = z.object({
   templateName: z.string().min(1),
   language: z.string().default("id"),
+  // Optional reply-from override, same as the text reply endpoint.
+  channelId: z.string().uuid().optional(),
 });
 
 export default async function handler(
@@ -63,15 +70,70 @@ export default async function handler(
         "Hanya owner atau staff yang dapat mengirim template."
       );
     }
-    // Audit run-4 (kirim-grant-unenforced): KIRIM gates the actual send.
-    const composeSet = await composeChannelIds(session);
-    if (composeSet !== null && !composeSet.includes(conversation.channelId)) {
-      return respondError(res, "PERMISSION_DENIED", "Tidak punya izin mengirim di saluran ini.");
-    }
-
     const parsed = sendTemplateSchema.safeParse(req.body);
     if (!parsed.success) {
       return respondError(res, "VALIDATION_ERROR", parsed.error.message);
+    }
+
+    // Audit run-4 (kirim-grant-unenforced): KIRIM gates the actual send.
+    const targetChannelId = parsed.data.channelId ?? conversation.channelId;
+    const composeSet = await composeChannelIds(session);
+    if (composeSet !== null && !composeSet.includes(targetChannelId)) {
+      return respondError(res, "PERMISSION_DENIED", "Tidak punya izin mengirim di saluran ini.");
+    }
+    const targetChannel =
+      targetChannelId === conversation.channel.id
+        ? conversation.channel
+        : await prisma.channel.findFirst({
+            where: { id: targetChannelId, tenantId, status: "CONNECTED" },
+          });
+    if (!targetChannel) {
+      return respondError(
+        res,
+        "VALIDATION_ERROR",
+        "Saluran pilihan tidak tersedia - pilih saluran lain atau gunakan saluran percakapan."
+      );
+    }
+
+    // Meta templates belong to a specific WABA. Reject a cross-WABA send
+    // before calling Meta (Meta 132001 template not found in translation).
+    if (targetChannel.provider === "CLOUD_API") {
+      const wabaId = channelWabaId(targetChannel);
+      if (!wabaId) {
+        return respondError(
+          res,
+          "VALIDATION_ERROR",
+          "Saluran Cloud API ini belum memiliki WABA ID. Sync ulang saluran di halaman Saluran."
+        );
+      }
+      const templates = await listTemplates(tenantId);
+      const match = findMetaTemplateForWaba(
+        templates,
+        parsed.data.templateName,
+        parsed.data.language,
+        wabaId
+      );
+      if (!match) {
+        const otherWaba = templates.some(
+          (t) =>
+            t.kind === "META" &&
+            t.metaName === parsed.data.templateName &&
+            (t.metaLanguage ?? "id") === parsed.data.language
+        );
+        return respondError(
+          res,
+          "VALIDATION_ERROR",
+          otherWaba
+            ? `Template "${parsed.data.templateName}" berasal dari saluran lain. Pilih template yang sesuai dengan saluran ${targetChannel.label || targetChannel.id}, atau ganti saluran kirim.`
+            : `Template "${parsed.data.templateName}" (${parsed.data.language}) belum ada di daftar template tersinkron. Klik Sync di halaman Template Pesan.`
+        );
+      }
+    } else {
+      return respondError(
+        res,
+        "VALIDATION_ERROR",
+        "Template Meta hanya dapat dikirim melalui saluran WhatsApp Cloud API."
+      );
     }
 
     try {
@@ -79,7 +141,7 @@ export default async function handler(
       // keeps the old synchronous contract (Message row only on success).
       const outboxId = await enqueueOutbound({
         tenantId,
-        channelId: conversation.channel.id,
+        channelId: targetChannel.id,
         to: conversation.customerPhone,
         templateName: parsed.data.templateName,
         language: parsed.data.language,
@@ -115,6 +177,7 @@ export default async function handler(
         afterValue: {
           templateName: parsed.data.templateName,
           language: parsed.data.language,
+          channelId: targetChannel.id,
           waMessageId: result.waMessageId,
         },
       });

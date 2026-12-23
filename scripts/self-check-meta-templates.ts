@@ -7,6 +7,11 @@ import {
   mergeSyncedMetaTemplates,
   type MessageTemplate,
 } from "@attcos/core/lib/message-templates";
+import {
+  channelWabaId,
+  findMetaTemplateForWaba,
+  metaTemplateMatchesWaba,
+} from "@attcos/core/lib/template-scope";
 import type { CloudApiConfig } from "@attcos/core/types/whatsapp";
 
 // Meta template sync self-check: pagination, field parsing, body extraction.
@@ -268,6 +273,68 @@ try {
       body: "Pesanan Anda sudah diterima.",
     }).success,
     "invalid target channel rejected"
+  );
+
+  assert.strictEqual(
+    channelWabaId({ wabaId: "WABA_1", config: { phoneNumberId: "1", token: "t" } }),
+    "WABA_1",
+    "channel column WABA wins"
+  );
+  assert.strictEqual(
+    channelWabaId({
+      wabaId: null,
+      config: { phoneNumberId: "1", token: "t", businessAccountId: "WABA_2" },
+    }),
+    "WABA_2",
+    "legacy config WABA fallback"
+  );
+  assert.ok(
+    metaTemplateMatchesWaba({ kind: "META", metaWabaId: "WABA_1" }, "WABA_1"),
+    "same-WABA template allowed"
+  );
+  assert.ok(
+    !metaTemplateMatchesWaba({ kind: "META", metaWabaId: "WABA_1" }, "WABA_2"),
+    "cross-WABA template rejected"
+  );
+  assert.ok(
+    !metaTemplateMatchesWaba({ kind: "META", metaWabaId: "WABA_1" }, null),
+    "missing channel WABA rejected"
+  );
+  assert.ok(
+    metaTemplateMatchesWaba({ kind: "ATTCos" }, null),
+    "internal quick message always allowed"
+  );
+  const duplicateNameTemplates: MessageTemplate[] = [
+    {
+      id: "00000000-0000-4000-8000-000000000011",
+      key: "meta_5001",
+      label: "welcome (id)",
+      kind: "META",
+      body: "Halo A",
+      metaName: "welcome",
+      metaLanguage: "id",
+      metaWabaId: "WABA_A",
+    },
+    {
+      id: "00000000-0000-4000-8000-000000000012",
+      key: "meta_5002",
+      label: "welcome (id)",
+      kind: "META",
+      body: "Halo B",
+      metaName: "welcome",
+      metaLanguage: "id",
+      metaWabaId: "WABA_B",
+    },
+  ];
+  assert.strictEqual(
+    findMetaTemplateForWaba(duplicateNameTemplates, "welcome", "id", "WABA_B")?.key,
+    "meta_5002",
+    "lookup selects the template owned by the target WABA"
+  );
+  assert.strictEqual(
+    findMetaTemplateForWaba(duplicateNameTemplates, "welcome", "id", "WABA_C"),
+    undefined,
+    "lookup rejects a WABA without that template"
   );
   assert.ok(
     !createMetaTemplateInputSchema.safeParse({

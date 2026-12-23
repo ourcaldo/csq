@@ -26,7 +26,11 @@ import {
 import { cn } from "@attcos/ui/lib/utils";
 import { apiFetch, apiSend } from "@/lib/api-client";
 import type { Message } from "@attcos/core/types/inbox";
-import type { MessageTemplate } from "@attcos/core/lib/message-templates";
+import type {
+  MessageTemplate,
+  MetaTemplateTarget,
+} from "@attcos/core/lib/message-templates";
+import { metaTemplateMatchesWaba } from "@attcos/core/lib/template-scope";
 import { useSession } from "next-auth/react";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
 import { EmptyState } from "@/components/dashboard/empty-state";
@@ -362,6 +366,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
   const [slashIndex, setSlashIndex] = useState(0);
   const [templateLang, setTemplateLang] = useState("id");
   const [templates, setTemplates] = useState<MessageTemplate[] | null>(null);
+  const [metaTargets, setMetaTargets] = useState<MetaTemplateTarget[]>([]);
   const [templateSending, setTemplateSending] = useState(false);
   const [templateError, setTemplateError] = useState<string | null>(null);
   // PRD 28 Part A: reply-from channel selector. Local state mirrors the
@@ -674,21 +679,42 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
   // text). Templates load once on mount.
   useEffect(() => {
     if (templates !== null) return;
-    void apiFetch<{ items: MessageTemplate[] }>("/api/dashboard/templates")
-      .then((data) => setTemplates(data.items))
+    void apiFetch<{ items: MessageTemplate[]; metaTargets?: MetaTemplateTarget[] }>(
+      "/api/dashboard/templates"
+    )
+      .then((data) => {
+        setTemplates(data.items);
+        setMetaTargets(data.metaTargets ?? []);
+      })
       .catch(() => setTemplates([]));
   }, [templates]);
+
+  // Meta templates are scoped to the WABA of the channel that will send.
+  // Showing every tenant template let staff pick a template from another WABA
+  // and Meta rejected the send with 132001 (template not found).
+  const replyChannel = channels.find((c) => c.id === replyFrom);
+  const replyMetaTarget = metaTargets.find((t) => t.channelId === replyFrom);
+  const replyIsCloud =
+    replyChannel?.provider === "CLOUD_API" || !!replyMetaTarget;
+  const replyWabaId = replyMetaTarget?.wabaId ?? null;
+  const availableTemplates = useMemo(() => {
+    const list = templates ?? [];
+    return list.filter((t) => {
+      if (t.kind !== "META") return true;
+      if (!replyIsCloud) return false;
+      return metaTemplateMatchesWaba(t, replyWabaId);
+    });
+  }, [templates, replyIsCloud, replyWabaId]);
 
   const slashQuery =
     mode === "reply" && draft.startsWith("/") ? draft.slice(1).toLowerCase() : null;
   const slashMatches = useMemo(() => {
-    const list = templates ?? [];
     if (slashQuery === null) return [];
-    return list.filter(
+    return availableTemplates.filter(
       (t) =>
         t.label.toLowerCase().includes(slashQuery) || t.key.toLowerCase().includes(slashQuery)
     );
-  }, [templates, slashQuery]);
+  }, [availableTemplates, slashQuery]);
   const slashOpen = slashQuery !== null && slashMatches.length > 0;
   const activeTemplate = slashOpen ? slashMatches[Math.min(slashIndex, slashMatches.length - 1)] : null;
 
@@ -729,6 +755,7 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
               {
                 templateName: selectedTemplate.metaName,
                 language: selectedTemplate.metaLanguage ?? templateLang,
+                ...(replyFrom !== conversationChannelId ? { channelId: replyFrom } : {}),
               }
             );
       setMessages((prev) => [...(prev ?? []), created]);

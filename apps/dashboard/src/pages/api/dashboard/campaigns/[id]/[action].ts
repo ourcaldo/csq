@@ -9,6 +9,11 @@ import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { canRunCampaigns } from "@attcos/core/lib/campaign-access";
 import { nextCampaignOccurrence, scheduleTz, type ScheduleConfig } from "@attcos/core/lib/campaign-schedule";
+import { listTemplates } from "@attcos/core/lib/message-templates";
+import {
+  channelWabaId,
+  findMetaTemplateForWaba,
+} from "@attcos/core/lib/template-scope";
 import { parseStoredScheduleConfig, type CampaignRow } from "@attcos/core/types/campaign";
 
 // Activate (DRAFT/PAUSED → ACTIVE) and pause (ACTIVE → PAUSED).
@@ -67,6 +72,26 @@ export default async function handler(
     const channel = await prisma.channel.findUnique({ where: { id: existing.channelId } });
     if (!channel || channel.status !== "CONNECTED") {
       return respondError(res, "VALIDATION_ERROR", "Saluran belum terhubung - sambungkan dulu di halaman Saluran.");
+    }
+    if (
+      existing.sendKind === "META_TEMPLATE" &&
+      existing.metaName &&
+      channel.provider === "CLOUD_API"
+    ) {
+      const wabaId = channelWabaId(channel);
+      const template = findMetaTemplateForWaba(
+        await listTemplates(tenantId),
+        existing.metaName,
+        existing.metaLanguage ?? "id",
+        wabaId
+      );
+      if (!wabaId || !template) {
+        return respondError(
+          res,
+          "VALIDATION_ERROR",
+          `Template "${existing.metaName}" bukan milik saluran ${channel.label || channel.id}. Ubah template atau saluran kampanye dulu.`
+        );
+      }
     }
     const now = new Date();
     const config = existing.scheduleConfig as ScheduleConfig;

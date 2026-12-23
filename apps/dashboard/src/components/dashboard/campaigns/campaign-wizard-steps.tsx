@@ -18,6 +18,7 @@ export type MessageTemplateRow = {
   body: string;
   metaName?: string;
   metaLanguage?: string;
+  metaWabaId?: string;
 };
 
 type ChannelOption = {

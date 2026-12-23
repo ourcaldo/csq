@@ -9,6 +9,7 @@ import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { canRunCampaigns } from "@attcos/core/lib/campaign-access";
 import { listTemplates } from "@attcos/core/lib/message-templates";
+import { channelWabaId, metaTemplateMatchesWaba } from "@attcos/core/lib/template-scope";
 import {
   campaignCreateSchema,
   parseStoredScheduleConfig,
@@ -134,6 +135,18 @@ export default async function handler(
         if (template.kind === "META") {
           if (!template.metaName) {
             return respondError(res, "VALIDATION_ERROR", "Template META belum punya nama template Meta.");
+          }
+          if (channel.provider === "CLOUD_API") {
+            const wabaId = channelWabaId(channel);
+            if (!metaTemplateMatchesWaba(template, wabaId)) {
+              return respondError(
+                res,
+                "VALIDATION_ERROR",
+                wabaId
+                  ? `Template "${template.metaName}" berasal dari saluran lain. Pilih template yang sesuai dengan saluran ${channel.label || channel.id}.`
+                  : "Saluran Cloud API belum memiliki WABA ID."
+              );
+            }
           }
           sendKind = "META_TEMPLATE";
           metaName = template.metaName;

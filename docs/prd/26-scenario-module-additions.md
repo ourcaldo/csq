@@ -93,6 +93,15 @@ manually; internal templates / quick messages stay.
   preserves entries from a WABA whose sync failed. A WABA with zero templates
   on Meta is reported as `0 template` instead of looking like a silent
   failure.
+- **Channel-scoped Meta template send (2026-12-23)**: a Meta template
+  belongs to one WABA, so sending it through a Cloud API channel from another
+  WABA fails at Meta with 132001 (template not found). The inbox `/` template
+  picker now filters META templates to the WABA of the reply-from Cloud API
+  channel and hides META templates on Baileys; the inbox template endpoint
+  accepts the optional reply-from `channelId` and validates name/language/WABA
+  before enqueuing. The campaign wizard filters META templates by the selected
+  Cloud API channel's WABA, and campaign create/update/activate reject a
+  template whose WABA does not match the campaign channel.
 - Not in this amendment: template variable components on create or send,
   buttons/header/media components, and webhook-driven status refresh (Sync
   button refreshes status).

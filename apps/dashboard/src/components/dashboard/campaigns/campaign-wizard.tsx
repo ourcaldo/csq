@@ -12,6 +12,7 @@ import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
 import type { Category, Contact, ListResult, Tag } from "@attcos/core/types/dashboard";
 import type { CampaignRow } from "@attcos/core/types/campaign";
+import { metaTemplateMatchesWaba } from "@attcos/core/lib/template-scope";
 import { Button } from "@attcos/ui/components/ui/button";
 import { StateNotice } from "@/components/dashboard/state-notice";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
@@ -28,6 +29,7 @@ type ChannelView = {
   label: string;
   phoneNumber: string | null;
   phoneNumberId?: string;
+  wabaId: string | null;
 };
 
 export function CampaignWizard({
@@ -254,9 +256,14 @@ export function CampaignWizard({
   // channel label + the WhatsApp bubble + the execution estimate.
   const selectedChannel = connectedChannels.find((c) => c.id === channelId);
   const isCloud = selectedChannel?.provider === "CLOUD_API";
+  const allTemplates = templates.data?.items ?? [];
+  const templateOptions =
+    selectedChannel?.provider === "CLOUD_API"
+      ? allTemplates.filter((t) => metaTemplateMatchesWaba(t, selectedChannel.wabaId))
+      : allTemplates;
   const previewText =
     body.trim() ||
-    (templates.data?.items ?? []).find((t) => t.key === templateKey)?.body ||
+    allTemplates.find((t) => t.key === templateKey)?.body ||
     "";
   const estRecipients =
     previewTotal ?? (audience === "ALL" ? contacts.data?.total ?? 0 : 0);
@@ -282,7 +289,18 @@ export function CampaignWizard({
               <CampaignWizardForm
                 channels={connectedChannels}
                 channelId={channelId}
-                onChannelId={setChannelId}
+                onChannelId={(id) => {
+                  setChannelId(id);
+                  const next = connectedChannels.find((c) => c.id === id);
+                  const selected = allTemplates.find((t) => t.key === templateKey);
+                  if (
+                    next?.provider === "CLOUD_API" &&
+                    selected?.kind === "META" &&
+                    !metaTemplateMatchesWaba(selected, next.wabaId)
+                  ) {
+                    setTemplateKey("");
+                  }
+                }}
                 name={name}
                 onName={setName}
                 audience={audience}
@@ -299,7 +317,7 @@ export function CampaignWizard({
                 onToggleContact={(id) => setContactIds((l) => toggle(l, id))}
                 previewTotal={previewTotal}
                 previewByCategory={previewByCategory}
-                templates={templates.data?.items ?? []}
+                templates={templateOptions}
                 templateKey={templateKey}
                 onTemplateKey={setTemplateKey}
                 body={body}
