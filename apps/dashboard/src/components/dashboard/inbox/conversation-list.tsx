@@ -111,7 +111,7 @@ const ConversationRow = memo(function ConversationRow({
       type="button"
       onClick={() => (selectMode ? onToggleSelect(c.id) : onSelect(c.id))}
       className={cn(
-        "flex w-full flex-col gap-1.5 border-b border-slate-50 p-3 text-left transition-colors",
+        "flex w-full flex-col gap-2 border-b border-slate-50 p-4 text-left transition-colors",
         active && !selectMode
           ? "border-l-4 border-l-green-500 bg-green-50/50"
           : selected
