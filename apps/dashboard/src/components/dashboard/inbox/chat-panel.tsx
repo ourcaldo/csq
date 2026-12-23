@@ -278,7 +278,7 @@ function MessageBubble({
               <WarningCircle size={18} weight="fill" />
               <span
                 role="tooltip"
-                className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[min(280px,calc(100vw-3rem))] rounded-md bg-slate-900 px-2.5 py-1.5 text-left text-[11px] font-medium leading-snug text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100"
+                className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 w-max max-w-[min(260px,calc(100vw-3rem))] break-words rounded-md bg-slate-900 px-2.5 py-1.5 text-left text-[11px] font-medium leading-snug text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100"
               >
                 {deliveryErrorText}
               </span>
