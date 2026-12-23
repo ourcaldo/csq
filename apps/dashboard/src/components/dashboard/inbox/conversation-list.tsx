@@ -111,7 +111,7 @@ const ConversationRow = memo(function ConversationRow({
       type="button"
       onClick={() => (selectMode ? onToggleSelect(c.id) : onSelect(c.id))}
       className={cn(
-        "flex w-full items-start gap-2.5 border-b border-slate-50 p-3 text-left transition-colors",
+        "flex w-full flex-col gap-1.5 border-b border-slate-50 p-3 text-left transition-colors",
         active && !selectMode
           ? "border-l-4 border-l-green-500 bg-green-50/50"
           : selected
@@ -119,98 +119,100 @@ const ConversationRow = memo(function ConversationRow({
             : "hover:bg-slate-50"
       )}
     >
-      {selectMode && (
-        <span
-          className={cn(
-            "mt-2.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border",
-            selected
-              ? "border-blue-600 bg-blue-600 text-white"
-              : "border-slate-300 bg-white text-transparent"
-          )}
-        >
-          <CheckCircle size={12} weight="fill" />
-        </span>
-      )}
-      <div className="relative shrink-0">
-        {c.avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={c.avatarUrl}
-            alt=""
-            className="h-10 w-10 rounded-full object-cover"
-            loading="lazy"
-          />
-        ) : (
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
-            {initials(name)}
-          </div>
-        )}
-        <div className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-green-500 text-white">
-          <WhatsappLogo size={9} weight="fill" />
-        </div>
-      </div>
-      <div className="relative min-w-0 flex-1 pr-7">
-        <div className="mb-0.5 flex items-baseline justify-between gap-2">
-          <h4 className="truncate text-[13px] font-semibold text-slate-900">{name}</h4>
-          <span className="shrink-0 text-[11px] text-slate-400">
-            {timeLabel(c.lastMessageAt)}
-          </span>
-        </div>
-        {c.lastMessage && (
-          <p
+      <div className="flex w-full items-start gap-2.5">
+        {selectMode && (
+          <span
             className={cn(
-              "truncate text-[11.5px]",
-              c.unreadCount > 0 ? "font-medium text-slate-700" : "text-slate-400"
+              "mt-2.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border",
+              selected
+                ? "border-blue-600 bg-blue-600 text-white"
+                : "border-slate-300 bg-white text-transparent"
             )}
           >
-            {c.lastMessage.senderType === "AGENT"
-              ? "AI: "
-              : c.lastMessage.senderType === "API"
-                ? "API: "
-                : c.lastMessage.senderType === "HUMAN"
-                  ? "Anda: "
-                  : c.lastMessage.senderType === "SCENARIO"
-                    ? "Skenario: "
-                    : c.lastMessage.senderType === "CAMPAIGN"
-                      ? "Kampanye: "
-                      : ""}
-            <WhatsAppText
-              text={messagePreviewText(c.lastMessage.body, c.lastMessage.kind)}
-            />
-          </p>
-        )}
-        <div className="mt-1.5 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500">
-            <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-green-500 text-white">
-              <WhatsappLogo size={9} weight="fill" />
-            </span>
-            <span className="truncate">{channelLabel}</span>
-          </div>
-          {c.assignee ? (
-            <span
-              className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-blue-600 shadow-sm"
-              title={`Ditugaskan ke ${c.assignee.name ?? c.assignee.email}`}
-            >
-              Ditugaskan
-            </span>
-          ) : c.assignedAgent ? (
-            <span
-              className="shrink-0 truncate text-[10px] font-medium text-blue-600"
-              title={`AI: ${c.assignedAgent.name}`}
-            >
-              AI: {c.assignedAgent.name}
-            </span>
-          ) : c.status === "RESOLVED" ? (
-            <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
-              Selesai
-            </span>
-          ) : null}
-        </div>
-        {c.unreadCount > 0 && (
-          <span className="absolute right-0 top-1/2 flex h-4 min-w-4 -translate-y-1/2 items-center justify-center rounded-full bg-green-500 px-1 text-[10px] font-semibold text-white">
-            {c.unreadCount > 99 ? "99+" : c.unreadCount}
+            <CheckCircle size={12} weight="fill" />
           </span>
         )}
+        <div className="relative shrink-0">
+          {c.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={c.avatarUrl}
+              alt=""
+              className="h-10 w-10 rounded-full object-cover"
+              loading="lazy"
+            />
+          ) : (
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+              {initials(name)}
+            </div>
+          )}
+          <div className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-green-500 text-white">
+            <WhatsappLogo size={9} weight="fill" />
+          </div>
+        </div>
+        <div className="relative min-w-0 flex-1 pr-7">
+          <div className="mb-0.5 flex items-baseline justify-between gap-2">
+            <h4 className="truncate text-[13px] font-semibold text-slate-900">{name}</h4>
+            <span className="shrink-0 text-[11px] text-slate-400">
+              {timeLabel(c.lastMessageAt)}
+            </span>
+          </div>
+          {c.lastMessage && (
+            <p
+              className={cn(
+                "truncate text-[11.5px]",
+                c.unreadCount > 0 ? "font-medium text-slate-700" : "text-slate-400"
+              )}
+            >
+              {c.lastMessage.senderType === "AGENT"
+                ? "AI: "
+                : c.lastMessage.senderType === "API"
+                  ? "API: "
+                  : c.lastMessage.senderType === "HUMAN"
+                    ? "Anda: "
+                    : c.lastMessage.senderType === "SCENARIO"
+                      ? "Skenario: "
+                      : c.lastMessage.senderType === "CAMPAIGN"
+                        ? "Kampanye: "
+                        : ""}
+              <WhatsAppText
+                text={messagePreviewText(c.lastMessage.body, c.lastMessage.kind)}
+              />
+            </p>
+          )}
+          {c.unreadCount > 0 && (
+            <span className="absolute right-0 top-1/2 flex h-4 min-w-4 -translate-y-1/2 items-center justify-center rounded-full bg-green-500 px-1 text-[10px] font-semibold text-white">
+              {c.unreadCount > 99 ? "99+" : c.unreadCount}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="flex w-full items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500">
+          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-green-500 text-white">
+            <WhatsappLogo size={9} weight="fill" />
+          </span>
+          <span className="truncate">{channelLabel}</span>
+        </div>
+        {c.assignee ? (
+          <span
+            className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-blue-600 shadow-sm"
+            title={`Ditugaskan ke ${c.assignee.name ?? c.assignee.email}`}
+          >
+            Ditugaskan
+          </span>
+        ) : c.assignedAgent ? (
+          <span
+            className="shrink-0 truncate text-[10px] font-medium text-blue-600"
+            title={`AI: ${c.assignedAgent.name}`}
+          >
+            AI: {c.assignedAgent.name}
+          </span>
+        ) : c.status === "RESOLVED" ? (
+          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+            Selesai
+          </span>
+        ) : null}
       </div>
     </button>
   );
