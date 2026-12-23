@@ -110,6 +110,13 @@ Core principle: **Read by default. Write by permission. Act by policy.**
   nowhere else.
 - Fix bugs autonomously: point at logs/errors first, then fix the root cause. Zero
   hand-holding required from the user.
+- **Questions are questions, not build orders (owner correction 2026-12-23).** When the
+  owner asks "which part", "why", "where", or any diagnostic question, answer with the
+  exact facts first. Do NOT edit files, commit, deploy, or start implementing until the
+  owner explicitly requests a change. Do not infer a task from tone, a screenshot, or an
+  ambiguous follow-up. If the intended target is unclear, ask one direct clarifying
+  question instead of guessing. Lesson: owner asked which part had padding added; the
+  agent assumed it was a new change request and edited padding again.
 
 ## Coding Style - Lazy Code That Works
 Write the **least code that fully solves the task**. Boring beats clever.
@@ -262,6 +269,8 @@ Write the **least code that fully solves the task**. Boring beats clever.
 - After ANY correction from the user, capture the lesson: update this `AGENTS.md` with the
   pattern and a rule to prevent recurrence.
 - Review existing rules and lessons at the start of each session.
+- 2026-12-23: A question is not an instruction to change code. Answer the question first;
+  wait for an explicit change request. Never jump the gun on ambiguous feedback.
 
 ## Engineering Rules
 
