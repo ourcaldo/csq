@@ -7,7 +7,12 @@ import {
   type CloudApiConfig,
   type MetaMessageTemplate,
 } from "@attcos/core/types/whatsapp";
-import { createCloudApiTemplate, listCloudApiTemplates } from "@attcos/core/services/whatsapp";
+import {
+  createCloudApiTemplate,
+  deleteCloudApiTemplate,
+  listCloudApiTemplates,
+  updateCloudApiTemplate,
+} from "@attcos/core/services/whatsapp";
 
 // Per-tenant message templates, stored in Tenant.settings.messageTemplates
 // (Json column) - same pattern as emailProvider/googleSheets.
@@ -270,6 +275,140 @@ export async function createMetaTemplate(
     channelId: target.channelId,
     wabaId: target.wabaId,
   };
+}
+
+export const updateMetaTemplateInputSchema = z.object({
+  id: z.string().uuid(),
+  body: z.string().trim().min(1).max(1024),
+});
+export type UpdateMetaTemplateInput = z.infer<typeof updateMetaTemplateInputSchema>;
+
+// Meta replaces all components on edit. Swap only the BODY text and keep the
+// other components; drop the BODY example because this form rejects variables.
+export function replaceMetaTemplateBody(
+  components: Record<string, unknown>[],
+  body: string
+): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  let replaced = false;
+  for (const component of components) {
+    if (component.type === "BODY") {
+      if (replaced) continue;
+      const next: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(component)) {
+        if (key !== "example") next[key] = value;
+      }
+      next.text = body;
+      out.push(next);
+      replaced = true;
+      continue;
+    }
+    out.push(component);
+  }
+  if (!replaced) out.push({ type: "BODY", text: body });
+  return out;
+}
+
+function parseMetaComponents(raw?: string): Record<string, unknown>[] {
+  if (!raw) return [];
+  try {
+    const parsed = z.array(z.record(z.unknown())).safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : [];
+  } catch {
+    return [];
+  }
+}
+
+async function findWabaTarget(
+  tenantId: string,
+  wabaId: string
+): Promise<ResolvedMetaTemplateTarget | undefined> {
+  const targets = await loadMetaTemplateTargets(tenantId);
+  return targets.find((t) => t.wabaId === wabaId);
+}
+
+// Edit a synced Meta template's BODY text through the Graph API. Meta only
+// allows edits on APPROVED, REJECTED, or PAUSED templates; approved templates
+// are rate limited by Meta (10 edits per 30 days, 1 per 24 hours).
+export async function updateMetaTemplate(
+  tenantId: string,
+  input: UpdateMetaTemplateInput
+): Promise<void> {
+  if (input.body.includes("{{")) {
+    throw new Error(
+      "Template dengan variabel {{1}} belum didukung di form ini. Edit di WhatsApp Manager."
+    );
+  }
+  const templates = await listTemplates(tenantId);
+  const target = templates.find((t) => t.id === input.id);
+  if (!target) throw new Error("Template tidak ditemukan.");
+  if (target.kind !== "META") {
+    throw new Error("Gunakan form quick message untuk mengedit template internal.");
+  }
+  if (!target.metaTemplateId || !target.metaWabaId || !target.metaName) {
+    throw new Error("Template Meta belum lengkap. Klik Sync lalu coba lagi.");
+  }
+  if (!target.metaComponents) {
+    throw new Error("Komponen template Meta belum tersinkron. Klik Sync lalu coba lagi.");
+  }
+  const status = target.metaStatus ?? "";
+  if (status !== "APPROVED" && status !== "REJECTED" && status !== "PAUSED") {
+    throw new Error(
+      `Template berstatus ${status || "-"} tidak dapat diedit. Hanya template APPROVED, REJECTED, atau PAUSED yang dapat diedit.`
+    );
+  }
+  const wabaTarget = await findWabaTarget(tenantId, target.metaWabaId);
+  if (!wabaTarget) {
+    throw new Error("Saluran Cloud API untuk WABA template ini tidak ditemukan atau tidak terhubung.");
+  }
+  const nextComponents = replaceMetaTemplateBody(parseMetaComponents(target.metaComponents), input.body);
+  await updateCloudApiTemplate(wabaTarget.config, target.metaTemplateId, {
+    components: nextComponents,
+  });
+  try {
+    await syncMetaTemplates(tenantId);
+  } catch {
+    const current = await listTemplates(tenantId);
+    await saveTemplates(
+      tenantId,
+      current.map((t) =>
+        t.id === target.id
+          ? { ...t, body: input.body, metaComponents: JSON.stringify(nextComponents) }
+          : t
+      )
+    );
+  }
+}
+
+// Delete a synced Meta template on its WABA by template ID, then refresh the
+// local list. A failed post-delete sync still removes the local row.
+export async function deleteMetaTemplate(
+  tenantId: string,
+  template: MessageTemplate
+): Promise<void> {
+  if (!template.metaWabaId || !template.metaTemplateId || !template.metaName) {
+    throw new Error("Template Meta belum lengkap. Klik Sync lalu coba lagi.");
+  }
+  if (template.metaStatus === "DISABLED") {
+    throw new Error("Template berstatus DISABLED tidak dapat dihapus di Meta.");
+  }
+  const wabaTarget = await findWabaTarget(tenantId, template.metaWabaId);
+  if (!wabaTarget) {
+    throw new Error("Saluran Cloud API untuk WABA template ini tidak ditemukan atau tidak terhubung.");
+  }
+  await deleteCloudApiTemplate(wabaTarget.config, template.metaWabaId, {
+    id: template.metaTemplateId,
+    name: template.metaName,
+  });
+  try {
+    await syncMetaTemplates(tenantId);
+  } catch {
+    const current = await listTemplates(tenantId);
+    await saveTemplates(
+      tenantId,
+      current.filter((t) => t.id !== template.id)
+    );
+  }
 }
 
 // Pull message templates from every connected Cloud API channel's WABA and

@@ -224,6 +224,19 @@ export async function listCloudApiTemplates(
   throw new Error("Terlalu banyak halaman template Meta untuk disinkronkan.");
 }
 
+function metaGraphErrorDetail(json: unknown, fallback: string): string {
+  const errSchema = z.object({
+    error: z.object({
+      message: z.string().optional(),
+      error_user_msg: z.string().optional(),
+    }),
+  });
+  const parsedErr = errSchema.safeParse(json);
+  return parsedErr.success
+    ? parsedErr.data.error.error_user_msg || parsedErr.data.error.message || fallback
+    : fallback;
+}
+
 // Create one body-only template on a WABA. Meta reviews it asynchronously
 // (status PENDING until approved/rejected); the caller refreshes via sync.
 export async function createCloudApiTemplate(
@@ -253,16 +266,7 @@ export async function createCloudApiTemplate(
   }
   const json: unknown = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const errSchema = z.object({
-      error: z.object({
-        message: z.string().optional(),
-        error_user_msg: z.string().optional(),
-      }),
-    });
-    const parsedErr = errSchema.safeParse(json);
-    const detail = parsedErr.success
-      ? parsedErr.data.error.error_user_msg || parsedErr.data.error.message || "Gagal membuat template."
-      : "Gagal membuat template.";
+    const detail = metaGraphErrorDetail(json, "Gagal membuat template.");
     throw new Error(`Meta menolak template (${res.status}): ${detail.slice(0, 300)}`);
   }
   const okSchema = z.object({
@@ -279,6 +283,73 @@ export async function createCloudApiTemplate(
     status: parsed.data.status ?? null,
     category: parsed.data.category ?? null,
   };
+}
+
+// Edit a template by ID. Meta replaces all components with the payload, so the
+// caller must send every component it wants to keep. Only APPROVED, REJECTED,
+// or PAUSED templates are editable; approved templates have Meta rate limits.
+export async function updateCloudApiTemplate(
+  config: CloudApiConfig,
+  templateId: string,
+  input: { components: Record<string, unknown>[] }
+): Promise<void> {
+  const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(templateId)}`;
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${config.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ components: input.components }),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new Error("Tidak dapat menghubungi Meta untuk mengubah template.");
+  }
+  const json: unknown = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = metaGraphErrorDetail(json, "Gagal mengubah template.");
+    throw new Error(`Meta menolak perubahan template (${res.status}): ${detail.slice(0, 300)}`);
+  }
+  const parsed = z.object({ success: z.boolean().optional() }).safeParse(json);
+  if (!parsed.success || parsed.data.success === false) {
+    throw new Error("Respon Meta untuk perubahan template tidak dikenal.");
+  }
+}
+
+// Delete one template by ID on its WABA. Meta requires both hsm_id and name;
+// deleting by name alone would remove every language variant of that name.
+export async function deleteCloudApiTemplate(
+  config: CloudApiConfig,
+  wabaId: string,
+  input: { id: string; name: string }
+): Promise<void> {
+  const url = new URL(
+    `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(wabaId)}/message_templates`
+  );
+  url.searchParams.set("hsm_id", input.id);
+  url.searchParams.set("name", input.name);
+  let res: Response;
+  try {
+    res = await fetch(url.toString(), {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${config.token}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new Error("Tidak dapat menghubungi Meta untuk menghapus template.");
+  }
+  const json: unknown = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = metaGraphErrorDetail(json, "Gagal menghapus template.");
+    throw new Error(`Meta menolak penghapusan template (${res.status}): ${detail.slice(0, 300)}`);
+  }
+  const parsed = z.object({ success: z.boolean().optional() }).safeParse(json);
+  if (!parsed.success || parsed.data.success === false) {
+    throw new Error("Respon Meta untuk penghapusan template tidak dikenal.");
+  }
 }
 
 // Embedded Signup (Facebook Login for Business) server-to-server onboarding.

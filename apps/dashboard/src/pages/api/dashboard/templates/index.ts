@@ -6,6 +6,7 @@ import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import { requireTenant, respondError } from "@attcos/core/lib/queries";
 import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import {
+  deleteMetaTemplate,
   listMetaTemplateTargets,
   listTemplates,
   saveTemplates,
@@ -114,11 +115,22 @@ export default async function handler(
       const target = existing.find((t) => t.id === id);
       if (!target) return respondError(res, "NOT_FOUND", "Template tidak ditemukan.");
       if (target.kind === "META") {
-        return respondError(
-          res,
-          "VALIDATION_ERROR",
-          "Template Meta dikelola Meta. Hapus di WhatsApp Manager lalu klik Sync."
-        );
+        try {
+          await deleteMetaTemplate(tenantId, target);
+        } catch (err) {
+          return respondError(
+            res,
+            "VALIDATION_ERROR",
+            err instanceof Error ? err.message : "Gagal menghapus template Meta."
+          );
+        }
+        const [items, metaTargets] = await Promise.all([
+          listTemplates(tenantId),
+          listMetaTemplateTargets(tenantId),
+        ]);
+        return res
+          .status(200)
+          .json(apiOk({ items, systemKeys: SYSTEM_TEMPLATE_KEYS, metaTargets }));
       }
       const next = existing.filter((t) => t.id !== id);
       await saveTemplates(tenantId, next);

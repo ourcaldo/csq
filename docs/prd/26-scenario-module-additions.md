@@ -62,8 +62,10 @@ manually; internal templates / quick messages stay.
   keep their id/key/label; stale entries are removed; entries from a WABA
   whose sync failed are preserved. Cloud API connect also triggers a
   best-effort sync when a WABA ID is present.
-- Manual create/edit/delete of `META` entries is rejected server-side. Meta
-  remains the source of truth; delete there then Sync.
+- Manual create/edit/delete of `META` entries was rejected server-side in the
+  first sync amendment; amended 2026-12-23 (see below): edit and delete are now
+  proxied to the Graph API and followed by a sync, so Meta stays the source of
+  truth.
 - Cloud API channel connect now stores `wabaId` from the optional WABA ID
   field (`config.businessAccountId`), and edit keeps stored token/app secret
   when fields are left blank.
@@ -102,6 +104,25 @@ manually; internal templates / quick messages stay.
   before enqueuing. The campaign wizard filters META templates by the selected
   Cloud API channel's WABA, and campaign create/update/activate reject a
   template whose WABA does not match the campaign channel.
-- Not in this amendment: template variable components on create or send,
-  buttons/header/media components, and webhook-driven status refresh (Sync
-  button refreshes status).
+- **Template table actions and filter modal (2026-12-23)**: the Template
+  Pesan table row now shows only the template name (plus the `Sistem` badge
+  for system quick messages), without the secondary label/key line or body
+  preview. Each row has `Lihat detail` (modal with name, template ID, category,
+  status, language, type, platform, last sync time, and body), `Edit`, and
+  `Hapus` (confirmation modal); edit/delete stay owner-only
+  (`template.kelola`). Internal quick messages keep the existing quick-message
+  drawer and local delete. Meta templates edit via
+  `PUT /api/dashboard/templates/meta` (body-only, status must be `APPROVED`,
+  `REJECTED`, or `PAUSED`, no `{{variables}}`) which calls
+  `POST /{templateId}` with the existing components JSON and the BODY text
+  swapped, then syncs. Meta templates delete via
+  `DELETE /api/dashboard/templates?id=` which calls
+  `DELETE /{wabaId}/message_templates?hsm_id={id}&name={name}` and then syncs;
+  `DISABLED` templates are rejected before Meta. The toolbar's inline
+  kind/channel/search controls were replaced by a `Filter` modal with search by
+  template name, Saluran / Inbox, WABA, Kategori, Status, and Format, plus
+  `Atur Ulang` and `Terapkan`; the button shows the active filter count and an
+  inline `Hapus filter` shortcut appears when filters are active.
+- Not in this amendment: template variable components on create, edit, or
+  send, buttons/header/media components, and webhook-driven status refresh
+  (Sync button refreshes status).

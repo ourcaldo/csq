@@ -7,9 +7,9 @@ import {
   CaretLeft,
   CaretRight,
   CheckCircle,
-  Copy,
+  Eye,
+  FunnelSimple,
   LockSimple,
-  MagnifyingGlass,
   Notepad,
   PaperPlaneTilt,
   PencilSimple,
@@ -68,6 +68,37 @@ function errMsg(e: unknown, fallback: string): string {
   return e instanceof ApiError || e instanceof Error ? e.message : fallback;
 }
 
+function templateDisplayName(t: MessageTemplate): string {
+  return t.kind === "META" ? t.metaName ?? t.label : t.label;
+}
+
+function formatSyncTime(iso?: string): string {
+  if (!iso) return "-";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+}
+
+type TemplateFilters = {
+  search: string;
+  channelId: string;
+  wabaId: string;
+  category: string;
+  status: string;
+  format: string;
+};
+
+const EMPTY_FILTERS: TemplateFilters = {
+  search: "",
+  channelId: "all",
+  wabaId: "all",
+  category: "all",
+  status: "all",
+  format: "all",
+};
+
+const META_EDITABLE_STATUSES = ["APPROVED", "REJECTED", "PAUSED"];
+
 export default function TemplatesPage() {
   const { data: session } = useSession();
   const canManage = !!session?.user?.isOwner || !!session?.user?.permissions?.includes("template.kelola");
@@ -95,34 +126,61 @@ export default function TemplatesPage() {
   );
 
   // ── View state ──
-  const [kindFilter, setKindFilter] = useState<"ALL" | "ATTCos" | "META">("ALL");
-  const [wabaFilter, setWabaFilter] = useState("all");
-  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<TemplateFilters>(EMPTY_FILTERS);
+  const [draftFilters, setDraftFilters] = useState<TemplateFilters>(EMPTY_FILTERS);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 100;
 
+  const activeFilterCount = [
+    filters.search.trim() !== "",
+    filters.channelId !== "all",
+    filters.wabaId !== "all",
+    filters.category !== "all",
+    filters.status !== "all",
+    filters.format !== "all",
+  ].filter(Boolean).length;
+
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = filters.search.trim().toLowerCase();
+    const channelTarget =
+      filters.channelId !== "all"
+        ? metaTargets.find((t) => t.channelId === filters.channelId)
+        : undefined;
     return templates.filter((t) => {
-      const okKind = kindFilter === "ALL" || t.kind === kindFilter;
-      const okWaba =
-        wabaFilter === "all" || (t.kind === "META" && t.metaWabaId === wabaFilter);
-      const okQ =
-        !q ||
-        t.label.toLowerCase().includes(q) ||
-        t.key.toLowerCase().includes(q) ||
-        (t.body ?? "").toLowerCase().includes(q) ||
-        (t.metaName ?? "").toLowerCase().includes(q);
-      return okKind && okWaba && okQ;
+      const isMeta = t.kind === "META";
+      if (filters.format === "Teks" && isMeta) return false;
+      if (filters.format === "Standard" && !isMeta) return false;
+      if (filters.channelId !== "all") {
+        if (!isMeta || !channelTarget || t.metaWabaId !== channelTarget.wabaId) return false;
+      }
+      if (filters.wabaId !== "all") {
+        if (!isMeta || t.metaWabaId !== filters.wabaId) return false;
+      }
+      if (filters.category !== "all") {
+        if (!isMeta || (t.metaCategory ?? "").toUpperCase() !== filters.category) return false;
+      }
+      if (filters.status !== "all") {
+        if (filters.status === "Aktif") {
+          if (isMeta) return false;
+        } else if (!isMeta || t.metaStatus !== filters.status) {
+          return false;
+        }
+      }
+      if (q) {
+        const name = isMeta ? `${t.metaName ?? ""} ${t.label}` : t.label;
+        if (!name.toLowerCase().includes(q)) return false;
+      }
+      return true;
     });
-  }, [templates, kindFilter, wabaFilter, search]);
+  }, [templates, filters, metaTargets]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   // ── Drawer state ──
-  const [drawer, setDrawer] = useState<"form" | "del" | null>(null);
+  const [drawer, setDrawer] = useState<"form" | null>(null);
   const [editing, setEditing] = useState<MessageTemplate | null>(null);
   const [drawerError, setDrawerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -130,6 +188,25 @@ export default function TemplatesPage() {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncReport, setSyncReport] = useState<SyncResult | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Detail, filter, and Meta edit state
+  const [detailTarget, setDetailTarget] = useState<MessageTemplate | null>(null);
+  const [metaEditTarget, setMetaEditTarget] = useState<MessageTemplate | null>(null);
+  const [metaEditBody, setMetaEditBody] = useState("");
+  const [metaEditError, setMetaEditError] = useState<string | null>(null);
+  const [metaEditBusy, setMetaEditBusy] = useState(false);
+
+  function openFilter() {
+    setDraftFilters(filters);
+    setFilterOpen(true);
+  }
+
+  function applyFilter(e: FormEvent) {
+    e.preventDefault();
+    setFilters(draftFilters);
+    setFilterOpen(false);
+    setPage(1);
+  }
 
   // Meta create-template drawer state
   const [metaOpen, setMetaOpen] = useState(false);
@@ -199,7 +276,7 @@ export default function TemplatesPage() {
 
   function askDelete(t: MessageTemplate) {
     setDelTarget(t);
-    setDrawer("del");
+    setDrawerError(null);
   }
 
   async function confirmDelete() {
@@ -208,14 +285,51 @@ export default function TemplatesPage() {
     setDrawerError(null);
     try {
       await apiSend(`/api/dashboard/templates?id=${delTarget.id}`, "DELETE");
-      setDrawer(null);
       setDelTarget(null);
       refresh();
-      showToast(`Template "${delTarget.label}" dihapus`);
+      showToast(`Template "${templateDisplayName(delTarget)}" dihapus`);
     } catch (e) {
       setDrawerError(errMsg(e, "Gagal menghapus template."));
     } finally {
       setBusy(false);
+    }
+  }
+
+  function openEdit(t: MessageTemplate) {
+    if (t.kind === "META") {
+      setMetaEditTarget(t);
+      setMetaEditBody(t.body ?? "");
+      setMetaEditError(null);
+      return;
+    }
+    openForm(t);
+  }
+
+  async function onSaveMetaEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!metaEditTarget) return;
+    setMetaEditError(null);
+    if (!metaEditBody.trim()) {
+      setMetaEditError("Isi pesan wajib diisi.");
+      return;
+    }
+    if (metaEditBody.includes("{{")) {
+      setMetaEditError("Variabel {{1}} belum didukung di form ini. Edit di WhatsApp Manager.");
+      return;
+    }
+    setMetaEditBusy(true);
+    try {
+      await apiSend("/api/dashboard/templates/meta", "PUT", {
+        id: metaEditTarget.id,
+        body: metaEditBody.trim(),
+      });
+      setMetaEditTarget(null);
+      refresh();
+      showToast("Perubahan template Meta dikirim");
+    } catch (e) {
+      setMetaEditError(errMsg(e, "Gagal mengubah template Meta."));
+    } finally {
+      setMetaEditBusy(false);
     }
   }
 
@@ -339,11 +453,12 @@ export default function TemplatesPage() {
     }
   }
 
-  function copyContent(t: MessageTemplate) {
-    const text = t.kind === "META" ? t.metaName ?? "" : t.body ?? "";
-    void navigator.clipboard.writeText(text);
-    showToast((t.kind === "META" ? "Nama template Meta" : "Isi quick message") + " disalin");
-  }
+  const metaEditSourceLabel = metaEditTarget?.metaWabaId
+    ? wabaLabels.get(metaEditTarget.metaWabaId) ?? ""
+    : "";
+  const metaEditEditable =
+    !!metaEditTarget &&
+    META_EDITABLE_STATUSES.includes(metaEditTarget.metaStatus ?? "");
 
   return (
     <DashboardShell
@@ -399,64 +514,31 @@ export default function TemplatesPage() {
           {/* Toolbar */}
           <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-4 xl:flex-row xl:items-center">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs font-medium">
-                {(
-                  [
-                    ["ALL", "Semua"],
-                    ["ATTCos", "Internal"],
-                    ["META", "Meta"],
-                  ] as const
-                ).map(([k, l]) => (
-                  <button
-                    key={k}
-                    onClick={() => {
-                      setKindFilter(k);
-                      setPage(1);
-                    }}
-                    className={cn(
-                      "rounded-md px-3 py-1.5",
-                      kindFilter === k
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    )}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-              {wabaOptions.length > 0 && (
-                <select
-                  value={wabaFilter}
-                  onChange={(e) => {
-                    setWabaFilter(e.target.value);
+              <button
+                type="button"
+                onClick={openFilter}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+              >
+                <FunnelSimple size={14} weight="bold" />
+                <span>Filter</span>
+                {activeFilterCount > 0 && (
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-green-600 px-1 text-[10px] font-semibold text-white">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilters(EMPTY_FILTERS);
                     setPage(1);
                   }}
-                  aria-label="Filter saluran"
-                  className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-slate-400 focus:outline-none"
+                  className="text-xs font-medium text-slate-500 transition hover:text-slate-800"
                 >
-                  <option value="all">Semua Saluran</option>
-                  {wabaOptions.map((option) => (
-                    <option key={option.wabaId} value={option.wabaId}>
-                      {option.label || "Saluran tidak terhubung"}
-                    </option>
-                  ))}
-                </select>
+                  Hapus filter
+                </button>
               )}
-              <div className="relative w-full sm:w-64">
-                <MagnifyingGlass
-                  size={14}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <input
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="Cari nama, key, atau isi..."
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
-                />
-              </div>
             </div>
             {canManage && (
               <div className="flex flex-wrap items-center gap-2">
@@ -525,23 +607,13 @@ export default function TemplatesPage() {
                     <tr key={t.id} className="align-middle transition hover:bg-slate-50/60">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <p className="font-semibold text-slate-900">
-                            {isMeta ? t.metaName ?? t.label : t.label}
-                          </p>
+                          <p className="font-semibold text-slate-900">{templateDisplayName(t)}</p>
                           {sys && (
                             <span className="inline-flex items-center gap-0.5 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
                               <Sparkle size={10} weight="fill" /> Sistem
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 font-mono text-[10px] text-slate-400">
-                          {isMeta ? `${t.label} - ${t.key}` : t.key}
-                        </p>
-                        {t.body && (
-                          <p className="mt-1 line-clamp-1 max-w-xs text-[11px] text-slate-500">
-                            {t.body}
-                          </p>
-                        )}
                       </td>
                       <td className="px-4 py-3">
                         <span
@@ -591,17 +663,19 @@ export default function TemplatesPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
-                            onClick={() => copyContent(t)}
-                            title={isMeta ? "Salin nama template" : "Salin isi quick message"}
-                            aria-label={isMeta ? "Salin nama template" : "Salin isi quick message"}
+                            type="button"
+                            onClick={() => setDetailTarget(t)}
+                            title="Lihat detail"
+                            aria-label="Lihat detail"
                             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-800"
                           >
-                            <Copy size={14} />
+                            <Eye size={14} />
                           </button>
-                          {!isMeta && canManage && (
+                          {canManage && (
                             <>
                               <button
-                                onClick={() => openForm(t)}
+                                type="button"
+                                onClick={() => openEdit(t)}
                                 title="Edit template"
                                 aria-label="Edit template"
                                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-200 bg-white text-amber-600 transition hover:bg-amber-50"
@@ -609,6 +683,7 @@ export default function TemplatesPage() {
                                 <PencilSimple size={14} />
                               </button>
                               <button
+                                type="button"
                                 onClick={() => askDelete(t)}
                                 title="Hapus template"
                                 aria-label="Hapus template"
@@ -919,10 +994,293 @@ export default function TemplatesPage() {
         </form>
       </Drawer>
 
-      {/* ═══════════ Delete Drawer ═══════════ */}
+      {/* ═══════════ Meta Edit Drawer ═══════════ */}
       <Drawer
-        open={drawer === "del"}
-        onClose={() => setDrawer(null)}
+        open={!!metaEditTarget}
+        onClose={() => setMetaEditTarget(null)}
+        title="Edit Template Meta"
+        subtitle={
+          metaEditTarget
+            ? `${templateDisplayName(metaEditTarget)} (${metaEditTarget.metaLanguage ?? "id"})`
+            : undefined
+        }
+      >
+        {metaEditTarget && (
+          <form className="flex flex-1 flex-col overflow-hidden" onSubmit={onSaveMetaEdit}>
+            <div className="flex-1 space-y-4 overflow-y-auto p-6">
+              {metaEditError && <FormError msg={metaEditError} />}
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                <div>
+                  <dt className="text-slate-500">Saluran</dt>
+                  <dd className="mt-0.5 font-medium text-slate-800">
+                    {metaEditSourceLabel || "-"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Status</dt>
+                  <dd className="mt-0.5 font-medium text-slate-800">
+                    {metaEditTarget.metaStatus ?? "-"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Kategori</dt>
+                  <dd className="mt-0.5 font-medium text-slate-800">
+                    {metaEditTarget.metaCategory ?? "-"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Bahasa</dt>
+                  <dd className="mt-0.5 font-mono font-medium text-slate-800">
+                    {metaEditTarget.metaLanguage ?? "id"}
+                  </dd>
+                </div>
+              </dl>
+              {!metaEditEditable && (
+                <p className="text-xs leading-relaxed text-amber-700">
+                  Template ini tidak dapat diedit. Hanya template berstatus APPROVED, REJECTED,
+                  atau PAUSED yang dapat diedit di Meta.
+                </p>
+              )}
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="block text-xs font-medium text-slate-700">Isi Pesan</label>
+                  <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                    {metaEditBody.length} karakter
+                  </span>
+                </div>
+                <textarea
+                  rows={5}
+                  value={metaEditBody}
+                  onChange={(e) => setMetaEditBody(e.target.value)}
+                  className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                  Perubahan dikirim ke Meta untuk ditinjau. Komponen lain di luar isi pesan
+                  dipertahankan. Variabel {"{{1}}"} belum didukung di form ini.
+                </p>
+              </div>
+            </div>
+            <DrawerFooter>
+              <button
+                type="button"
+                onClick={() => setMetaEditTarget(null)}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={metaEditBusy || !metaEditEditable}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-green-700 disabled:opacity-50"
+              >
+                <CheckCircle size={14} /> {metaEditBusy ? "Mengirim..." : "Simpan Perubahan"}
+              </button>
+            </DrawerFooter>
+          </form>
+        )}
+      </Drawer>
+
+      {/* ═══════════ Filter Modal ═══════════ */}
+      <Modal
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="Filter Template"
+        maxWidth="max-w-lg"
+      >
+        <form className="flex flex-1 flex-col overflow-hidden" onSubmit={applyFilter}>
+          <div className="flex-1 space-y-4 overflow-y-auto p-6">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                Cari Nama Template
+              </label>
+              <input
+                value={draftFilters.search}
+                onChange={(e) =>
+                  setDraftFilters((prev) => ({ ...prev, search: e.target.value }))
+                }
+                placeholder="Cari nama template..."
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Saluran / Inbox
+                </label>
+                <select
+                  value={draftFilters.channelId}
+                  onChange={(e) =>
+                    setDraftFilters((prev) => ({ ...prev, channelId: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="all">Semua Saluran</option>
+                  {metaTargets.map((target) => (
+                    <option key={target.channelId} value={target.channelId}>
+                      {target.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">WABA</label>
+                <select
+                  value={draftFilters.wabaId}
+                  onChange={(e) =>
+                    setDraftFilters((prev) => ({ ...prev, wabaId: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="all">Semua WABA</option>
+                  {wabaOptions.map((option) => (
+                    <option key={option.wabaId} value={option.wabaId}>
+                      {option.label || "Saluran tidak terhubung"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Kategori</label>
+                <select
+                  value={draftFilters.category}
+                  onChange={(e) =>
+                    setDraftFilters((prev) => ({ ...prev, category: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="all">Semua Kategori</option>
+                  <option value="UTILITY">Utility</option>
+                  <option value="MARKETING">Marketing</option>
+                  <option value="AUTHENTICATION">Authentication</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Status</label>
+                <select
+                  value={draftFilters.status}
+                  onChange={(e) =>
+                    setDraftFilters((prev) => ({ ...prev, status: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="all">Semua Status</option>
+                  <option value="Aktif">Aktif (Internal)</option>
+                  <option value="APPROVED">Approved</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="REJECTED">Rejected</option>
+                  <option value="PAUSED">Paused</option>
+                  <option value="DISABLED">Disabled</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-slate-700">Format</label>
+                <select
+                  value={draftFilters.format}
+                  onChange={(e) =>
+                    setDraftFilters((prev) => ({ ...prev, format: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
+                >
+                  <option value="all">Semua Format</option>
+                  <option value="Teks">Teks (Quick Message)</option>
+                  <option value="Standard">Standard (Meta)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <ModalFooter>
+            <button
+              type="button"
+              onClick={() => setDraftFilters(EMPTY_FILTERS)}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Atur Ulang
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-green-700"
+            >
+              Terapkan
+            </button>
+          </ModalFooter>
+        </form>
+      </Modal>
+
+      {/* ═══════════ Detail Modal ═══════════ */}
+      <Modal
+        open={!!detailTarget}
+        onClose={() => setDetailTarget(null)}
+        title="Detail Template"
+        subtitle={detailTarget ? templateDisplayName(detailTarget) : undefined}
+        maxWidth="max-w-xl"
+      >
+        {detailTarget && (
+          <div className="flex-1 overflow-y-auto p-6">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+              <DetailRow label="Nama Template" value={templateDisplayName(detailTarget)} />
+              <DetailRow
+                label="Template ID"
+                value={
+                  detailTarget.kind === "META"
+                    ? detailTarget.metaTemplateId ?? "-"
+                    : detailTarget.id
+                }
+                mono
+              />
+              <DetailRow
+                label="Kategori"
+                value={detailTarget.kind === "META" ? detailTarget.metaCategory ?? "-" : "Internal"}
+              />
+              <DetailRow
+                label="Status"
+                value={detailTarget.kind === "META" ? detailTarget.metaStatus ?? "-" : "Aktif"}
+              />
+              <DetailRow
+                label="Bahasa"
+                value={detailTarget.kind === "META" ? detailTarget.metaLanguage ?? "id" : "-"}
+                mono
+              />
+              <DetailRow label="Tipe" value={detailTarget.kind === "META" ? "Meta" : "ATTCos"} />
+              <DetailRow label="Platform" value="WhatsApp" />
+              <DetailRow
+                label="Terakhir Sync"
+                value={
+                  detailTarget.kind === "META"
+                    ? formatSyncTime(detailTarget.metaSyncedAt)
+                    : "-"
+                }
+              />
+            </dl>
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              <p className="text-[11px] font-medium text-slate-500">Isi Template</p>
+              <p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-slate-800">
+                {detailTarget.body || "-"}
+              </p>
+              {detailTarget.kind === "META" &&
+                detailTarget.metaRejectedReason &&
+                detailTarget.metaRejectedReason !== "NONE" && (
+                  <p className="mt-3 text-xs text-red-600">
+                    Alasan ditolak: {detailTarget.metaRejectedReason}
+                  </p>
+                )}
+            </div>
+          </div>
+        )}
+        <ModalFooter>
+          <button
+            type="button"
+            onClick={() => setDetailTarget(null)}
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Tutup
+          </button>
+        </ModalFooter>
+      </Modal>
+
+      {/* ═══════════ Delete Modal ═══════════ */}
+      <Modal
+        open={!!delTarget}
+        onClose={() => setDelTarget(null)}
         title="Hapus Template"
         maxWidth="max-w-md"
       >
@@ -933,17 +1291,19 @@ export default function TemplatesPage() {
           </div>
           <h4 className="mt-4 text-sm font-semibold text-slate-900">Hapus template ini?</h4>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Yakin ingin menghapus template <strong>&quot;{delTarget?.label}&quot;</strong>?
+            Yakin ingin menghapus template{" "}
+            <strong>&quot;{delTarget ? templateDisplayName(delTarget) : ""}&quot;</strong>?
           </p>
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-            Jika template ini dipakai oleh otomasi sistem atau kampanye aktif,
-            sistem akan kembali ke pesan default.
-          </div>
+          <p className="mt-4 text-xs leading-relaxed text-amber-700">
+            {delTarget?.kind === "META"
+              ? "Template Meta akan dihapus dari WhatsApp Business Account melalui Meta. Template yang sudah disetujui tidak dapat dibuat ulang dengan nama yang sama selama 30 hari."
+              : "Jika template ini dipakai oleh otomasi sistem atau kampanye aktif, sistem akan kembali ke pesan default."}
+          </p>
         </div>
-        <DrawerFooter>
+        <ModalFooter>
           <button
             type="button"
-            onClick={() => setDrawer(null)}
+            onClick={() => setDelTarget(null)}
             className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             Batal
@@ -956,8 +1316,8 @@ export default function TemplatesPage() {
           >
             {busy ? "Menghapus..." : "Ya, Hapus"}
           </button>
-        </DrawerFooter>
-      </Drawer>
+        </ModalFooter>
+      </Modal>
 
       {/* Toast */}
       {toast && (
@@ -1029,6 +1389,76 @@ function DrawerFooter({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-4">
       {children}
+    </div>
+  );
+}
+
+function Modal(props: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  maxWidth?: string;
+  children: React.ReactNode;
+}) {
+  if (!props.open) return null;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/30 p-4"
+      style={{ animation: "tplFadeIn 0.15s ease-out" }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) props.onClose();
+      }}
+    >
+      <style>{`@keyframes tplFadeIn { from { opacity: 0 } to { opacity: 1 } }`}</style>
+      <div
+        className={cn(
+          "flex max-h-[90vh] w-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl",
+          props.maxWidth ?? "max-w-lg"
+        )}
+        role="dialog"
+        aria-modal="true"
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">{props.title}</h3>
+            {props.subtitle && <p className="text-xs text-slate-500">{props.subtitle}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={props.onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            aria-label="Tutup"
+          >
+            <X size={16} />
+          </button>
+        </div>
+        {props.children}
+      </div>
+    </div>
+  );
+}
+
+function ModalFooter({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-4">
+      {children}
+    </div>
+  );
+}
+
+function DetailRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div>
+      <dt className="text-[11px] font-medium text-slate-500">{label}</dt>
+      <dd
+        className={cn(
+          "mt-0.5 break-words text-xs font-medium text-slate-900",
+          mono && "font-mono"
+        )}
+      >
+        {value}
+      </dd>
     </div>
   );
 }

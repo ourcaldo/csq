@@ -1,10 +1,17 @@
 import assert from "assert";
 import { z } from "zod";
-import { createCloudApiTemplate, listCloudApiTemplates } from "@attcos/core/services/whatsapp";
+import {
+  createCloudApiTemplate,
+  deleteCloudApiTemplate,
+  listCloudApiTemplates,
+  updateCloudApiTemplate,
+} from "@attcos/core/services/whatsapp";
 import {
   createMetaTemplateInputSchema,
   extractTemplateBody,
   mergeSyncedMetaTemplates,
+  replaceMetaTemplateBody,
+  updateMetaTemplateInputSchema,
   type MessageTemplate,
 } from "@attcos/core/lib/message-templates";
 import {
@@ -27,12 +34,46 @@ const createdPayloadSchema = z.object({
   components: z.array(z.object({ type: z.string(), text: z.string() })),
 });
 let createdPayload: z.infer<typeof createdPayloadSchema> | null = null;
+let updatePayload: Record<string, unknown> | null = null;
+let deleteRequest: { method: string; url: string } | null = null;
 let failCreate = false;
+let failUpdate = false;
+let failDelete = false;
 const originalFetch = globalThis.fetch;
 
 globalThis.fetch = async (input, init) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   requested.push(url);
+  if (init?.method === "DELETE") {
+    deleteRequest = { method: init.method, url };
+    if (failDelete) {
+      return new Response(
+        JSON.stringify({
+          error: { message: "Cannot delete", error_user_msg: "Template tidak dapat dihapus" },
+        }),
+        { status: 400, headers: { "content-type": "application/json" } }
+      );
+    }
+    return new Response(JSON.stringify({ success: true }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }
+  if (init?.method === "POST" && url.endsWith("/3003")) {
+    updatePayload = z.record(z.unknown()).parse(JSON.parse(String(init.body)));
+    if (failUpdate) {
+      return new Response(
+        JSON.stringify({
+          error: { message: "Too many edits", error_user_msg: "Batas edit tercapai" },
+        }),
+        { status: 400, headers: { "content-type": "application/json" } }
+      );
+    }
+    return new Response(JSON.stringify({ success: true }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }
   if (init?.method === "POST") {
     const parsedBody = createdPayloadSchema.safeParse(JSON.parse(String(init.body)));
     createdPayload = parsedBody.success ? parsedBody.data : null;
@@ -244,6 +285,72 @@ try {
     "Meta error_user_msg surfaced"
   );
   failCreate = false;
+
+  const replacedComponents = replaceMetaTemplateBody(
+    [
+      { type: "HEADER", format: "TEXT", text: "Halo" },
+      { type: "BODY", text: "Lama {{1}}", example: { body_text: [["x"]] } },
+      { type: "FOOTER", text: "Penutup" },
+    ],
+    "Isi baru"
+  );
+  assert.deepStrictEqual(replacedComponents, [
+    { type: "HEADER", format: "TEXT", text: "Halo" },
+    { type: "BODY", text: "Isi baru" },
+    { type: "FOOTER", text: "Penutup" },
+  ]);
+  assert.deepStrictEqual(replaceMetaTemplateBody([], "Isi baru"), [
+    { type: "BODY", text: "Isi baru" },
+  ]);
+
+  await updateCloudApiTemplate(config, "3003", { components: replacedComponents });
+  assert.ok(updatePayload, "update payload sent");
+  assert.deepStrictEqual(
+    updatePayload.components,
+    replacedComponents,
+    "update sends full component list"
+  );
+  assert.ok(
+    requested.some((u) => u.endsWith("/3003")),
+    "update posts to template id"
+  );
+  failUpdate = true;
+  await assert.rejects(
+    () => updateCloudApiTemplate(config, "3003", { components: replacedComponents }),
+    /Batas edit tercapai/,
+    "Meta update error_user_msg surfaced"
+  );
+  failUpdate = false;
+
+  await deleteCloudApiTemplate(config, "WABA_999", { id: "3003", name: "konfirmasi_pesanan" });
+  assert.ok(deleteRequest, "delete request sent");
+  const deleteUrl = new URL(deleteRequest.url);
+  assert.strictEqual(deleteRequest.method, "DELETE");
+  assert.ok(deleteUrl.pathname.endsWith("/WABA_999/message_templates"), "delete hits WABA templates");
+  assert.strictEqual(deleteUrl.searchParams.get("hsm_id"), "3003");
+  assert.strictEqual(deleteUrl.searchParams.get("name"), "konfirmasi_pesanan");
+  failDelete = true;
+  await assert.rejects(
+    () => deleteCloudApiTemplate(config, "WABA_999", { id: "3003", name: "konfirmasi_pesanan" }),
+    /Template tidak dapat dihapus/,
+    "Meta delete error_user_msg surfaced"
+  );
+  failDelete = false;
+
+  assert.ok(
+    updateMetaTemplateInputSchema.safeParse({
+      id: "00000000-0000-4000-8000-000000000002",
+      body: "Isi baru",
+    }).success,
+    "valid Meta update input accepted"
+  );
+  assert.ok(
+    !updateMetaTemplateInputSchema.safeParse({
+      id: "not-a-uuid",
+      body: "Isi baru",
+    }).success,
+    "invalid Meta update id rejected"
+  );
 
   assert.ok(
     createMetaTemplateInputSchema.safeParse({
