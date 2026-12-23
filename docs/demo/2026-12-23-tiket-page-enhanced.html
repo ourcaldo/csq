@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tiket - ATTCos (Enhanced)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/@phosphor-icons/web"></script>
+<style>
+  html { color-scheme: light; }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection { background: #bbf7d0; color: #14532d; }
+  input, textarea { caret-color: #16a34a; }
+  :focus-visible { outline: 2px solid #22c55e; outline-offset: 2px; }
+  .scrollbar-slim::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scrollbar-slim::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+  .scrollbar-slim::-webkit-scrollbar-thumb:hover { background: #94a3b8; background-clip: content-box; border: 2px solid transparent; }
+  .scrollbar-slim::-webkit-scrollbar-track { background: transparent; }
+  .nav-item-active { background-color: #f0fdf4; color: #15803d; font-weight: 600; }
+  .nav-item-active .nav-icon { color: #16a34a; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .drawer-backdrop { animation: fadeIn .18s ease-out both; }
+  .drawer-panel { animation: slideIn .24s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes slideIn { from { transform: translateX(24px); opacity: .6 } to { transform: translateX(0); opacity: 1 } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+
+<aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 -translate-x-full flex-col overflow-hidden border-r border-slate-200 bg-white transition-transform md:translate-x-0">
+  <div class="flex h-16 shrink-0 items-center gap-2 border-b border-slate-100 px-6">
+    <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-600 text-white">
+      <i class="ph-fill ph-chat-circle-dots text-xl"></i>
+    </div>
+    <span class="text-xl font-bold tracking-tight text-slate-900">ATTCos</span>
+    <button type="button" class="ml-auto rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600" aria-label="Sempitkan sidebar" title="Sempitkan sidebar">
+      <i class="ph ph-sidebar-simple text-base"></i>
+    </button>
+  </div>
+
+  <nav class="scrollbar-slim flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-3 py-4 text-sm">
+    <div>
+      <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Utama</p>
+      <div class="space-y-0.5">
+        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+          <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-chart-bar text-lg"></i></span>Ringkasan
+        </a>
+        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+          <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-chat-circle-dots text-lg"></i></span>Percakapan
+        </a>
+        <a href="#" class="nav-item-active flex items-center gap-3 rounded-lg px-3 py-2" aria-current="page">
+          <span class="nav-icon shrink-0"><i class="ph ph-lifebuoy text-lg"></i></span>Tiket
+        </a>
+        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+          <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-megaphone text-lg"></i></span>Kampanye
+        </a>
+        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+          <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-notepad text-lg"></i></span>Template Pesan
+        </a>
+        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+          <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-whatsapp-logo text-lg"></i></span>Saluran
+        </a>
+        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+          <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-kanban text-lg"></i></span>Manajemen Pipeline
+        </a>
+        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+          <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-target text-lg"></i></span>KPI
+        </a>
+      </div>
+    </div>
+    <div>
+      <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Data Bisnis</p>
+      <div class="space-y-0.5">
+        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+          <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-package text-lg"></i></span>Produk
+        </a>
+        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+          <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-stack text-lg"></i></span>Inventaris
+        </a>
+        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+          <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-shopping-cart text-lg"></i></span>Pesanan
+        </a>
+        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+          <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-address-book text-lg"></i></span>Kontak
+        </a>
+        <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+          <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-tag text-lg"></i></span>Tag
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="space-y-0.5 border-t border-slate-200 p-3 text-sm">
+    <a href="#" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+      <span class="nav-icon shrink-0 text-slate-500"><i class="ph ph-gear text-lg"></i></span>Pengaturan
+    </a>
+  </div>
+</aside>
+
+<div id="nav-overlay" class="fixed inset-0 z-30 hidden bg-slate-950/40 md:hidden" onclick="toggleNav(false)"></div>
+
+<div class="flex h-screen overflow-hidden bg-slate-50 text-slate-800">
+  <div class="flex min-w-0 flex-1 flex-col md:pl-64">
+    <header class="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6">
+      <button type="button" class="rounded-md p-2 text-slate-600 hover:bg-slate-100 md:hidden" onclick="toggleNav(true)" aria-label="Buka menu">
+        <i class="ph ph-list text-xl"></i>
+      </button>
+
+      <div class="relative mx-2 hidden w-full max-w-xl sm:block">
+        <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+        <input type="text" placeholder="Cari atau ketik perintah..." class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-10 pr-4 text-sm placeholder-slate-400 focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-200" />
+      </div>
+
+      <div class="flex items-center gap-3 md:gap-4">
+        <button type="button" class="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 sm:inline-flex" title="Kuota paket">
+          <span class="relative flex h-5 w-5 items-center justify-center">
+            <svg viewBox="0 0 20 20" class="h-5 w-5 -rotate-90" aria-hidden="true">
+              <circle cx="10" cy="10" r="7" fill="none" stroke="#e2e8f0" stroke-width="2.5"></circle>
+              <circle cx="10" cy="10" r="7" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="44" stroke-dashoffset="44" stroke-linecap="round"></circle>
+            </svg>
+          </span>
+          Kuota <span class="font-semibold text-green-700 tnum">0%</span>
+        </button>
+
+        <button type="button" class="relative rounded-full p-2 text-slate-400 transition-colors hover:bg-slate-50 hover:text-slate-600" aria-label="Notifikasi">
+          <i class="ph ph-bell text-xl"></i>
+          <span class="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-red-500 px-0.5 text-[9px] font-semibold text-white tnum">5</span>
+        </button>
+
+        <div class="mx-1 hidden h-6 w-px bg-slate-200 sm:block"></div>
+
+        <div class="relative">
+          <button id="avatar-btn" type="button" class="flex items-center gap-2 rounded-md p-1 transition hover:bg-slate-100" aria-haspopup="menu" aria-expanded="false">
+            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-green-600 text-sm font-semibold text-white">T</span>
+            <i class="ph ph-caret-down hidden text-slate-400 sm:block"></i>
+          </button>
+          <div id="avatar-menu" class="absolute right-0 top-12 z-50 hidden w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+            <div class="border-b border-slate-100 px-3 py-2">
+              <p class="truncate text-sm font-semibold text-slate-900">Tina</p>
+              <p id="menu-role" class="text-xs text-slate-500">Owner</p>
+            </div>
+            <button type="button" class="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-600 transition hover:bg-slate-50 hover:text-slate-900" onclick="toggleRole()">
+              <i class="ph ph-swap text-base"></i>
+              <span id="role-switch-label">Ganti peran demo (Staf)</span>
+            </button>
+            <button type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">
+              <i class="ph ph-sign-out text-base"></i>Keluar
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="scrollbar-slim flex-1 overflow-y-auto">
+      <div class="border-b border-slate-200 bg-white px-4 py-4 md:px-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h1 class="text-xl font-bold text-slate-900">Tiket</h1>
+            <p class="mt-0.5 text-sm text-slate-500">Eskalasi dan tiket dukungan yang dibuat otomatis oleh agen AI dari percakapan pelanggan.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 md:p-6">
+        <p id="page-error" class="mb-4 hidden rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-600"></p>
+
+        <div id="staff-notice" class="mb-5 hidden items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-3.5 text-xs text-slate-600 shadow-xs">
+          <i class="ph-fill ph-lock-simple mt-0.5 shrink-0 text-slate-400"></i>
+          <div>
+            <p class="font-semibold text-slate-800">Mode Pantau (Staf)</p>
+            <p class="mt-0.5 text-slate-500">Anda dapat melihat rincian seluruh tiket pelanggan, namun hanya akun dengan peran <strong>Owner</strong> yang dapat menandai tiket selesai.</p>
+          </div>
+        </div>
+
+        <section aria-label="Ringkasan tiket" class="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs md:p-5">
+          <div class="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-0">
+              <div class="min-w-0 sm:pr-6">
+                <p class="text-xs font-medium text-slate-500">Total Tiket</p>
+                <p id="stat-total" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 tnum">8</p>
+              </div>
+              <div class="min-w-0 border-t border-slate-100 pt-4 sm:border-l sm:border-t-0 sm:px-6 sm:pt-0">
+                <p class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                  <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"></span>Perlu Tindak Lanjut
+                </p>
+                <p id="stat-open" class="mt-1 text-2xl font-semibold tracking-tight text-amber-700 tnum">6</p>
+              </div>
+              <div class="min-w-0 border-t border-slate-100 pt-4 sm:border-l sm:border-t-0 sm:px-6 sm:pt-0">
+                <p class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                  <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-green-600"></span>Selesai Ditangani
+                </p>
+                <p id="stat-resolved" class="mt-1 text-2xl font-semibold tracking-tight text-green-700 tnum">2</p>
+              </div>
+            </div>
+
+            <div class="w-full max-w-md xl:w-80">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-slate-600">Progres penyelesaian</span>
+                <span id="stat-progress-label" class="font-semibold text-slate-800 tnum">25%</span>
+              </div>
+              <div class="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-100" role="img" aria-label="Progres penyelesaian tiket">
+                <span id="stat-progress-bar" class="bg-green-500 transition-[width] duration-300" style="width:25%"></span>
+              </div>
+              <p id="stat-progress-copy" class="mt-2 text-xs text-slate-500">2 dari 8 tiket selesai ditangani</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:justify-between md:px-5 md:py-4">
+            <div id="filter-tabs" class="inline-flex w-fit rounded-lg bg-slate-100 p-1 text-xs font-medium" role="tablist" aria-label="Filter status tiket"></div>
+            <div class="relative w-full md:w-80">
+              <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400"></i>
+              <input id="search-input" type="search" placeholder="Cari subjek, isi, atau nomor HP..." autocomplete="off" class="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-xs text-slate-900 placeholder-slate-400 transition focus:border-green-300 focus:outline-none focus:ring-2 focus:ring-green-100" />
+              <button id="search-clear" type="button" class="absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600" aria-label="Hapus pencarian">
+                <i class="ph ph-x text-xs"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="hidden overflow-x-auto md:block">
+            <table class="w-full text-left text-sm">
+              <thead class="sticky top-0 z-10 bg-slate-50/95">
+                <tr class="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <th class="px-5 py-3 font-semibold">Tiket &amp; Pelanggan</th>
+                  <th class="px-5 py-3 font-semibold">Ringkasan Masalah</th>
+                  <th class="px-5 py-3 font-semibold">Status</th>
+                  <th class="hidden px-5 py-3 font-semibold lg:table-cell">Percakapan</th>
+                  <th class="hidden px-5 py-3 font-semibold sm:table-cell">Dibuat</th>
+                  <th class="px-5 py-3 text-right font-semibold">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="ticket-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div id="ticket-mobile-list" class="divide-y divide-slate-100 md:hidden"></div>
+
+          <div class="flex flex-col gap-3 border-t border-slate-200 bg-slate-50/40 px-5 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+            <span id="pagination-summary" class="tnum">Menampilkan <strong class="font-medium text-slate-800">1-8</strong> dari <strong class="font-medium text-slate-800">8</strong> tiket</span>
+            <div class="flex items-center gap-2">
+              <button type="button" disabled class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-40">
+                <i class="ph ph-caret-left text-xs"></i>Sebelumnya
+              </button>
+              <span class="min-w-[5.5rem] text-center font-medium tabular-nums text-slate-700">Hal. 1 / 1</span>
+              <button type="button" disabled class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-40">
+                Berikutnya<i class="ph ph-caret-right text-xs"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="drawer-root" class="fixed inset-0 z-50 hidden">
+  <div id="drawer-backdrop" class="drawer-backdrop absolute inset-0 bg-slate-950/35"></div>
+  <aside id="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-subject" class="drawer-panel absolute inset-y-0 right-0 flex w-full max-w-lg flex-col border-l border-slate-200 bg-white shadow-2xl">
+    <div id="drawer-header" class="flex items-center justify-between border-b border-slate-100 px-6 py-4"></div>
+    <div id="drawer-body" class="scrollbar-slim flex-1 overflow-y-auto px-6 py-5"></div>
+    <div id="drawer-footer" class="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-4"></div>
+  </aside>
+</div>
+
+<div id="toast" class="fixed bottom-5 right-5 z-[60] hidden items-center gap-2 rounded-lg bg-slate-900 px-3.5 py-2.5 text-xs font-medium text-white shadow-lg"></div>
+
+<script>
+  var PAGE_SIZE = 20;
+  var role = "OWNER";
+  var statusFilter = "ALL";
+  var search = "";
+  var detailId = null;
+  var closingId = null;
+  var lastFocused = null;
+
+  var tickets = [
+    {
+      id: "292a00ef",
+      conversationId: "conv-292a00ef",
+      contactPhone: "6282239020632",
+      subject: "Data Pengiriman Merchandise - Puput",
+      body: "Alamat: Kos Ak 5, Jalan Rungkut Mejoyo Selatan, Surabaya. Pelanggan mengonfirmasi data pengiriman merchandise untuk acara sekolah dan meminta nomor resi dikirimkan setelah paket dikirim.",
+      status: "OPEN",
+      createdByAgentName: "Agent Layanan",
+      resolvedByName: null,
+      resolvedAt: null,
+      createdAt: "2026-11-27T20:09:00+07:00"
+    },
+    {
+      id: "2b52720f",
+      conversationId: "conv-2b52720f",
+      contactPhone: "6287784854896",
+      subject: "Konfirmasi Akses Add-on Video Learning - Desi Putri",
+      body: "Pelanggan atas nama Desi Putri mengonfirmasi pembelian add-on Video Learning dan menanyakan kapan akses dapat digunakan oleh siswa.",
+      status: "OPEN",
+      createdByAgentName: "Agent Penjualan",
+      resolvedByName: null,
+      resolvedAt: null,
+      createdAt: "2026-11-22T19:07:00+07:00"
+    },
+    {
+      id: "a7ed65f2",
+      conversationId: "conv-a7ed65f2",
+      contactPhone: "6288233407090",
+      subject: "Permintaan Rekaman Zoom TM - Alfina Zidan",
+      body: "Pelanggan Alfina Zidan berhalangan hadir pada sesi Zoom TM dan meminta rekaman sesi untuk dipelajari ulang.",
+      status: "OPEN",
+      createdByAgentName: "Agent Layanan",
+      resolvedByName: null,
+      resolvedAt: null,
+      createdAt: "2026-11-22T15:39:00+07:00"
+    },
+    {
+      id: "09d5e853",
+      conversationId: "conv-09d5e853",
+      contactPhone: "6282112006110",
+      subject: "Permohonan Pindah Online - Oka Tamado Halomoan",
+      body: "Siswa: Oka Tamado Halomoan Batch asal: B-10. Orang tua meminta proses pindah ke kelas online untuk jadwal berikutnya.",
+      status: "OPEN",
+      createdByAgentName: "Agent Akademik",
+      resolvedByName: null,
+      resolvedAt: null,
+      createdAt: "2026-11-21T16:57:00+07:00"
+    },
+    {
+      id: "6c2f19a4",
+      conversationId: "conv-6c2f19a4",
+      contactPhone: "6281234567890",
+      subject: "Kendala Login Portal Siswa - Rina Marlina",
+      body: "Akun siswa tidak bisa masuk ke portal setelah reset password. Pelanggan meminta bantuan pengecekan status akun.",
+      status: "OPEN",
+      createdByAgentName: "Agent Layanan",
+      resolvedByName: null,
+      resolvedAt: null,
+      createdAt: "2026-11-20T10:42:00+07:00"
+    },
+    {
+      id: "d4a7b0e1",
+      conversationId: "conv-d4a7b0e1",
+      contactPhone: "6285712340987",
+      subject: "Tagihan Pembayaran Ganda - Bagas Prakoso",
+      body: "Pembayaran terpotong dua kali untuk invoice yang sama. Pelanggan meminta pengecekan transaksi dan pengembalian dana.",
+      status: "OPEN",
+      createdByAgentName: "Agent Penjualan",
+      resolvedByName: null,
+      resolvedAt: null,
+      createdAt: "2026-11-19T14:20:00+07:00"
+    },
+    {
+      id: "7e1c4a99",
+      conversationId: "conv-7e1c4a99",
+      contactPhone: "6281298765432",
+      subject: "Konfirmasi Jadwal Kelas - Siti Nurhaliza",
+      body: "Pelanggan menanyakan jadwal kelas pengganti untuk sesi yang terlewat dan meminta konfirmasi dari tim akademik.",
+      status: "RESOLVED",
+      createdByAgentName: "Agent Akademik",
+      resolvedByName: "Tina",
+      resolvedAt: "2026-11-18T13:05:00+07:00",
+      createdAt: "2026-11-18T11:15:00+07:00"
+    },
+    {
+      id: "51b8d7c3",
+      conversationId: null,
+      contactPhone: "6287811223344",
+      subject: "Perubahan Data Siswa - Andi Saputra",
+      body: "Nama orang tua pada data siswa perlu diubah sesuai dokumen terbaru. Perubahan sudah dikonfirmasi oleh tim administrasi.",
+      status: "RESOLVED",
+      createdByAgentName: "Agent Akademik",
+      resolvedByName: "Tina",
+      resolvedAt: "2026-11-17T10:10:00+07:00",
+      createdAt: "2026-11-17T09:30:00+07:00"
+    }
+  ];
+
+  var tabsEl = document.getElementById("filter-tabs");
+  var tbodyEl = document.getElementById("ticket-tbody");
+  var mobileListEl = document.getElementById("ticket-mobile-list");
+  var searchInput = document.getElementById("search-input");
+  var searchClear = document.getElementById("search-clear");
+  var drawerRoot = document.getElementById("drawer-root");
+  var drawerHeader = document.getElementById("drawer-header");
+  var drawerBody = document.getElementById("drawer-body");
+  var drawerFooter = document.getElementById("drawer-footer");
+  var toastEl = document.getElementById("toast");
+  var toastTimer = null;
+
+  function esc(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function formatDate(iso) {
+    if (!iso) return "-";
+    var d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  }
+
+  function dateParts(iso) {
+    var d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return { date: iso, time: "" };
+    return {
+      date: d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+      time: d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+    };
+  }
+
+  function statusBadge(status) {
+    if (status === "RESOLVED") {
+      return '<span class="inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-800"><span class="h-1.5 w-1.5 rounded-full bg-green-600"></span>Selesai</span>';
+    }
+    return '<span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Terbuka</span>';
+  }
+
+  function filteredTickets() {
+    var q = search.trim().toLowerCase();
+    return tickets.filter(function (t) {
+      var okStatus = statusFilter === "ALL" || t.status === statusFilter;
+      var okQuery = !q ||
+        t.subject.toLowerCase().indexOf(q) !== -1 ||
+        t.body.toLowerCase().indexOf(q) !== -1 ||
+        (t.contactPhone || "").toLowerCase().indexOf(q) !== -1;
+      return okStatus && okQuery;
+    });
+  }
+
+  function conversationButton(t) {
+    if (!t.conversationId) return '<span class="text-xs text-slate-400">-</span>';
+    return '<a href="#demo-inbox-' + esc(t.conversationId) + '" onclick="event.stopPropagation()" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 transition hover:border-green-200 hover:bg-green-50 hover:text-green-700"><i class="ph ph-chat-circle-dots text-sm text-green-600"></i>Lihat chat</a>';
+  }
+
+  function actionsHtml(t, mobile) {
+    var detailBtn = '<button type="button" data-action="detail" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">Detail</button>';
+    if (role !== "OWNER" || t.status !== "OPEN") return detailBtn;
+    var resolveBtn = '<button type="button" data-action="resolve" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" ' + (closingId === t.id ? "disabled " : "") + 'class="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-[11px] font-semibold text-green-800 transition hover:bg-green-100 disabled:opacity-50"><i class="ph-bold ph-check text-[11px]"></i>' + (closingId === t.id ? "Menutup..." : "Selesaikan") + '</button>';
+    return detailBtn + (mobile ? "" : " ") + resolveBtn;
+  }
+
+  function dateHtml(iso) {
+    var p = dateParts(iso);
+    return '<span class="block whitespace-nowrap text-xs font-medium text-slate-700 tnum">' + esc(p.date) + '</span><span class="mt-0.5 block text-[11px] text-slate-400 tnum">' + esc(p.time) + '</span>';
+  }
+
+  function rowHtml(t) {
+    return '<tr class="cursor-pointer transition-colors ' + (detailId === t.id ? "bg-green-50/50" : "hover:bg-slate-50/80") + '" data-ticket-id="' + esc(t.id) + '" onclick="openDrawer(\'' + esc(t.id) + '\')">' +
+      '<td class="min-w-[250px] px-5 py-4 align-top">' +
+        '<div class="flex flex-wrap items-center gap-2">' +
+          '<span class="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-slate-500">#' + esc(t.id.toUpperCase()) + '</span>' +
+          '<button type="button" data-action="detail" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" class="text-left text-[13px] font-semibold leading-5 text-slate-900 transition hover:text-green-700">' + esc(t.subject) + '</button>' +
+        '</div>' +
+        '<p class="mt-1 font-mono text-[11px] tabular-nums text-slate-500">' + (t.contactPhone ? "+" + esc(t.contactPhone) : "-") + '</p>' +
+      '</td>' +
+      '<td class="hidden max-w-md px-5 py-4 align-top md:table-cell">' +
+        '<p class="line-clamp-2 max-w-[38ch] text-xs leading-5 text-slate-600">' + esc(t.body) + '</p>' +
+      '</td>' +
+      '<td class="px-5 py-4 align-top">' + statusBadge(t.status) + '</td>' +
+      '<td class="hidden px-5 py-4 align-top lg:table-cell">' + conversationButton(t) + '</td>' +
+      '<td class="hidden px-5 py-4 align-top sm:table-cell">' + dateHtml(t.createdAt) + '</td>' +
+      '<td class="px-5 py-4 align-top text-right">' +
+        '<div class="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">' + actionsHtml(t, false) + '</div>' +
+      '</td>' +
+    '</tr>';
+  }
+
+  function mobileCardHtml(t) {
+    return '<article class="cursor-pointer p-4 transition-colors ' + (detailId === t.id ? "bg-green-50/50" : "hover:bg-slate-50/80") + '" data-ticket-id="' + esc(t.id) + '" onclick="openDrawer(\'' + esc(t.id) + '\')">' +
+      '<div class="flex items-start justify-between gap-3">' +
+        '<div class="min-w-0">' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<span class="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-slate-500">#' + esc(t.id.toUpperCase()) + '</span>' +
+            '<span class="text-[11px] text-slate-400 tnum">' + esc(formatDate(t.createdAt)) + '</span>' +
+          '</div>' +
+          '<button type="button" data-action="detail" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" class="mt-1.5 block text-left text-sm font-semibold leading-5 text-slate-900">' + esc(t.subject) + '</button>' +
+          '<p class="mt-1 font-mono text-[11px] tabular-nums text-slate-500">' + (t.contactPhone ? "+" + esc(t.contactPhone) : "-") + '</p>' +
+        '</div>' +
+        statusBadge(t.status) +
+      '</div>' +
+      '<p class="line-clamp-2 mt-2.5 text-xs leading-5 text-slate-600">' + esc(t.body) + '</p>' +
+      '<div class="mt-3 flex flex-wrap items-center justify-between gap-2">' +
+        conversationButton(t) +
+        '<div class="ml-auto inline-flex items-center gap-1.5">' + actionsHtml(t, true) + '</div>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function renderTabs() {
+    var counts = {
+      ALL: tickets.length,
+      OPEN: tickets.filter(function (t) { return t.status === "OPEN"; }).length,
+      RESOLVED: tickets.filter(function (t) { return t.status === "RESOLVED"; }).length
+    };
+    var labels = { ALL: "Semua", OPEN: "Terbuka", RESOLVED: "Selesai" };
+    tabsEl.innerHTML = ["ALL", "OPEN", "RESOLVED"].map(function (key) {
+      var active = statusFilter === key;
+      return '<button type="button" role="tab" aria-selected="' + active + '" data-filter="' + key + '" class="rounded-md px-3 py-1.5 transition ' + (active ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900") + '">' +
+        labels[key] +
+        '<span class="ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tnum ' + (active ? "bg-slate-100 text-slate-600" : "bg-slate-200/70 text-slate-500") + '">' + counts[key] + '</span>' +
+      '</button>';
+    }).join("");
+  }
+
+  function renderStats() {
+    var total = tickets.length;
+    var open = tickets.filter(function (t) { return t.status === "OPEN"; }).length;
+    var resolved = total - open;
+    var pct = total ? Math.round((resolved / total) * 100) : 0;
+    document.getElementById("stat-total").textContent = String(total);
+    document.getElementById("stat-open").textContent = String(open);
+    document.getElementById("stat-resolved").textContent = String(resolved);
+    document.getElementById("stat-progress-label").textContent = pct + "%";
+    document.getElementById("stat-progress-bar").style.width = pct + "%";
+    document.getElementById("stat-progress-copy").textContent = resolved + " dari " + total + " tiket selesai ditangani";
+  }
+
+  function renderTable() {
+    var rows = filteredTickets();
+    var slice = rows.slice(0, PAGE_SIZE);
+
+    if (slice.length === 0) {
+      tbodyEl.innerHTML = '<tr><td colspan="6" class="px-5 py-14 text-center">' +
+        '<div class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400"><i class="ph ph-lifebuoy text-xl"></i></div>' +
+        '<p class="mt-3 text-sm font-semibold text-slate-900">Tidak ada tiket ditemukan</p>' +
+        '<p class="mt-1 text-xs text-slate-500">Coba ubah filter status atau kata kunci pencarian.</p>' +
+      '</td></tr>';
+      mobileListEl.innerHTML = '<div class="px-4 py-14 text-center">' +
+        '<div class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400"><i class="ph ph-lifebuoy text-xl"></i></div>' +
+        '<p class="mt-3 text-sm font-semibold text-slate-900">Tidak ada tiket ditemukan</p>' +
+        '<p class="mt-1 text-xs text-slate-500">Coba ubah filter status atau kata kunci pencarian.</p>' +
+      '</div>';
+      document.getElementById("pagination-summary").innerHTML = 'Tidak ada tiket yang cocok';
+      return;
+    }
+
+    tbodyEl.innerHTML = slice.map(rowHtml).join("");
+    mobileListEl.innerHTML = slice.map(mobileCardHtml).join("");
+    var start = 1;
+    var end = slice.length;
+    document.getElementById("pagination-summary").innerHTML =
+      'Menampilkan <strong class="font-medium text-slate-800">' + start + '-' + end + '</strong> dari <strong class="font-medium text-slate-800">' + rows.length + '</strong> tiket';
+  }
+
+  function renderDrawer() {
+    var t = tickets.find(function (item) { return item.id === detailId; });
+    if (!t) {
+      detailId = null;
+      drawerRoot.classList.add("hidden");
+      document.body.classList.remove("overflow-hidden");
+      return;
+    }
+
+    drawerHeader.innerHTML =
+      '<div class="flex items-center gap-2.5">' +
+        '<span class="rounded-md bg-slate-100 px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-slate-600">#' + esc(t.id.toUpperCase()) + '</span>' +
+        statusBadge(t.status) +
+      '</div>' +
+      '<button type="button" data-action="close-drawer" class="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">' +
+        '<i class="ph ph-x text-base"></i>' +
+      '</button>';
+
+    var phone = t.contactPhone ? "+" + esc(t.contactPhone) : "-";
+    var copyButton = t.contactPhone
+      ? '<button type="button" data-action="copy-phone" data-phone="' + esc(t.contactPhone) + '" class="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" title="Salin nomor" aria-label="Salin nomor pelanggan"><i class="ph ph-copy text-xs"></i></button>'
+      : "";
+
+    var resolvedRows = t.status === "RESOLVED"
+      ? '<div class="flex items-start justify-between gap-4 py-3"><dt class="text-slate-500">Diselesaikan Oleh</dt><dd class="text-right font-medium text-slate-800">' + esc(t.resolvedByName || "Owner") + '</dd></div>' +
+        '<div class="flex items-start justify-between gap-4 py-3"><dt class="text-slate-500">Diselesaikan Pada</dt><dd class="text-right font-medium text-slate-800 tnum">' + esc(formatDate(t.resolvedAt)) + '</dd></div>'
+      : '<div class="flex items-start justify-between gap-4 py-3"><dt class="text-slate-500">Status</dt><dd class="text-right font-medium text-amber-700">Menunggu tindak lanjut</dd></div>';
+
+    drawerBody.innerHTML =
+      '<h2 id="drawer-subject" class="text-lg font-bold leading-6 text-slate-900">' + esc(t.subject) + '</h2>' +
+      '<p class="mt-1 text-xs text-slate-500">Dibuat pada ' + esc(formatDate(t.createdAt)) + '</p>' +
+      '<div class="mt-5 border-t border-slate-100 pt-5">' +
+        '<p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Detail Laporan</p>' +
+        '<p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">' + esc(t.body) + '</p>' +
+      '</div>' +
+      '<dl class="mt-5 divide-y divide-slate-100 border-t border-slate-100 text-xs">' +
+        '<div class="flex items-start justify-between gap-4 py-3">' +
+          '<dt class="text-slate-500">Nomor Pelanggan</dt>' +
+          '<dd class="flex items-center gap-1.5 text-right font-mono font-semibold text-slate-900">' + phone + copyButton + '</dd>' +
+        '</div>' +
+        '<div class="flex items-start justify-between gap-4 py-3">' +
+          '<dt class="text-slate-500">Dibuat Oleh Agent</dt>' +
+          '<dd class="flex items-center gap-1.5 text-right font-medium text-slate-800"><i class="ph ph-robot text-slate-400"></i>' + esc(t.createdByAgentName || "Sistem") + '</dd>' +
+        '</div>' +
+        resolvedRows +
+      '</dl>' +
+      (t.status === "RESOLVED"
+        ? '<div class="-mx-6 mt-5 flex items-start gap-2.5 border-y border-green-100 bg-green-50/70 px-6 py-3 text-xs text-green-800">' +
+            '<i class="ph-fill ph-check-circle mt-0.5 text-base text-green-600"></i>' +
+            '<div><p class="font-semibold">Tiket telah diselesaikan</p>' +
+            '<p class="mt-0.5 text-green-700">Ditutup oleh <strong>' + esc(t.resolvedByName || "Owner") + '</strong> pada ' + esc(formatDate(t.resolvedAt)) + '.</p></div>' +
+          '</div>'
+        : "");
+
+    var conversationAction = t.conversationId
+      ? '<a href="#demo-inbox-' + esc(t.conversationId) + '" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"><i class="ph ph-chat-circle-dots text-sm text-green-600"></i>Buka Percakapan</a>'
+      : '<span class="text-xs text-slate-400">Tidak ada percakapan tertaut</span>';
+
+    var resolveAction = role === "OWNER" && t.status === "OPEN"
+      ? '<button type="button" data-action="resolve" data-ticket-id="' + esc(t.id) + '" ' + (closingId === t.id ? "disabled " : "") + 'class="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 disabled:opacity-50"><i class="ph-bold ph-check text-xs"></i>' + (closingId === t.id ? "Menutup..." : "Tandai Selesai") + '</button>'
+      : '<button type="button" data-action="close-drawer" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50">Tutup</button>';
+
+    drawerFooter.innerHTML = conversationAction + '<div class="flex items-center gap-2">' + resolveAction + '</div>';
+
+    drawerRoot.classList.remove("hidden");
+    document.body.classList.add("overflow-hidden");
+  }
+
+  function render() {
+    renderStats();
+    renderTabs();
+    renderTable();
+    document.getElementById("staff-notice").classList.toggle("hidden", role === "OWNER");
+    document.getElementById("staff-notice").classList.toggle("flex", role !== "OWNER");
+    document.getElementById("menu-role").textContent = role === "OWNER" ? "Owner" : "Staf";
+    document.getElementById("role-switch-label").textContent = role === "OWNER" ? "Ganti peran demo (Staf)" : "Ganti peran demo (Owner)";
+    searchClear.classList.toggle("hidden", search.length === 0);
+    if (detailId) renderDrawer();
+    else {
+      drawerRoot.classList.add("hidden");
+      document.body.classList.remove("overflow-hidden");
+    }
+  }
+
+  function openDrawer(id) {
+    if (detailId === id && !drawerRoot.classList.contains("hidden")) return;
+    lastFocused = document.activeElement;
+    detailId = id;
+    render();
+    var closeBtn = drawerHeader.querySelector('[data-action="close-drawer"]');
+    if (closeBtn) closeBtn.focus();
+  }
+
+  function closeDrawer() {
+    detailId = null;
+    render();
+    if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
+  }
+
+  function showToast(message) {
+    toastEl.innerHTML = '<i class="ph-fill ph-check-circle text-green-400"></i>' + esc(message);
+    toastEl.classList.remove("hidden");
+    toastEl.classList.add("flex");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.add("hidden");
+      toastEl.classList.remove("flex");
+    }, 2800);
+  }
+
+  function resolveTicket(id) {
+    if (role !== "OWNER" || closingId) return;
+    closingId = id;
+    render();
+    setTimeout(function () {
+      var t = tickets.find(function (item) { return item.id === id; });
+      if (t && t.status === "OPEN") {
+        t.status = "RESOLVED";
+        t.resolvedByName = "Tina";
+        t.resolvedAt = new Date().toISOString();
+        showToast("Tiket #" + t.id.toUpperCase() + " ditandai selesai");
+      }
+      closingId = null;
+      render();
+    }, 450);
+  }
+
+  function toggleRole() {
+    role = role === "OWNER" ? "STAFF" : "OWNER";
+    document.getElementById("avatar-menu").classList.add("hidden");
+    document.getElementById("avatar-btn").setAttribute("aria-expanded", "false");
+    render();
+  }
+
+  function toggleNav(open) {
+    document.getElementById("sidebar").classList.toggle("-translate-x-full", !open);
+    document.getElementById("nav-overlay").classList.toggle("hidden", !open);
+  }
+
+  tabsEl.addEventListener("click", function (e) {
+    var button = e.target.closest("[data-filter]");
+    if (!button) return;
+    statusFilter = button.getAttribute("data-filter");
+    render();
+  });
+
+  searchInput.addEventListener("input", function () {
+    search = searchInput.value;
+    render();
+  });
+
+  searchClear.addEventListener("click", function () {
+    search = "";
+    searchInput.value = "";
+    render();
+    searchInput.focus();
+  });
+
+  document.addEventListener("click", function (e) {
+    var actionEl = e.target.closest("[data-action]");
+    if (actionEl) {
+      var action = actionEl.getAttribute("data-action");
+      if (action === "detail") {
+        openDrawer(actionEl.getAttribute("data-ticket-id"));
+        return;
+      }
+      if (action === "resolve") {
+        resolveTicket(actionEl.getAttribute("data-ticket-id"));
+        return;
+      }
+      if (action === "close-drawer") {
+        closeDrawer();
+        return;
+      }
+      if (action === "copy-phone") {
+        var phone = actionEl.getAttribute("data-phone") || "";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(phone).catch(function () {});
+        }
+        showToast("Nomor +" + phone + " disalin");
+        return;
+      }
+    }
+
+    if (e.target.closest("#avatar-btn")) {
+      var menu = document.getElementById("avatar-menu");
+      var isHidden = menu.classList.toggle("hidden");
+      document.getElementById("avatar-btn").setAttribute("aria-expanded", String(!isHidden));
+      return;
+    }
+    if (!e.target.closest("#avatar-menu")) {
+      document.getElementById("avatar-menu").classList.add("hidden");
+      document.getElementById("avatar-btn").setAttribute("aria-expanded", "false");
+    }
+  });
+
+  document.getElementById("drawer-backdrop").addEventListener("click", closeDrawer);
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      if (detailId) closeDrawer();
+      else {
+        document.getElementById("avatar-menu").classList.add("hidden");
+        document.getElementById("avatar-btn").setAttribute("aria-expanded", "false");
+      }
+    }
+  });
+
+  render();
+</script>
+</body>
+</html>
