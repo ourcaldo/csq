@@ -4,6 +4,8 @@ import type { GetServerSideProps } from "next";
 import { useSession } from "next-auth/react";
 import {
   ArrowsClockwise,
+  CaretLeft,
+  CaretRight,
   CheckCircle,
   Copy,
   LockSimple,
@@ -29,12 +31,10 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { LoadingSkeleton } from "@/components/dashboard/loading-skeleton";
 import { cn } from "@attcos/ui/lib/utils";
 
-// Template Pesan - redesign 2026-11-18 (docs/demo/new/
-// template_pesan_attcos_message_templates.html): metric cards, kind filter tabs
-// (Semua/ATTCos/Meta) + search, card grid with system-key badges and live
-// previews, slide-over form drawer with jenis selector + key picker + char
-// counter + WhatsApp bubble preview, delete confirm drawer, staff read-only
-// notice. Wired to the existing /api/dashboard/templates routes.
+// Template Pesan - table layout matching the broadcast template list
+// (2026-12-23): toolbar with kind/channel filters, search, Sync and add
+// actions; table with channel names instead of raw WABA IDs; pagination;
+// existing drawers for internal quick messages, Meta create, and delete.
 
 type SystemKey = { key: string; label: string; description: string };
 type ListResult = {
@@ -98,6 +98,8 @@ export default function TemplatesPage() {
   const [kindFilter, setKindFilter] = useState<"ALL" | "ATTCos" | "META">("ALL");
   const [wabaFilter, setWabaFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 100;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -115,11 +117,9 @@ export default function TemplatesPage() {
     });
   }, [templates, kindFilter, wabaFilter, search]);
 
-  const stats = {
-    total: templates.length,
-    attcos: templates.filter((t) => t.kind === "ATTCos").length,
-    meta: templates.filter((t) => t.kind === "META").length,
-  };
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   // ── Drawer state ──
   const [drawer, setDrawer] = useState<"form" | "del" | null>(null);
@@ -155,7 +155,7 @@ export default function TemplatesPage() {
       setSyncReport(result);
       refresh();
       showToast(
-        `Template Meta disinkronkan (${result.synced} template dari ${result.wabaCount} WABA)`
+        `Template Meta disinkronkan (${result.synced} template dari ${result.wabaCount} saluran)`
       );
     } catch (e) {
       setSyncError(errMsg(e, "Gagal sinkron template Meta."));
@@ -299,8 +299,8 @@ export default function TemplatesPage() {
     if (!metaChannelId) {
       setMetaError(
         metaTargets.length === 0
-          ? "Belum ada saluran Cloud API terhubung dengan WABA ID."
-          : "Pilih saluran/WABA tujuan."
+          ? "Belum ada saluran Cloud API terhubung."
+          : "Pilih saluran tujuan."
       );
       return;
     }
@@ -348,35 +348,7 @@ export default function TemplatesPage() {
   return (
     <DashboardShell
       title="Template Pesan"
-      description="Kelola template internal (quick message untuk teks bebas dalam window 24 jam) dan lihat template Meta yang disinkronkan dari WhatsApp Business Account."
-      actions={
-        canManage ? (
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              onClick={() => void syncMeta()}
-              disabled={syncing}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              <ArrowsClockwise size={14} weight="bold" className={syncing ? "animate-spin" : ""} />
-              <span>{syncing ? "Menyinkronkan..." : "Sync Meta"}</span>
-            </button>
-            <button
-              onClick={() => openForm(null)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              <Plus size={14} weight="bold" />
-              <span>Tambah Quick Message</span>
-            </button>
-            <button
-              onClick={openMetaForm}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-green-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 active:scale-[0.99]"
-            >
-              <PaperPlaneTilt size={14} weight="bold" />
-              <span>Tambah Template Meta</span>
-            </button>
-          </div>
-        ) : undefined
-      }
+      description="Kelola quick message internal dan template Meta yang disinkronkan dari saluran WhatsApp Business."
     >
       {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
       {syncError && (
@@ -387,7 +359,7 @@ export default function TemplatesPage() {
       {syncReport && (
         <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-xs">
           <p className="font-semibold text-slate-800">
-            Hasil sync Meta: {syncReport.synced} template dari {syncReport.wabaCount} WABA
+            Hasil sync Meta: {syncReport.synced} template dari {syncReport.wabaCount} saluran
           </p>
           <ul className="mt-2 space-y-1">
             {syncReport.sources.map((source) => (
@@ -396,11 +368,6 @@ export default function TemplatesPage() {
                 className="flex flex-wrap items-center gap-1.5 text-slate-600"
               >
                 <span className="font-medium text-slate-800">{source.label}</span>
-                {source.wabaId && (
-                  <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[10px] text-slate-500">
-                    WABA {source.wabaId}
-                  </code>
-                )}
                 {source.error ? (
                   <span className="text-red-600">Gagal: {source.error}</span>
                 ) : (
@@ -428,64 +395,49 @@ export default function TemplatesPage() {
       )}
 
       {!loading && (
-        <>
-          {/* Summary strip */}
-          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <StatCard
-              label="Total Template"
-              value={stats.total}
-              icon={<Notepad size={16} className="text-slate-400" />}
-            />
-            <StatCard
-              label="Internal (Quick Message)"
-              value={stats.attcos}
-              badge={<span className="rounded bg-green-50 px-1.5 py-0.5 text-[10px] font-semibold text-green-700">ATTCos</span>}
-            />
-            <StatCard
-              label="Meta (Tersinkron)"
-              value={stats.meta}
-              badge={<span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">Meta</span>}
-            />
-          </div>
-
-          {/* Filter tabs & search */}
-          <div className="mb-5 flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs font-medium">
-              {(
-                [
-                  ["ALL", "Semua"],
-                  ["ATTCos", "Internal (Quick Message)"],
-                  ["META", "Meta (Tersinkron)"],
-                ] as const
-              ).map(([k, l]) => (
-                <button
-                  key={k}
-                  onClick={() => setKindFilter(k)}
-                  className={cn(
-                    "rounded-md px-3 py-1.5",
-                    kindFilter === k
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  )}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+        <div className="rounded-xl border border-slate-200 bg-white shadow-xs">
+          {/* Toolbar */}
+          <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-4 xl:flex-row xl:items-center">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs font-medium">
+                {(
+                  [
+                    ["ALL", "Semua"],
+                    ["ATTCos", "Internal"],
+                    ["META", "Meta"],
+                  ] as const
+                ).map(([k, l]) => (
+                  <button
+                    key={k}
+                    onClick={() => {
+                      setKindFilter(k);
+                      setPage(1);
+                    }}
+                    className={cn(
+                      "rounded-md px-3 py-1.5",
+                      kindFilter === k
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    )}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
               {wabaOptions.length > 0 && (
                 <select
                   value={wabaFilter}
-                  onChange={(e) => setWabaFilter(e.target.value)}
-                  aria-label="Filter sumber WABA"
-                  className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs text-slate-700 focus:border-slate-400 focus:bg-white focus:outline-none sm:w-56"
+                  onChange={(e) => {
+                    setWabaFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  aria-label="Filter saluran"
+                  className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-slate-400 focus:outline-none"
                 >
-                  <option value="all">Semua WABA</option>
+                  <option value="all">Semua Saluran</option>
                   {wabaOptions.map((option) => (
                     <option key={option.wabaId} value={option.wabaId}>
-                      {option.label
-                        ? `${option.label} (${option.wabaId})`
-                        : `WABA ${option.wabaId}`}
+                      {option.label || "Saluran tidak terhubung"}
                     </option>
                   ))}
                 </select>
@@ -497,157 +449,215 @@ export default function TemplatesPage() {
                 />
                 <input
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
                   placeholder="Cari nama, key, atau isi..."
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
                 />
               </div>
             </div>
+            {canManage && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => void syncMeta()}
+                  disabled={syncing}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <ArrowsClockwise size={14} weight="bold" className={syncing ? "animate-spin" : ""} />
+                  <span>{syncing ? "Menyinkronkan..." : "Sync"}</span>
+                </button>
+                <button
+                  onClick={() => openForm(null)}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <Plus size={14} weight="bold" />
+                  <span>Tambah Quick Message</span>
+                </button>
+                <button
+                  onClick={openMetaForm}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-green-600 px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 active:scale-[0.99]"
+                >
+                  <PaperPlaneTilt size={14} weight="bold" />
+                  <span>Tambah Template</span>
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Empty state */}
-          {filtered.length === 0 && (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-white py-14 text-center">
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                <Notepad size={20} />
-              </div>
-              <p className="mt-3 text-sm font-semibold text-slate-900">Tidak ada template ditemukan</p>
-              <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-                Tambahkan quick message internal, atau klik Sync Meta untuk menarik
-                template dari WhatsApp Business Account.
-              </p>
-            </div>
-          )}
-
-          {/* Card grid */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((t) => {
-              const sys = systemKeys.find((k) => k.key === t.key);
-              const isMeta = t.kind === "META";
-              const sourceLabel = t.metaWabaId ? wabaLabels.get(t.metaWabaId) ?? "" : "";
-              return (
-                <div
-                  key={t.id}
-                  className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-slate-300"
-                >
-                  <div className="mb-3 flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-900">{t.label}</p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600">
-                          {t.key}
-                        </code>
-                        {sys && (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
-                            <Sparkle size={10} weight="fill" /> Sistem
-                          </span>
-                        )}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[960px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-600 [&>th]:whitespace-nowrap">
+                  <th className="px-4 py-3">Nama Template</th>
+                  <th className="px-4 py-3">Tipe Template</th>
+                  <th className="px-4 py-3">Format</th>
+                  <th className="px-4 py-3">Saluran</th>
+                  <th className="px-4 py-3">Bahasa</th>
+                  <th className="px-4 py-3">Kategori</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-[13px] text-slate-700">
+                {paged.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-14 text-center">
+                      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                        <Notepad size={20} />
                       </div>
-                    </div>
-                    <span
-                      className={cn(
-                        "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                        isMeta
-                          ? "border-blue-200/70 bg-blue-50 text-blue-700"
-                          : "border-green-200/70 bg-green-50 text-green-700"
-                      )}
-                    >
-                      {isMeta ? "Meta" : "ATTCos"}
-                    </span>
-                  </div>
-                  {sys && (
-                    <p className="mb-3 text-xs leading-relaxed text-slate-500">{sys.description}</p>
-                  )}
-                  {isMeta ? (
-                    <div className="mb-4 flex flex-1 flex-col rounded-lg border border-blue-100 bg-blue-50/50 p-3 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-medium text-blue-700">Meta Template Name</span>
-                        <div className="flex items-center gap-1">
-                          <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-blue-700 shadow-2xs">
-                            {t.metaLanguage ?? "id"}
-                          </span>
-                          {t.metaStatus && (
-                            <span
-                              className={cn(
-                                "rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
-                                metaStatusTone(t.metaStatus)
-                              )}
-                            >
-                              {t.metaStatus}
+                      <p className="mt-3 text-sm font-semibold text-slate-900">
+                        Tidak ada template ditemukan
+                      </p>
+                      <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
+                        Tambahkan quick message internal, atau klik Sync untuk menarik
+                        template dari saluran WhatsApp Business.
+                      </p>
+                    </td>
+                  </tr>
+                )}
+                {paged.map((t) => {
+                  const sys = systemKeys.find((k) => k.key === t.key);
+                  const isMeta = t.kind === "META";
+                  const sourceLabel = t.metaWabaId ? wabaLabels.get(t.metaWabaId) ?? "" : "";
+                  return (
+                    <tr key={t.id} className="align-middle transition hover:bg-slate-50/60">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <p className="font-semibold text-slate-900">
+                            {isMeta ? t.metaName ?? t.label : t.label}
+                          </p>
+                          {sys && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                              <Sparkle size={10} weight="fill" /> Sistem
                             </span>
                           )}
                         </div>
-                      </div>
-                      <code className="mt-1 font-mono text-xs font-semibold text-slate-900">
-                        {t.metaName ?? "-"}
-                      </code>
-                      {t.metaCategory && (
-                        <span className="mt-1 block text-[10px] font-medium uppercase tracking-wide text-blue-600">
-                          {t.metaCategory}
-                        </span>
-                      )}
-                      {(sourceLabel || t.metaWabaId) && (
-                        <p className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-blue-700/80">
-                          {sourceLabel && <span>{sourceLabel}</span>}
-                          {t.metaWabaId && (
-                            <code className="rounded bg-white px-1 py-0.5 font-mono text-[10px] text-blue-700">
-                              WABA {t.metaWabaId}
-                            </code>
+                        <p className="mt-0.5 font-mono text-[10px] text-slate-400">
+                          {isMeta ? `${t.label} - ${t.key}` : t.key}
+                        </p>
+                        {t.body && (
+                          <p className="mt-1 line-clamp-1 max-w-xs text-[11px] text-slate-500">
+                            {t.body}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={cn(
+                            "inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                            isMeta
+                              ? "border-blue-200/70 bg-blue-50 text-blue-700"
+                              : "border-green-200/70 bg-green-50 text-green-700"
                           )}
-                        </p>
-                      )}
-                      {t.metaRejectedReason && t.metaRejectedReason !== "NONE" && (
-                        <p className="mt-2 rounded bg-red-50 p-2 text-[11px] text-red-700">
-                          {t.metaRejectedReason}
-                        </p>
-                      )}
-                      {t.body && (
-                        <p className="mt-2 line-clamp-3 whitespace-pre-line border-t border-blue-100 pt-2 text-xs leading-relaxed text-slate-600">
-                          {t.body}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="mb-4 flex-1 rounded-lg border border-slate-100 bg-slate-50/80 p-3">
-                      <p className="line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-slate-600">
-                        {t.body}
-                      </p>
-                    </div>
-                  )}
-                  <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-3">
-                    <button
-                      onClick={() => copyContent(t)}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      <Copy size={14} /> {canManage ? "Salin" : "Salin Isi"}
-                    </button>
-                    {isMeta ? (
-                      <span className="text-[11px] text-slate-400">Tersinkron dari Meta</span>
-                    ) : canManage ? (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => openForm(t)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                         >
-                          <PencilSimple size={12} className="text-slate-500" /> Edit
-                        </button>
-                        <button
-                          onClick={() => askDelete(t)}
-                          title="Hapus template"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-                        >
-                          <Trash size={14} />
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-[11px] text-slate-400">Hanya baca</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                          {isMeta ? "Meta" : "ATTCos"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {isMeta ? "Standard" : "Teks"}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {isMeta ? sourceLabel || "-" : "-"}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                        {isMeta ? t.metaLanguage ?? "id" : "-"}
+                      </td>
+                      <td className="px-4 py-3 text-xs uppercase text-slate-600">
+                        {isMeta ? t.metaCategory ?? "-" : "-"}
+                      </td>
+                      <td className="px-4 py-3">
+                        {isMeta && t.metaStatus ? (
+                          <span
+                            className={cn(
+                              "inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                              metaStatusTone(t.metaStatus)
+                            )}
+                          >
+                            {t.metaStatus}
+                          </span>
+                        ) : (
+                          <span className="inline-flex rounded-full border border-green-200/70 bg-green-50 px-2.5 py-0.5 text-[11px] font-semibold text-green-700">
+                            Aktif
+                          </span>
+                        )}
+                        {isMeta && t.metaRejectedReason && t.metaRejectedReason !== "NONE" && (
+                          <p className="mt-1 max-w-[180px] text-[10px] text-red-600">
+                            {t.metaRejectedReason}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => copyContent(t)}
+                            title={isMeta ? "Salin nama template" : "Salin isi quick message"}
+                            aria-label={isMeta ? "Salin nama template" : "Salin isi quick message"}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-800"
+                          >
+                            <Copy size={14} />
+                          </button>
+                          {!isMeta && canManage && (
+                            <>
+                              <button
+                                onClick={() => openForm(t)}
+                                title="Edit template"
+                                aria-label="Edit template"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-200 bg-white text-amber-600 transition hover:bg-amber-50"
+                              >
+                                <PencilSimple size={14} />
+                              </button>
+                              <button
+                                onClick={() => askDelete(t)}
+                                title="Hapus template"
+                                aria-label="Hapus template"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 transition hover:bg-red-50"
+                              >
+                                <Trash size={14} />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </>
+
+          {/* Pagination */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage(Math.max(1, safePage - 1))}
+                disabled={safePage <= 1}
+                aria-label="Halaman sebelumnya"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <CaretLeft size={14} />
+              </button>
+              <span>
+                Halaman <strong className="text-slate-800">{safePage}</strong> dari {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage(Math.min(totalPages, safePage + 1))}
+                disabled={safePage >= totalPages}
+                aria-label="Halaman berikutnya"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <CaretRight size={14} />
+              </button>
+            </div>
+            <div className="flex items-center gap-4">
+              <span>Item per halaman: {pageSize} baris</span>
+              <span>Total: {filtered.length}</span>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ═══════════ Form Drawer ═══════════ */}
@@ -779,12 +789,12 @@ export default function TemplatesPage() {
 
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
-                Saluran / WABA Tujuan
+                Saluran Tujuan
               </label>
               {metaTargets.length === 0 ? (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  Belum ada saluran WhatsApp Cloud API terhubung dengan WABA ID. Hubungkan
-                  saluran dulu di halaman Saluran.
+                  Belum ada saluran WhatsApp Cloud API terhubung. Hubungkan saluran dulu di
+                  halaman Saluran.
                 </p>
               ) : (
                 <select
@@ -794,17 +804,17 @@ export default function TemplatesPage() {
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
                 >
                   <option value="" disabled>
-                    Pilih saluran / WABA...
+                    Pilih saluran...
                   </option>
                   {metaTargets.map((target) => (
                     <option key={target.channelId} value={target.channelId}>
-                      {target.label} - WABA {target.wabaId}
+                      {target.label}
                     </option>
                   ))}
                 </select>
               )}
               <p className="mt-1 text-[11px] text-slate-500">
-                Template dibuat di WABA milik saluran yang dipilih. Template dari WABA lain
+                Template dibuat di saluran WhatsApp yang dipilih. Template dari saluran lain
                 tidak otomatis ikut terbuat.
               </p>
             </div>
@@ -961,23 +971,6 @@ export default function TemplatesPage() {
 }
 
 // ── Sub-components ──
-
-function StatCard(props: {
-  label: string;
-  value: number;
-  icon?: React.ReactNode;
-  badge?: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-xs">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-medium text-slate-500">{props.label}</p>
-        {props.icon ?? props.badge}
-      </div>
-      <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">{props.value}</p>
-    </div>
-  );
-}
 
 function FormError({ msg }: { msg: string }) {
   return (

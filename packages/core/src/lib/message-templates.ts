@@ -239,7 +239,7 @@ export async function createMetaTemplate(
   }
   const targets = await loadMetaTemplateTargets(tenantId);
   if (targets.length === 0) {
-    throw new Error("Belum ada saluran Cloud API dengan WABA ID. Isi WABA ID di Saluran dulu.");
+    throw new Error("Belum ada saluran Cloud API terhubung yang siap membuat template.");
   }
   let target: ResolvedMetaTemplateTarget | undefined;
   if (input.channelId) {
@@ -250,7 +250,7 @@ export async function createMetaTemplate(
   } else {
     const uniqueWabaIds = new Set(targets.map((t) => t.wabaId));
     if (uniqueWabaIds.size > 1) {
-      throw new Error("Ada lebih dari satu WABA terhubung. Pilih saluran/WABA tujuan.");
+      throw new Error("Ada lebih dari satu saluran Cloud API terhubung. Pilih saluran tujuan.");
     }
     target = targets[0];
   }

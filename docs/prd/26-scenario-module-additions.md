@@ -81,12 +81,14 @@ manually; internal templates / quick messages stay.
   are accepted; the form rejects variable text because Meta requires sample
   values for each variable. A single-WABA tenant defaults to that WABA; a
   multi-WABA tenant must choose a target.
-- **Sync source visibility (2026-12-22)**: `GET /api/dashboard/templates`
-  returns `metaTargets` (connected Cloud API channels with safe label, WABA
-  ID, phone number, no tokens). Each Meta template card shows its source WABA
-  and channel label, the page has a `Semua WABA` filter, and a Sync Meta
-  response includes per-source results (`sources: [{ channelId, label,
-  wabaId, synced, error? }]`) shown after sync. Sync still pulls
+- **Sync source visibility (2026-12-22, table redesign 2026-12-23)**:
+  `GET /api/dashboard/templates` returns `metaTargets` (connected Cloud API
+  channels with safe label, WABA ID, phone number, no tokens). The Template
+  Pesan page is a table (Nama Template, Tipe Template, Format, Saluran,
+  Bahasa, Kategori, Status, Aksi) with a `Semua Saluran` filter, pagination,
+  and channel names shown instead of raw WABA IDs. A Sync Meta response
+  includes per-source results (`sources: [{ channelId, label, wabaId,
+  synced, error? }]`) shown after sync. Sync still pulls
   `GET /{wabaId}/message_templates` from every connected Cloud API WABA and
   preserves entries from a WABA whose sync failed. A WABA with zero templates
   on Meta is reported as `0 template` instead of looking like a silent
