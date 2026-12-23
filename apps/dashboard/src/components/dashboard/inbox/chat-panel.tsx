@@ -20,6 +20,7 @@ import {
   FilePdf,
   CaretDown,
   CheckCircle,
+  WarningCircle,
   WhatsappLogo,
   X,
 } from "@phosphor-icons/react";
@@ -234,6 +235,10 @@ function MessageBubble({
     m.senderType === "HUMAN" &&
     !!m.senderUserName &&
     m.senderUserId !== myUserId;
+  const deliveryErrorText =
+    m.deliveryStatus === "FAILED"
+      ? `Gagal dikirim${m.deliveryError ? `: ${m.deliveryError}` : ""}`
+      : "";
   return (
     <div className="my-1 flex max-w-[80%] items-end justify-end gap-2 self-end">
       <div>
@@ -262,41 +267,59 @@ function MessageBubble({
             {m.senderUserName}
           </span>
         )}
-        <div
-          className={cn(
-            bodyClass,
-            isScenario || isCampaign ? "msg-scenario" : isAi ? "msg-ai" : "msg-sent"
-          )}
-        >
-          {/* Outbound media: documents render as a file card; images render
-              the real image with the caption below in the same bubble. */}
-          {m.mediaId && m.filename && (
-            <a
-              href={`${mediaBase}/api/media/${m.mediaId}`}
-              target="_blank"
-              rel="noreferrer"
-              className="mb-1 flex items-center gap-2 rounded-md bg-slate-900/5 px-2.5 py-2 hover:bg-slate-900/10"
+        <div className="flex items-end justify-end gap-2">
+          {deliveryErrorText && (
+            <span
+              tabIndex={0}
+              role="img"
+              aria-label={deliveryErrorText}
+              className="group relative mb-1 flex h-5 w-5 shrink-0 items-center justify-center text-red-600 outline-none"
             >
-              <FilePdf size={22} className="shrink-0 text-red-500" />
-              <span className="min-w-0 truncate text-xs font-medium text-slate-700">
-                {m.filename}
+              <WarningCircle size={18} weight="fill" />
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[min(280px,calc(100vw-3rem))] rounded-md bg-slate-900 px-2.5 py-1.5 text-left text-[11px] font-medium leading-snug text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100"
+              >
+                {deliveryErrorText}
               </span>
-            </a>
+            </span>
           )}
-          {m.mediaId && !m.filename && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={`${mediaBase}/api/media/${m.mediaId}`}
-              alt="Gambar"
-              onClick={() => onZoom(`${mediaBase}/api/media/${m.mediaId}`)}
-              className="mb-1 max-h-64 w-full cursor-zoom-in rounded-md object-cover"
+          <div
+            className={cn(
+              bodyClass,
+              isScenario || isCampaign ? "msg-scenario" : isAi ? "msg-ai" : "msg-sent"
+            )}
+          >
+            {/* Outbound media: documents render as a file card; images render
+                the real image with the caption below in the same bubble. */}
+            {m.mediaId && m.filename && (
+              <a
+                href={`${mediaBase}/api/media/${m.mediaId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="mb-1 flex items-center gap-2 rounded-md bg-slate-900/5 px-2.5 py-2 hover:bg-slate-900/10"
+              >
+                <FilePdf size={22} className="shrink-0 text-red-500" />
+                <span className="min-w-0 truncate text-xs font-medium text-slate-700">
+                  {m.filename}
+                </span>
+              </a>
+            )}
+            {m.mediaId && !m.filename && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={`${mediaBase}/api/media/${m.mediaId}`}
+                alt="Gambar"
+                onClick={() => onZoom(`${mediaBase}/api/media/${m.mediaId}`)}
+                className="mb-1 max-h-64 w-full cursor-zoom-in rounded-md object-cover"
+              />
+            )}
+            <MessageContent
+              body={m.body}
+              hasMedia={!!m.mediaId}
+              templates={templates}
             />
-          )}
-          <MessageContent
-            body={m.body}
-            hasMedia={!!m.mediaId}
-            templates={templates}
-          />
+          </div>
         </div>
         <span className="mt-1 mr-1 flex items-center justify-end gap-1 text-[10px] text-slate-400">
           {readByAgent && (
@@ -306,14 +329,6 @@ function MessageBubble({
           )}
           {timeLabel(m.createdAt)}
         </span>
-        {m.deliveryStatus === "FAILED" && (
-          <p
-            className="mt-0.5 line-clamp-2 max-w-xs break-words text-right text-[10px] leading-snug text-red-600"
-            title={m.deliveryError ?? undefined}
-          >
-            Gagal dikirim{m.deliveryError ? `: ${m.deliveryError}` : ""}
-          </p>
-        )}
       </div>
     </div>
   );

@@ -136,8 +136,9 @@ manually; internal templates / quick messages stay.
   verifies the signature as for inbound groups and a `failed` receipt marks
   the matching `OutboundMessage` row `FAILED` with Meta's error reason (e.g.
   131026, 131042). The inbox messages API joins outbound rows by
-  `waMessageId` and returns `deliveryStatus`/`deliveryError`, and the bubble
-  shows `Gagal dikirim: ...` when Meta reports an async delivery failure.
+  `waMessageId` and returns `deliveryStatus`/`deliveryError`; when Meta
+  reports an async delivery failure, the bubble shows a red exclamation icon
+  to its left and the error text appears in a tooltip on hover/focus.
 - Not in this amendment: template variable components on create, edit, or
   send, buttons/header/media components, and webhook-driven template approval
   status refresh (Sync button refreshes template status).
