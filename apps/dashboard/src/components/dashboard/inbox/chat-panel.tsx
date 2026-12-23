@@ -160,11 +160,12 @@ function MessageBubble({
 }) {
   // Whitespace-pre-line: agent replies carry markdown/newlines (lists, line
   // breaks) that must render as-written like WhatsApp does, not collapse.
-  const bodyClass = "px-3 py-2 text-sm shadow-sm whitespace-pre-line";
+  const bodyClass =
+    "px-3 py-2 text-sm shadow-sm whitespace-pre-line break-words [overflow-wrap:anywhere]";
   if (m.isInternal) {
     return (
       <div className="my-1 flex justify-center">
-        <div className="msg-note max-w-[80%] px-3 py-2 text-xs whitespace-pre-line">
+        <div className="msg-note max-w-[80%] break-words px-3 py-2 text-xs whitespace-pre-line [overflow-wrap:anywhere]">
           {/* Who + when + what (owner request 2026-11-10): the note carries
               its author and time, not just the body. */}
           <span className="font-semibold">
@@ -197,8 +198,8 @@ function MessageBubble({
             {customerInitial}
           </div>
         )}
-        <div>
-          <div className={cn("msg-received", bodyClass)}>
+        <div className="min-w-0">
+          <div className={cn("msg-received min-w-0 max-w-full", bodyClass)}>
             {/* Inbound media (customer photos): render the real image with the
                 caption below it in the same bubble. */}
             {m.mediaId && (
@@ -237,7 +238,7 @@ function MessageBubble({
       : "";
   return (
     <div className="my-1 flex max-w-[80%] items-end justify-end gap-2 self-end">
-      <div>
+      <div className="min-w-0">
         {isAi && (
           <span className="mb-1 ml-1 inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700">
             <Robot size={12} weight="fill" /> AI
@@ -263,7 +264,7 @@ function MessageBubble({
             {m.senderUserName}
           </span>
         )}
-        <div className="flex items-end justify-end gap-2">
+        <div className="flex min-w-0 items-end justify-end gap-2">
           {deliveryErrorText && (
             <span
               tabIndex={0}
@@ -282,6 +283,7 @@ function MessageBubble({
           )}
           <div
             className={cn(
+              "min-w-0 max-w-full",
               bodyClass,
               isScenario || isCampaign ? "msg-scenario" : isAi ? "msg-ai" : "msg-sent"
             )}
