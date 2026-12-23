@@ -186,7 +186,6 @@ export default function TemplatesPage() {
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
-  const [syncReport, setSyncReport] = useState<SyncResult | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Detail, filter, and Meta edit state
@@ -226,10 +225,8 @@ export default function TemplatesPage() {
   async function syncMeta() {
     setSyncing(true);
     setSyncError(null);
-    setSyncReport(null);
     try {
       const result = await apiSend<SyncResult>("/api/dashboard/templates/sync", "POST");
-      setSyncReport(result);
       refresh();
       showToast(
         `Template Meta disinkronkan (${result.synced} template dari ${result.wabaCount} saluran)`
@@ -470,28 +467,6 @@ export default function TemplatesPage() {
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-800">
           {syncError}
         </p>
-      )}
-      {syncReport && (
-        <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-xs">
-          <p className="font-semibold text-slate-800">
-            Hasil sync Meta: {syncReport.synced} template dari {syncReport.wabaCount} saluran
-          </p>
-          <ul className="mt-2 space-y-1">
-            {syncReport.sources.map((source) => (
-              <li
-                key={source.channelId}
-                className="flex flex-wrap items-center gap-1.5 text-slate-600"
-              >
-                <span className="font-medium text-slate-800">{source.label}</span>
-                {source.error ? (
-                  <span className="text-red-600">Gagal: {source.error}</span>
-                ) : (
-                  <span>{source.synced} template</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
       )}
       {loading && <LoadingSkeleton rows={3} />}
 

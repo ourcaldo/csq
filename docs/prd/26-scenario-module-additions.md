@@ -88,13 +88,13 @@ manually; internal templates / quick messages stay.
   channels with safe label, WABA ID, phone number, no tokens). The Template
   Pesan page is a table (Nama Template, Tipe Template, Format, Saluran,
   Bahasa, Kategori, Status, Aksi) with a `Semua Saluran` filter, pagination,
-  and channel names shown instead of raw WABA IDs. A Sync Meta response
+  and channel names shown instead of raw WABA IDs. A Sync Meta response still
   includes per-source results (`sources: [{ channelId, label, wabaId,
-  synced, error? }]`) shown after sync. Sync still pulls
-  `GET /{wabaId}/message_templates` from every connected Cloud API WABA and
-  preserves entries from a WABA whose sync failed. A WABA with zero templates
-  on Meta is reported as `0 template` instead of looking like a silent
-  failure.
+  synced, error? }]`) for API callers, but the dashboard no longer renders the
+  sync result card after sync (removed 2026-12-23; a toast confirms the
+  result). Sync still pulls `GET /{wabaId}/message_templates` from every
+  connected Cloud API WABA and preserves entries from a WABA whose sync
+  failed.
 - **Channel-scoped Meta template send (2026-12-23)**: a Meta template
   belongs to one WABA, so sending it through a Cloud API channel from another
   WABA fails at Meta with 132001 (template not found). The inbox `/` template
