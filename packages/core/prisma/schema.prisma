@@ -810,6 +810,9 @@ model AdminUser {
   email        String   @unique
   name         String
   passwordHash String
+  // Revocation stamp: admin JWTs carry this timestamp and requireAdmin
+  // compares it per request, so a password change kills older sessions.
+  passwordChangedAt DateTime?
   // SEC-5 (PRD 16): realm role. Single value today; the column exists so
   // adding operators never needs a second migration.
   role         String   @default("SUPERADMIN")
@@ -1002,6 +1005,9 @@ model Knowledge {
   // entries leave both null.
   sourceName  String?
   mimeType    String?
+  // Uploaded document bytes count toward the tenant media quota even though
+  // only the extracted text is stored on the Knowledge row.
+  sourceByteSize Int        @default(0)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -1488,10 +1494,12 @@ model MediaAsset {
   tenantId  String
   mimeType  String
   byteSize  Int
+  // Only assets explicitly marked public (campaign images and Cloud API
+  // outbound media) may be fetched through the unauthenticated /api/media
+  // route. Inbound customer media, avatars, and logos stay private.
+  isPublic  Boolean  @default(false)
   // Postgres bytea - the app has no S3 and the deploy disk is wiped, so the
-  // database is the only durable store. Served publicly (immutable cache) via
-  // /api/media/[id] so Meta's fetcher can reach it; UUID ids are the access
-  // control (owner round-2 decision, plan section 3.2.1).
+  // database is the only durable store.
   data      Bytes
   createdAt DateTime @default(now())
 
@@ -1573,12 +1581,16 @@ model CampaignMessage {
   sentAt       DateTime?
   waMessageId  String?
   reason       String?
+  // Lease timestamp for SENDING rows. The tick only recovers stale rows, so a
+  // second worker cannot reset a live send and duplicate it.
+  claimedAt    DateTime?
 
   run    CampaignRun @relation(fields: [runId], references: [id], onDelete: Cascade)
   tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([runId, status, scheduledFor])
   @@index([tenantId, runId])
+  @@index([status, claimedAt])
 }
 
 // ─────────────────────────── Scenarios ───────────────────────────

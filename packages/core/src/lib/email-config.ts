@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import dns from "node:dns/promises";
 import net from "node:net";
 import prisma from "@attcos/core/lib/db";
+import { isBlockedIp } from "@attcos/core/lib/ip-guard";
 
 // Per-tenant email delivery config for the scenario Email module. Each store
 // owner sets this up on the Settings page (PRD: external integrations are the
@@ -40,46 +41,27 @@ export const smtpProviderSchema = z.object({
 // smtp-ssrf-port-probe): server processes dial config.host:config.port via
 // nodemailer, so loopback/private/link-local/metadata addresses must be
 // rejected after DNS resolution - otherwise the config is an internal
-// port-scan oracle from trusted containers.
-export async function assertPublicSmtpHost(host: string): Promise<void> {
-  const literal = net.isIP(host) ? host : undefined;
-  if (literal !== undefined) {
-    if (isBlockedAddress(literal)) {
+// port-scan oracle from trusted containers. Returns the validated literal IP
+// so the caller can pin the SMTP connection to that exact address.
+export async function assertPublicSmtpHost(host: string): Promise<string> {
+  const trimmed = host.trim();
+  if (!trimmed) throw new Error("Host SMTP tidak valid.");
+  if (net.isIP(trimmed)) {
+    if (isBlockedIp(trimmed)) {
       throw new Error("Host SMTP internal tidak diizinkan.");
     }
-    return;
+    return trimmed;
   }
-  const addrs = await dns.lookup(host, { all: true });
+  const addrs = await dns.lookup(trimmed, { all: true });
   if (addrs.length === 0) {
     throw new Error("Host SMTP tidak dapat diselesaikan.");
   }
-  if (addrs.some((a) => isBlockedAddress(a.address))) {
+  if (addrs.some((a) => isBlockedIp(a.address))) {
     throw new Error("Host SMTP internal tidak diizinkan.");
   }
-}
-
-function isBlockedAddress(ip: string): boolean {
-  if (net.isIPv6(ip)) {
-    const lower = ip.toLowerCase();
-    return (
-      lower === "::1" ||
-      lower.startsWith("fe80") ||
-      lower.startsWith("fc") ||
-      lower.startsWith("fd") ||
-      lower.startsWith("ff")
-    );
-  }
-  if (!net.isIPv4(ip)) return true;
-  const [a, b] = ip.split(".").map(Number);
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    a >= 224
-  );
+  const chosen = addrs.find((a) => a.family === 4) ?? addrs[0];
+  if (!chosen) throw new Error("Host SMTP tidak dapat diselesaikan.");
+  return chosen.address;
 }
 
 export const resendProviderSchema = z.object({

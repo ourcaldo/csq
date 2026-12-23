@@ -8,12 +8,18 @@ declare module "next-auth" {
   interface Session {
     user: {
       id: string;
+      passwordChangedAt?: string | null;
     } & DefaultSession["user"];
+  }
+
+  interface User {
+    passwordChangedAt?: string | null;
   }
 }
 
 declare module "next-auth/jwt" {
   interface JWT {
     adminId: string;
+    passwordChangedAt?: string | null;
   }
 }

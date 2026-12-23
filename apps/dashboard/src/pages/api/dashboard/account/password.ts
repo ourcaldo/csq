@@ -1,9 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { getAuthSession } from "@attcos/core/lib/auth";
-import prisma from "@attcos/core/lib/db";
 import { requireTenant, respondError } from "@attcos/core/lib/queries";
-import { withTenantContext } from "@attcos/core/lib/tenant-context";
+import { withTenantTransaction } from "@attcos/core/lib/tenant-context";
 import { verifyPassword, hashPassword } from "@attcos/core/lib/password";
 import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 
@@ -36,13 +35,13 @@ export default async function handler(
   if (!session) return respondError(res, "UNAUTHORIZED", "Masuk diperlukan.");
   const tenantId = requireTenant(session);
 
-  return withTenantContext(tenantId, async () => {
+  return withTenantTransaction(tenantId, async (tx) => {
     const parsed = changeSchema.safeParse(req.body);
     if (!parsed.success) {
       return respondError(res, "VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Input tidak valid.");
     }
 
-    const user = await prisma.user.findUnique({
+    const user = await tx.user.findUnique({
       where: { id: session.user.id },
       select: { id: true, passwordHash: true },
     });
@@ -52,14 +51,22 @@ export default async function handler(
     if (!ok) {
       return respondError(res, "VALIDATION_ERROR", "Kata sandi saat ini salah.");
     }
+    if (parsed.data.newPassword === parsed.data.currentPassword) {
+      return respondError(res, "VALIDATION_ERROR", "Kata sandi baru harus berbeda dari kata sandi saat ini.");
+    }
 
-    await prisma.user.update({
+    const changedAt = new Date();
+    await tx.user.update({
       where: { id: user.id },
       data: {
         passwordHash: await hashPassword(parsed.data.newPassword),
-        passwordChangedAt: new Date(),
+        passwordChangedAt: changedAt,
         mustChangePassword: false,
       },
+    });
+    await tx.refreshToken.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: changedAt },
     });
 
     // The caller's own JWT still carries the OLD stamp; every further

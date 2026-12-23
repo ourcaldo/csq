@@ -26,6 +26,7 @@ services:
     cpus: 2.0
     environment:
       DATABASE_URL: ${DATABASE_URL}
+      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:-}
       NEXTAUTH_URL: ${NEXTAUTH_URL}
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
       # The dashboard BFF calls the product API over the public origin; nginx
@@ -67,6 +68,7 @@ services:
     cpus: 0.75
     environment:
       DATABASE_URL: ${DATABASE_URL}
+      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:-}
       API_URL: ${API_URL}
       API_SERVICE_TOKENS: ${API_SERVICE_TOKEN}
       API_JWT_SECRET: ${API_JWT_SECRET}
@@ -106,6 +108,7 @@ services:
     cpus: 1.0
     environment:
       DATABASE_URL: ${DATABASE_URL}
+      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:-}
       API_URL: ${API_URL}
       PORT: "10000"
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -149,8 +152,10 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-umkm_prod}
       POSTGRES_USER: ${POSTGRES_USER:-umkm}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      CSQ_APP_PASSWORD: ${CSQ_APP_PASSWORD:-}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-umkm} -d ${POSTGRES_DB:-umkm_prod}"]
       interval: 5s

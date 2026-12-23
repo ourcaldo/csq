@@ -39,6 +39,9 @@ export default async function handler(
     }
 
     if (req.method === "GET") {
+      if (!requirePermission(session, "pengetahuan.kelola")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses pengetahuan.");
+      }
       const knowledge = await prisma.knowledge.findFirst({ where: { id, tenantId } });
       if (!knowledge) return respondError(res, "NOT_FOUND", "Knowledge tidak ditemukan.");
       return res.status(200).json(apiOk(knowledge));

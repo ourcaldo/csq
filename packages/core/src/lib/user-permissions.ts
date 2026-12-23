@@ -18,6 +18,8 @@ export type UserRealm = {
   tenantId: string;
   isOwner: boolean;
   permissions: PermissionKey[];
+  passwordChangedAt: string | null;
+  mustChangePassword: boolean;
 };
 
 // Returns null when the user no longer exists - callers must treat that as
@@ -29,6 +31,8 @@ export async function loadUserRealm(userId: string): Promise<UserRealm | null> {
       select: {
         tenantId: true,
         isOwner: true,
+        passwordChangedAt: true,
+        mustChangePassword: true,
         role: { select: { permissions: true } },
       },
     })
@@ -40,5 +44,7 @@ export async function loadUserRealm(userId: string): Promise<UserRealm | null> {
     permissions: user.isOwner
       ? [...ALL_KEYS]
       : [...expandPermissions(user.role?.permissions ?? [])],
+    passwordChangedAt: user.passwordChangedAt?.toISOString() ?? null,
+    mustChangePassword: user.mustChangePassword,
   };
 }

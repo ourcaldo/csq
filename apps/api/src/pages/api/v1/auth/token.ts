@@ -89,6 +89,7 @@ export default async function handler(
       userId: user.id,
       tenantId: user.tenantId,
       role: user.isOwner ? "OWNER" : "STAFF",
+      passwordChangedAt: user.passwordChangedAt?.toISOString() ?? null,
     });
     const refresh = generateRefreshToken();
     await prisma.refreshToken.create({

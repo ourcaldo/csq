@@ -241,6 +241,16 @@ export async function executeApprovedAction(
   const blockedByFeature = await featureGate(args.tenantId, approval.action, tool.category);
   if (blockedByFeature) return blockedByFeature;
 
+  // Re-validate stored params BEFORE claiming: schema drift must not burn the
+  // approval or leave it stuck in APPROVED.
+  const parsed = tool.parameters.safeParse(approval.params ?? {});
+  if (!parsed.success) {
+    return {
+      kind: "validation_error",
+      message: parsed.error.issues[0]?.message ?? "Invalid stored parameters",
+    };
+  }
+
   // Atomic claim BEFORE any side effect (audit run-1,
   // approval-resolution.race): flipping PENDING -> APPROVED with a
   // conditional update means exactly one concurrent request can win; the
@@ -266,15 +276,18 @@ export async function executeApprovedAction(
     };
   }
 
-  // Re-validate stored params (they were validated before storage, but this
-  // guards against schema drift). safeParse accepts the JsonValue directly.
-  const parsed = tool.parameters.safeParse(approval.params ?? {});
-  if (!parsed.success) {
-    return {
-      kind: "validation_error",
-      message: parsed.error.issues[0]?.message ?? "Invalid stored parameters",
-    };
-  }
+  const revertClaim = async (): Promise<void> => {
+    await prisma.approval
+      .updateMany({
+        where: {
+          id: approval.id,
+          status: "APPROVED",
+          resolvedById: args.resolvedByUserId,
+        },
+        data: { status: "PENDING", resolvedById: null, resolvedAt: null },
+      })
+      .catch(() => undefined);
+  };
 
   const auditFn = (entry: AuditEntryInput): Promise<void> =>
     logAction({
@@ -304,6 +317,20 @@ export async function executeApprovedAction(
 
   try {
     const result = await tool.handler(ctx);
+    if (!result.success) {
+      await revertClaim();
+      const message = result.error ?? "Approved action failed";
+      if (result.errorCode === "NOT_FOUND") {
+        return { kind: "not_found", message };
+      }
+      if (
+        result.errorCode === "VALIDATION_ERROR" ||
+        result.errorCode === "PERMISSION_DENIED"
+      ) {
+        return { kind: "validation_error", message };
+      }
+      return { kind: "internal_error", message };
+    }
     // Status was already flipped by the atomic claim above; only stamp the
     // resolvedAt again (harmless) - no unconditional overwrite that a racing
     // reject could abuse.
@@ -316,16 +343,7 @@ export async function executeApprovedAction(
     // Revert the claim so the approval stays retryable (design: stays PENDING
     // on failure) - conditional again so nothing overwrites a concurrently
     // resolved row.
-    await prisma.approval
-      .updateMany({
-        where: {
-          id: approval.id,
-          status: "APPROVED",
-          resolvedById: args.resolvedByUserId,
-        },
-        data: { status: "PENDING", resolvedById: null, resolvedAt: null },
-      })
-      .catch(() => undefined);
+    await revertClaim();
     return { kind: "internal_error", message: "Approved action failed to execute" };
   }
 }

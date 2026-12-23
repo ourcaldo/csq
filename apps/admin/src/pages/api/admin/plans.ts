@@ -108,8 +108,14 @@ export default async function handler(
       if (!plan) {
         return res.status(404).json(apiError("NOT_FOUND", "Plan not found."));
       }
-      if (plan._count.tenants > 0) {
-        return res.status(400).json(apiError("VALIDATION_ERROR", "The plan is still assigned to tenants - reassign them first."));
+      const stashed = await prisma.tenant.count({ where: { overduePlanId: id } });
+      if (plan._count.tenants > 0 || stashed > 0) {
+        return res.status(400).json(
+          apiError(
+            "VALIDATION_ERROR",
+            "The plan is still assigned to tenants or stashed as an overdue plan - reassign them first."
+          )
+        );
       }
       await prisma.plan.delete({ where: { id } });
       await auditAdminAction({

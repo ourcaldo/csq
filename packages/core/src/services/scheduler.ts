@@ -3,8 +3,10 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import prisma from "@attcos/core/lib/db";
 import {
+  systemRaw,
   withSystemContext,
   withTenantContext,
+  withTenantTransaction,
 } from "@attcos/core/lib/tenant-context";
 import { tenantActive } from "@attcos/core/lib/tenant-status";
 import { computeCostUsd } from "@attcos/core/lib/llm-usage";
@@ -245,11 +247,13 @@ async function syncLlmPrices(): Promise<void> {
 
   const used = new Set<string>();
   const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
-  const rows = await prisma.llmUsage.findMany({
-    where: { createdAt: { gte: since } },
-    select: { model: true },
-    distinct: ["model"],
-  });
+  const rows = await withSystemContext(() =>
+    prisma.llmUsage.findMany({
+      where: { createdAt: { gte: since } },
+      select: { model: true },
+      distinct: ["model"],
+    })
+  );
   for (const r of rows) used.add(r.model);
   for (const m of [
     process.env.LLM_CHAT_MODEL,
@@ -290,16 +294,18 @@ async function syncLlmPrices(): Promise<void> {
     // were UNKNOWN, not priced differently, so filling them is not a history
     // rewrite; each row keeps its own FX snapshot (costIdr stays null when
     // the row has none). Bounded per run - the next tick continues.
-    const unpriced = await prisma.llmUsage.findMany({
-      where: { model, costUsd: null },
-      select: {
-        id: true,
-        promptTokens: true,
-        completionTokens: true,
-        fxRateIdrPerUsd: true,
-      },
-      take: 1000,
-    });
+    const unpriced = await withSystemContext(() =>
+      prisma.llmUsage.findMany({
+        where: { model, costUsd: null },
+        select: {
+          id: true,
+          promptTokens: true,
+          completionTokens: true,
+          fxRateIdrPerUsd: true,
+        },
+        take: 1000,
+      })
+    );
     for (const u of unpriced) {
       const costUsd = computeCostUsd({
         promptTokens: u.promptTokens ?? undefined,
@@ -307,15 +313,17 @@ async function syncLlmPrices(): Promise<void> {
         inputUsdPer1M,
         outputUsdPer1M,
       });
-      await prisma.llmUsage.update({
-        where: { id: u.id },
-        data: {
-          costUsd,
-          costIdr: u.fxRateIdrPerUsd
-            ? costUsd.mul(u.fxRateIdrPerUsd).toDecimalPlaces(4)
-            : null,
-        },
-      });
+      await withSystemContext(() =>
+        prisma.llmUsage.update({
+          where: { id: u.id },
+          data: {
+            costUsd,
+            costIdr: u.fxRateIdrPerUsd
+              ? costUsd.mul(u.fxRateIdrPerUsd).toDecimalPlaces(4)
+              : null,
+          },
+        })
+      );
     }
     synced += 1;
   }
@@ -462,7 +470,28 @@ export async function runBillingOverdueTick(): Promise<{
     const planId = tenant.overduePlanId;
     if (!planId) continue;
     try {
+      const planExists = await withSystemContext(async () =>
+        prisma.plan.findUnique({ where: { id: planId }, select: { id: true } })
+      );
       const changed = await withTenantContext(tenant.id, async () => {
+        if (!planExists) {
+          // The stashed plan was deleted. Clear the dangling pointer so the
+          // tenant can be assigned a valid plan instead of retrying FK errors.
+          await prisma.tenant.updateMany({
+            where: { id: tenant.id, overduePlanId: planId, planId: null },
+            data: { overduePlanId: null },
+          });
+          await logAction({
+            tenantId: tenant.id,
+            agentId: null,
+            action: "billing.overdue_restore_missing_plan",
+            entityType: "Tenant",
+            entityId: tenant.id,
+            approvalStatus: "NONE",
+            afterValue: toJsonValue({ missingPlanId: planId }),
+          });
+          return false;
+        }
         const res = await prisma.tenant.updateMany({
           where: { id: tenant.id, overduePlanId: planId, planId: null },
           data: { planId, overduePlanId: null },
@@ -556,25 +585,43 @@ async function closeIdleSessions(): Promise<void> {
     Date.now() - (AUTO_CLOSE_MIN_IDLE_MINUTES * 60 * 1000 + AUTO_CLOSE_SLACK_MS)
   );
 
-  const conversations = await withSystemContext(async () =>
-    prisma.conversation.findMany({
-      where: {
-        status: "OPEN",
-        assigneeUserId: null, // human-owned: do not auto-close
-        lastMessageAt: { lt: minCutoff },
-        tenant: {
-          status: "ACTIVE",
-          settings: { path: ["autoClose", "enabled"], equals: true },
-        },
-      },
-      orderBy: { lastMessageAt: "asc" },
-      take: 20,
+  const candidateRows = await systemRaw(
+    prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT c.id
+      FROM "Conversation" c
+      JOIN LATERAL (
+        SELECT m.direction
+        FROM "Message" m
+        WHERE m."tenantId" = c."tenantId"
+          AND m."conversationId" = c.id
+        ORDER BY m."createdAt" DESC
+        LIMIT 1
+      ) last_msg ON true
+      JOIN "Tenant" t ON t.id = c."tenantId"
+      WHERE c.status = 'OPEN'
+        AND c."assigneeUserId" IS NULL
+        AND c."lastMessageAt" < ${minCutoff}
+        AND t.status = 'ACTIVE'
+        AND (t.settings #>> '{autoClose,enabled}') = 'true'
+        AND last_msg.direction = 'OUTBOUND'
+      ORDER BY c."lastMessageAt" ASC
+      LIMIT 20
+    `
+  );
+  const conversations = await withSystemContext(async () => {
+    if (candidateRows.length === 0) return [];
+    const rows = await prisma.conversation.findMany({
+      where: { id: { in: candidateRows.map((r) => r.id) } },
       include: {
         channel: true,
         tenant: { select: { settings: true } },
       },
-    })
-  );
+    });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return candidateRows
+      .map((r) => byId.get(r.id))
+      .filter((r): r is (typeof rows)[number] => r !== undefined);
+  });
 
   let sends = 0;
   for (const conversation of conversations) {
@@ -607,19 +654,53 @@ async function closeIdleSessions(): Promise<void> {
         if (settings.lastAutoClosedMessageId === last.id) return;
 
         const markResolved = () =>
-          prisma.conversation.update({
-            where: { id: conversation.id },
-            data: {
-              // "Closed the chat" means the status too: leaves the inbox's
-              // active filter. The next inbound flips it back to OPEN
-              // (inbox.ts findOrCreateConversation).
-              status: "RESOLVED",
-              settings: {
-                ...settings,
-                sessionClosedAt: new Date().toISOString(),
-                lastAutoClosedMessageId: last.id,
+          withTenantTransaction(conversation.tenantId, async (tx) => {
+            const fresh = await tx.conversation.findFirst({
+              where: {
+                id: conversation.id,
+                tenantId: conversation.tenantId,
+                status: "OPEN",
               },
-            },
+              select: { id: true, settings: true, lastMessageAt: true },
+            });
+            if (!fresh) return false;
+            const latest = await tx.message.findFirst({
+              where: { tenantId: conversation.tenantId, conversationId: conversation.id },
+              orderBy: { createdAt: "desc" },
+              select: { id: true, direction: true, createdAt: true },
+            });
+            if (
+              !latest ||
+              latest.id !== last.id ||
+              latest.direction !== "OUTBOUND" ||
+              latest.createdAt > cutoff
+            ) {
+              return false;
+            }
+            const freshSettingsRaw = conversationSettingsSchema.safeParse(
+              fresh.settings ?? {}
+            );
+            const freshSettings = freshSettingsRaw.success ? freshSettingsRaw.data : {};
+            const updated = await tx.conversation.updateMany({
+              where: {
+                id: conversation.id,
+                tenantId: conversation.tenantId,
+                status: "OPEN",
+                lastMessageAt: fresh.lastMessageAt,
+              },
+              data: {
+                // "Closed the chat" means the status too: leaves the inbox's
+                // active filter. The next inbound flips it back to OPEN
+                // (inbox.ts findOrCreateConversation).
+                status: "RESOLVED",
+                settings: {
+                  ...freshSettings,
+                  sessionClosedAt: new Date().toISOString(),
+                  lastAutoClosedMessageId: last.id,
+                },
+              },
+            });
+            return updated.count === 1;
           });
 
         // Outside Meta's 24h customer-service window (no inbound, or the
@@ -655,7 +736,8 @@ async function closeIdleSessions(): Promise<void> {
         // two then costs one undelivered goodbye instead of a duplicate close
         // message on the next tick (the marker is what suppresses a re-close;
         // a send failure still leaves the conversation resolved for staff).
-        await markResolved();
+        const closed = await markResolved();
+        if (!closed) return;
         await sendAgentMessage({
           channel: conversation.channel,
           conversationId: conversation.id,

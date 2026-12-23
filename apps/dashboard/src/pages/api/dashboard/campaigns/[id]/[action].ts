@@ -24,6 +24,10 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<ApiResponse<CampaignRow>>
 ) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return respondError(res, "VALIDATION_ERROR", "Metode tidak didukung.");
+  }
   const session = await getAuthSession(req, res);
   if (!session) return respondError(res, "UNAUTHORIZED", "Masuk diperlukan.");
 

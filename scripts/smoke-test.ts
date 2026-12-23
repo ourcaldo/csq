@@ -5,23 +5,27 @@
 // rotation and revocation. Exits non-zero on the first failure.
 //
 // Run:
-//   npx tsx scripts/smoke-test.ts
-// Env (all optional):
-//   SMOKE_BASE     (default https://dashboard.attcos.com)
-//   SMOKE_API      (default https://csq-api.onrender.com)
-//   SMOKE_EMAIL    (default admin@tokokopi.id)
-//   SMOKE_PASSWORD (default demo1234)
-//   ADMIN_BASE     (default https://csq-admin.onrender.com)
+//   SMOKE_EMAIL=... SMOKE_PASSWORD=... npx tsx scripts/smoke-test.ts
+// Env:
+//   SMOKE_BASE     (default http://localhost:3000)
+//   SMOKE_API      (default http://localhost:3001)
+//   SMOKE_EMAIL    (required - no default account)
+//   SMOKE_PASSWORD (required - no default password)
+//   ADMIN_BASE     (default http://localhost:3002)
 //   ADMIN_EMAIL / ADMIN_PASSWORD - when BOTH are set, the admin-console
 //   section (ADM-7, PRD 16) runs: operator login, tenant list, and the
 //   suspended-tenant lockout. When unset, that section is skipped.
 import { z } from "zod";
 
-const BASE = (process.env.SMOKE_BASE ?? "https://dashboard.attcos.com").replace(/\/$/, "");
-const API = (process.env.SMOKE_API ?? "https://csq-api.onrender.com").replace(/\/$/, "");
-const ADMIN_BASE = (process.env.ADMIN_BASE ?? "https://csq-admin.onrender.com").replace(/\/$/, "");
-const EMAIL = process.env.SMOKE_EMAIL ?? "admin@tokokopi.id";
-const PASSWORD = process.env.SMOKE_PASSWORD ?? "demo1234";
+const BASE = (process.env.SMOKE_BASE ?? "http://localhost:3000").replace(/\/$/, "");
+const API = (process.env.SMOKE_API ?? "http://localhost:3001").replace(/\/$/, "");
+const ADMIN_BASE = (process.env.ADMIN_BASE ?? "http://localhost:3002").replace(/\/$/, "");
+const EMAIL = process.env.SMOKE_EMAIL;
+const PASSWORD = process.env.SMOKE_PASSWORD;
+if (!EMAIL || !PASSWORD) {
+  console.error("SMOKE_EMAIL and SMOKE_PASSWORD are required (no default credentials).");
+  process.exit(1);
+}
 
 const cookies = new Map<string, string>();
 

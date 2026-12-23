@@ -3,7 +3,7 @@ import prisma from "@attcos/core/lib/db";
 import { apiError, apiOk, type ApiResponse } from "@attcos/core/types/api";
 import { requireAdmin, auditAdminAction } from "@/lib/admin-auth";
 import { z } from "zod";
-import { withSystemContext } from "@attcos/core/lib/tenant-context";
+import { withSystemContext, withSystemTransaction } from "@attcos/core/lib/tenant-context";
 import { hashPassword } from "@attcos/core/lib/password";
 import { resolveEmailProvider } from "@attcos/core/lib/email-config";
 import { sendEmailWithProvider } from "@attcos/core/services/email";
@@ -109,17 +109,25 @@ export default async function handler(
           return res.status(404).json(apiError("NOT_FOUND", "User not found in this tenant."));
         }
         const passwordHash = await hashPassword(newPassword);
+        const changedAt = new Date();
         // Audit run-3 (admin.tenant-owner-takeover): bump the revocation
         // stamp (all outstanding sessions die) and force rotation - the
         // emailed password is a bootstrap credential that cannot outlive
-        // the owner's first login.
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            passwordHash,
-            passwordChangedAt: new Date(),
-            mustChangePassword: true,
-          },
+        // the owner's first login. Also revoke API refresh tokens so a
+        // stolen token cannot outlive the reset.
+        await withSystemTransaction(async (tx) => {
+          await tx.user.update({
+            where: { id: user.id },
+            data: {
+              passwordHash,
+              passwordChangedAt: changedAt,
+              mustChangePassword: true,
+            },
+          });
+          await tx.refreshToken.updateMany({
+            where: { userId: user.id, revokedAt: null },
+            data: { revokedAt: changedAt },
+          });
         });
         await auditAdminAction({
           adminId: admin.adminId,          email: admin.email ?? "",

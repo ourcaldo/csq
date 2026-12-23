@@ -2,6 +2,7 @@
 import type { ScenarioRunStatus } from "@prisma/client";
 import prisma from "@attcos/core/lib/db";
 import {
+  tenantRaw,
   withSystemContext,
   withTenantContext,
 } from "@attcos/core/lib/tenant-context";
@@ -46,6 +47,9 @@ import {
 
 const MAX_CONCURRENT_ADVANCES = 16;
 const MAX_NODES_PER_ADVANCE = 200; // defense vs. a malformed cyclic graph
+// A RUNNING row with no update for this long is treated as orphaned by a
+// crashed worker: fail it and release its dedup key so the trigger can retry.
+const STALE_RUNNING_MS = 15 * 60 * 1000;
 
 let activeAdvances = 0;
 
@@ -382,16 +386,29 @@ async function advanceRunInner(run: ScenarioRunWithScenario): Promise<void> {
       return;
     }
 
-    const step = await prisma.scenarioRunStep.create({
-      data: {
-        tenantId: run.tenantId,
-        runId: run.id,
-        nodeId: node.id,
-        nodeType: node.type,
-        status: "RUNNING",
-        startedAt: new Date(),
-      },
-    });
+    let step: { id: string };
+    try {
+      step = await prisma.scenarioRunStep.create({
+        data: {
+          tenantId: run.tenantId,
+          runId: run.id,
+          nodeId: node.id,
+          nodeType: node.type,
+          status: "RUNNING",
+          startedAt: new Date(),
+        },
+        select: { id: true },
+      });
+    } catch (err) {
+      console.error(`[scenario] step create failed for run ${run.id}:`, err);
+      await failRun(
+        run.id,
+        run.tenantId,
+        "Gagal membuat langkah eksekusi.",
+        run.dedupKey
+      );
+      return;
+    }
 
     try {
       // Charge the module before it executes: the work (including any LLM
@@ -406,11 +423,30 @@ async function advanceRunInner(run: ScenarioRunWithScenario): Promise<void> {
           return;
         }
         try {
-          await chargeCredits({
+          const charged = await chargeCredits({
             tenantId: run.tenantId,
             source: "SCENARIO_MODULE",
             refId: step.id,
+            limit: credits?.limit ?? null,
           });
+          if (!charged) {
+            await prisma.scenarioRunStep
+              .update({
+                where: { id: step.id },
+                data: {
+                  status: "FAILED",
+                  error: "Kredit AI bulan ini habis.",
+                  completedAt: new Date(),
+                },
+              })
+              .catch(() => undefined);
+            await failRun(
+              run.id,
+              run.tenantId,
+              "Kredit AI bulan ini habis di paket tenant."
+            );
+            return;
+          }
           creditsRemaining -= 1;
         } catch (err) {
           // M12: fail-open, mirroring the credit check above - a transient
@@ -505,9 +541,22 @@ function scrubNodeError(err: unknown): string {
   return "Node gagal dijalankan.";
 }
 
-async function failRun(runId: string, tenantId: string, message: string): Promise<void> {
+async function failRun(
+  runId: string,
+  tenantId: string,
+  message: string,
+  releaseDedupKey?: string
+): Promise<void> {
   await prisma.scenarioRun
-    .update({ where: { id: runId }, data: { status: "FAILED" } })
+    .update({
+      where: { id: runId },
+      data: {
+        status: "FAILED",
+        ...(releaseDedupKey !== undefined
+          ? { dedupKey: `${releaseDedupKey}:failed:${runId}` }
+          : {}),
+      },
+    })
     .catch(() => undefined);
   await logAction({
     tenantId,
@@ -1003,6 +1052,39 @@ export function interpolate(body: string, context: RunContext): string {
 // passed (Wait nodes) and deferred-at-cap runs (resumeAt=now). Bounded: each
 // resumed run goes through scheduleAdvance, which respects the concurrency cap.
 export async function resumePausedRuns(): Promise<void> {
+  const staleCutoff = new Date(Date.now() - STALE_RUNNING_MS);
+  const stale = await withSystemContext(async () =>
+    prisma.scenarioRun.findMany({
+      where: { status: "RUNNING", updatedAt: { lt: staleCutoff } },
+      select: { id: true, tenantId: true, dedupKey: true },
+      take: 50,
+    })
+  );
+  for (const run of stale) {
+    await withTenantContext(run.tenantId, async () => {
+      const changed = await prisma.scenarioRun.updateMany({
+        where: { id: run.id, status: "RUNNING", updatedAt: { lt: staleCutoff } },
+        data: {
+          status: "FAILED",
+          dedupKey: `${run.dedupKey}:stale:${run.id}`,
+        },
+      });
+      if (changed.count !== 1) return;
+      await prisma.scenarioRunStep.updateMany({
+        where: { runId: run.id, status: "RUNNING" },
+        data: { status: "FAILED", error: "Proses terhenti sebelum selesai.", completedAt: new Date() },
+      });
+      await logAction({
+        tenantId: run.tenantId,
+        agentId: null,
+        action: "scenario.run_stale_failed",
+        entityType: "ScenarioRun",
+        entityId: run.id,
+        approvalStatus: "NONE",
+        afterValue: { reason: "stale_running_recovered" },
+      }).catch(() => undefined);
+    });
+  }
   const due = await withSystemContext(async () =>
     prisma.scenarioRun.findMany({
       where: { status: "WAITING", resumeAt: { lte: new Date() } },
@@ -1170,34 +1252,49 @@ async function fireForSilentConversations(
   if (!(await tenantActive(scenario.tenantId))) return;
   await withTenantContext(scenario.tenantId, async () => {
     const cutoff = new Date(Date.now() - afterMinutes * 60 * 1000);
-    const candidates = await prisma.conversation.findMany({
+    const prefix = `noreply:${dateKey}:`;
+    const candidates = await tenantRaw(
+      scenario.tenantId,
+      prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT c.id
+        FROM "Conversation" c
+        JOIN LATERAL (
+          SELECT m.direction
+          FROM "Message" m
+          WHERE m."tenantId" = ${scenario.tenantId}
+            AND m."conversationId" = c.id
+          ORDER BY m."createdAt" DESC
+          LIMIT 1
+        ) last_msg ON true
+        WHERE c."tenantId" = ${scenario.tenantId}
+          AND c.status = 'OPEN'
+          AND c."lastMessageAt" <= ${cutoff}
+          AND c."channelId" IN (
+            SELECT ch.id FROM "Channel" ch
+            WHERE ch."tenantId" = ${scenario.tenantId} AND ch.status = 'CONNECTED'
+          )
+          AND last_msg.direction = 'OUTBOUND'
+          AND NOT EXISTS (
+            SELECT 1 FROM "ScenarioRun" r
+            WHERE r."scenarioId" = ${scenario.id}
+              AND r."dedupKey" = ${prefix} || c.id
+          )
+        ORDER BY c."lastMessageAt" ASC
+        LIMIT ${SCHEDULE_TARGET_CAP}
+      `
+    );
+    if (candidates.length === 0) return;
+    const convRows = await prisma.conversation.findMany({
       where: {
         tenantId: scenario.tenantId,
-        status: "OPEN",
-        channel: { status: "CONNECTED" },
-        lastMessageAt: { lte: cutoff },
+        id: { in: candidates.map((c) => c.id) },
       },
       include: { contact: true },
-      orderBy: { lastMessageAt: "asc" },
-      take: SCHEDULE_TARGET_CAP,
     });
-    if (candidates.length === 0) return;
-
-    const prefix = `noreply:${dateKey}:`;
-    const todays = await prisma.scenarioRun.findMany({
-      where: { scenarioId: scenario.id, dedupKey: { startsWith: prefix } },
-      select: { dedupKey: true },
-    });
-    const nudged = new Set(todays.map((r) => r.dedupKey.slice(prefix.length)));
-
-    for (const conv of candidates) {
-      if (nudged.has(conv.id)) continue;
-      const last = await prisma.message.findFirst({
-        where: { tenantId: scenario.tenantId, conversationId: conv.id },
-        orderBy: { createdAt: "desc" },
-        select: { direction: true },
-      });
-      if (!last || last.direction !== "OUTBOUND") continue;
+    const byId = new Map(convRows.map((c) => [c.id, c]));
+    for (const candidate of candidates) {
+      const conv = byId.get(candidate.id);
+      if (!conv) continue;
       const runId = await createRunOnce(scenario, conv.id, `${prefix}${conv.id}`, {
         customer_name: conv.contact?.name ?? "",
         customer_phone: conv.customerPhone,

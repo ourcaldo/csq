@@ -182,7 +182,13 @@ export default async function handler(
     }
 
     const asset = await prisma.mediaAsset.create({
-      data: { tenantId, mimeType, byteSize: bytes.length, data: bytes },
+      data: {
+        tenantId,
+        mimeType,
+        byteSize: bytes.length,
+        isPublic: true,
+        data: bytes,
+      },
     });
 
     // Phase 7: media serving lives in apps/api - the public URL must point at

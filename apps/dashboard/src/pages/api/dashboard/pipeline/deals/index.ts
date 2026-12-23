@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { visibleChannelIds } from "@attcos/core/lib/channel-access";
 import prisma from "@attcos/core/lib/db";
 import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
 import { withTenantContext } from "@attcos/core/lib/tenant-context";
@@ -52,7 +53,11 @@ export default async function handler(
 
   return withTenantContext(tenantId, async () => {
     if (req.method === "GET") {
+      if (!requirePermission(session, "pipeline.lihat")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses pipeline.");
+      }
       const { page, pageSize } = paginate(req.query);
+      const visible = await visibleChannelIds(session);
       const result = await listDealsForKanban({
         tenantId,
         stageId: strQuery(req.query, "stage"),
@@ -62,6 +67,7 @@ export default async function handler(
         to: strQuery(req.query, "to"),
         page,
         pageSize,
+        visibleChannelIds: visible,
       });
 
       // Unread badges: one grouped count over the page's conversations, using

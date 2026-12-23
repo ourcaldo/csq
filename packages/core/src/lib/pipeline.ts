@@ -107,8 +107,17 @@ export async function setConversationStage(args: {
   movedByUserId?: string;
   movedByAgentId?: string;
   reason?: string;
+  visibleChannelIds?: string[] | null;
 }): Promise<{ dealId: string; stageId: string }> {
-  const { tenantId, conversationId, stageName, movedByUserId, movedByAgentId, reason } = args;
+  const {
+    tenantId,
+    conversationId,
+    stageName,
+    movedByUserId,
+    movedByAgentId,
+    reason,
+    visibleChannelIds,
+  } = args;
   const pipeline = await findStageByName(tenantId, stageName);
   const stage = pipeline.stages.find(
     (s) => s.name.toLowerCase() === stageName.trim().toLowerCase()
@@ -117,7 +126,11 @@ export async function setConversationStage(args: {
   if (!stage) throw new HttpError("NOT_FOUND", "Tahap tidak ditemukan.");
 
   const conversation = await prisma.conversation.findFirst({
-    where: { id: conversationId, tenantId },
+    where: {
+      id: conversationId,
+      tenantId,
+      ...(visibleChannelIds != null ? { channelId: { in: visibleChannelIds } } : {}),
+    },
     select: { id: true, contactId: true },
   });
   if (!conversation) {
@@ -248,12 +261,19 @@ export async function setDealValue(args: {
   conversationId: string;
   value: number;
   movedByUserId?: string;
+  visibleChannelIds?: string[] | null;
 }): Promise<{ dealId: string; value: number }> {
   if (!Number.isInteger(args.value) || args.value < 0 || args.value > 1_000_000_000_000) {
     throw new HttpError("VALIDATION_ERROR", "Nilai deal tidak valid.");
   }
   const conversation = await prisma.conversation.findFirst({
-    where: { id: args.conversationId, tenantId: args.tenantId },
+    where: {
+      id: args.conversationId,
+      tenantId: args.tenantId,
+      ...(args.visibleChannelIds != null
+        ? { channelId: { in: args.visibleChannelIds } }
+        : {}),
+    },
     select: { id: true, contactId: true },
   });
   if (!conversation) {
@@ -320,16 +340,30 @@ export async function listDealsForKanban(args: {
   to?: string;
   page: number;
   pageSize: number;
+  visibleChannelIds?: string[] | null;
 }): Promise<{
   items: DealWithRelations[];
   total: number;
   page: number;
   pageSize: number;
 }> {
-  const { tenantId, stageId, assigneeUserId, tagId, from, to, page, pageSize } = args;
+  const {
+    tenantId,
+    stageId,
+    assigneeUserId,
+    tagId,
+    from,
+    to,
+    page,
+    pageSize,
+    visibleChannelIds,
+  } = args;
   const where: Prisma.DealWhereInput = { tenantId };
   const conversationWhere: Prisma.ConversationWhereInput = {};
   if (stageId) where.stageId = stageId;
+  if (visibleChannelIds != null) {
+    conversationWhere.channelId = { in: visibleChannelIds };
+  }
   if (assigneeUserId) {
     conversationWhere.assigneeUserId = assigneeUserId;
   }
@@ -344,7 +378,7 @@ export async function listDealsForKanban(args: {
       ...(to ? { lte: new Date(to) } : {}),
     };
   }
-  if (assigneeUserId || tagId || from || to) {
+  if (visibleChannelIds != null || assigneeUserId || tagId || from || to) {
     where.conversation = conversationWhere;
   }
 

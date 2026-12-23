@@ -4,6 +4,7 @@
 import ExcelJS from "exceljs";
 import { Readable } from "stream";
 import { z } from "zod";
+import { assertZipWithinLimits } from "@attcos/core/lib/zip-preflight";
 
 // Excel/CSV ingestion service (PRD §8.2). One module per integration; server-only.
 // Reads .xlsx/.xls via exceljs.xlsx.load and .csv via exceljs.csv.read, detects
@@ -79,6 +80,7 @@ export async function parseFile(buffer: Buffer, filename: string): Promise<Parse
   if (lower.endsWith(".csv")) {
     await wb.csv.read(Readable.from(buffer));
   } else {
+    assertZipWithinLimits(buffer);
     await wb.xlsx.read(Readable.from(buffer));
   }
 

@@ -57,8 +57,6 @@ type ChatPanelProps = {
   channels: { id: string; label: string; provider: "CLOUD_API" | "BAILEYS"; phoneNumber: string | null }[];
   aiActive: boolean; // an AI agent is assigned (not handed to a human)
   humanTakenOver: boolean; // a human staff member has taken over
-  /** Origin that serves /api/media (the api service in the monorepo split). */
-  mediaBase: string;
   /** Mobile back-to-list action. */
   onBack?: () => void;
   /** Mobile open-contact-details action (opens the slide-over drawer). */
@@ -143,7 +141,6 @@ function MessageContent({
 function MessageBubble({
   m,
   readByAgent,
-  mediaBase,
   customerInitial,
   avatarUrl,
   myUserId,
@@ -152,7 +149,6 @@ function MessageBubble({
 }: {
   m: Message;
   readByAgent: boolean;
-  mediaBase: string;
   customerInitial: string;
   avatarUrl: string | null;
   // Current session user - a staff reply shows its author's name only to
@@ -208,9 +204,9 @@ function MessageBubble({
             {m.mediaId && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={`${mediaBase}/api/media/${m.mediaId}`}
+                src={`/api/dashboard/media/${m.mediaId}`}
                 alt="Gambar pelanggan"
-                onClick={() => onZoom(`${mediaBase}/api/media/${m.mediaId}`)}
+                onClick={() => onZoom(`/api/dashboard/media/${m.mediaId}`)}
                 className="mb-1 max-h-64 w-full cursor-zoom-in rounded-md object-cover"
               />
             )}
@@ -294,7 +290,7 @@ function MessageBubble({
                 the real image with the caption below in the same bubble. */}
             {m.mediaId && m.filename && (
               <a
-                href={`${mediaBase}/api/media/${m.mediaId}`}
+                href={`/api/dashboard/media/${m.mediaId}`}
                 target="_blank"
                 rel="noreferrer"
                 className="mb-1 flex items-center gap-2 rounded-md bg-slate-900/5 px-2.5 py-2 hover:bg-slate-900/10"
@@ -308,9 +304,9 @@ function MessageBubble({
             {m.mediaId && !m.filename && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={`${mediaBase}/api/media/${m.mediaId}`}
+                src={`/api/dashboard/media/${m.mediaId}`}
                 alt="Gambar"
-                onClick={() => onZoom(`${mediaBase}/api/media/${m.mediaId}`)}
+                onClick={() => onZoom(`/api/dashboard/media/${m.mediaId}`)}
                 className="mb-1 max-h-64 w-full cursor-zoom-in rounded-md object-cover"
               />
             )}
@@ -361,7 +357,7 @@ function TypingIndicator({ label }: { label: string }) {
   );
 }
 
-export function ChatPanel({ conversationId, customerName, customerPhone, channelLabel, channelNumber, avatarUrl, conversationChannelId, replyChannelOverride, channels, aiActive, humanTakenOver, mediaBase, onBack, onOpenDetails, onRead }: ChatPanelProps) {
+export function ChatPanel({ conversationId, customerName, customerPhone, channelLabel, channelNumber, avatarUrl, conversationChannelId, replyChannelOverride, channels, aiActive, humanTakenOver, onBack, onOpenDetails, onRead }: ChatPanelProps) {
   const { data: session } = useSession();
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -889,7 +885,6 @@ export function ChatPanel({ conversationId, customerName, customerPhone, channel
               {showDate && <DateSeparator iso={m.createdAt} />}
               <MessageBubble
                 m={m}
-                mediaBase={mediaBase}
                 customerInitial={customerInitial}
                 avatarUrl={avatarUrl}
                 myUserId={session?.user?.id ?? null}

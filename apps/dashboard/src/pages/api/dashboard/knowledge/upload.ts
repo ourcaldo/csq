@@ -103,6 +103,7 @@ export default async function handler(
         groupId: randomUUID(),
         sourceName: filename,
         mimeType: mime,
+        sourceByteSize: bytes.length,
       },
     });
     await logHuman({

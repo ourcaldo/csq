@@ -40,6 +40,9 @@ export default async function handler(
 
   return withTenantContext(tenantId, async () => {
     if (req.method === "GET") {
+      if (!requirePermission(session, "template.lihat")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses template.");
+      }
       const [items, metaTargets] = await Promise.all([
         listTemplates(tenantId),
         listMetaTemplateTargets(tenantId),

@@ -5,11 +5,17 @@ import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
 // Plan.mediaBytesLimit (NULL = unlimited; Free = 500 MB). Called from the
 // dashboard upload routes before storing bytes.
 export async function getMediaBytesUsed(tenantId: string): Promise<number> {
-  const sum = await prisma.mediaAsset.aggregate({
-    where: { tenantId },
-    _sum: { byteSize: true },
-  });
-  return sum._sum.byteSize ?? 0;
+  const [media, knowledge] = await Promise.all([
+    prisma.mediaAsset.aggregate({
+      where: { tenantId },
+      _sum: { byteSize: true },
+    }),
+    prisma.knowledge.aggregate({
+      where: { tenantId },
+      _sum: { sourceByteSize: true },
+    }),
+  ]);
+  return (media._sum.byteSize ?? 0) + (knowledge._sum.sourceByteSize ?? 0);
 }
 
 export async function checkMediaQuota(

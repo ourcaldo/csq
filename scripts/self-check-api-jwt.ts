@@ -18,6 +18,7 @@ async function main(): Promise<void> {
     userId: "u1",
     tenantId: "t1",
     role: "OWNER",
+    passwordChangedAt: "2026-12-23T00:00:00.000Z",
   });
   const verified = await verifyAccessToken(token);
   checks.push([
@@ -25,7 +26,8 @@ async function main(): Promise<void> {
     !!verified &&
       verified.userId === "u1" &&
       verified.tenantId === "t1" &&
-      verified.role === "OWNER",
+      verified.role === "OWNER" &&
+      verified.passwordChangedAt === "2026-12-23T00:00:00.000Z",
   ]);
   checks.push([
     "tampered token rejected",

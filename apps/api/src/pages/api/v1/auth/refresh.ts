@@ -102,6 +102,7 @@ export default async function handler(
       userId: user.id,
       tenantId: user.tenantId,
       role: user.isOwner ? "OWNER" : "STAFF",
+      passwordChangedAt: user.passwordChangedAt?.toISOString() ?? null,
     });
     reset(`api-refresh:${user.id}`);
     return res.status(200).json(

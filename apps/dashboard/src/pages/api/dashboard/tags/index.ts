@@ -21,6 +21,9 @@ export default async function handler(
 
   return withTenantContext(tenantId, async () => {
     if (req.method === "GET") {
+      if (!requirePermission(session, "tag.lihat")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses tag.");
+      }
       const { skip, take, page, pageSize } = paginate(req.query);
       const [items, total] = await Promise.all([
         prisma.tag.findMany({ where: { tenantId }, skip, take, orderBy: { name: "asc" } }),

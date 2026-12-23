@@ -196,7 +196,15 @@ export default async function handler(
         );
       }
       const asset = await prisma.mediaAsset.create({
-        data: { tenantId, mimeType, byteSize: bytes.length, data: bytes },
+        data: {
+          tenantId,
+          mimeType,
+          byteSize: bytes.length,
+          // Cloud API needs a public link for outbound media; Baileys sends
+          // the bytes in-process and keeps the asset private.
+          isPublic: conv.channel.provider === "CLOUD_API",
+          data: bytes,
+        },
       });
       const message = await sendHumanReply({
         conversationId: id,

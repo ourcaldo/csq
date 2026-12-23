@@ -30,12 +30,29 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const who: Array<{ current_user: string }> = await prisma.$queryRaw<
-    Array<{ current_user: string }>
-  >`SELECT current_user`;
-  if (who[0]?.current_user === "neondb_owner") {
+  const who = await prisma.$queryRaw<
+    Array<{
+      current_user: string;
+      rolsuper: boolean;
+      rolbypassrls: boolean;
+      tenant_owner: string | null;
+    }>
+  >`SELECT current_user,
+           r.rolsuper,
+           r.rolbypassrls,
+           (SELECT tableowner FROM pg_tables
+            WHERE schemaname = 'public' AND tablename = 'Tenant') AS tenant_owner
+    FROM pg_roles r
+    WHERE r.rolname = current_user`;
+  const role = who[0];
+  if (
+    !role ||
+    role.rolsuper ||
+    role.rolbypassrls ||
+    role.tenant_owner === role.current_user
+  ) {
     console.error(
-      "[rls] DATABASE_URL is the table owner; the owner bypasses RLS. Point it at the csq_app role."
+      "[rls] DATABASE_URL uses a superuser, bypassrls, or table-owner role; RLS is bypassed. Point it at csq_app."
     );
     process.exit(1);
   }

@@ -169,10 +169,18 @@ docker push ghcr.io/yourorg/attcos-nginx:latest`}</CodeBlock>
               <p>
                 Instalasi bersih tidak menyertakan tenant demo: owner
                 mendaftarkan toko sendiri di <span className="font-mono-data text-[13px]">/register</span>.
-                Untuk pratinjau dengan tenant demo Toko Kopi Nusantara:
+                Untuk pratinjau dengan tenant demo Toko Kopi Nusantara, isi
+                password sekali pakai lewat environment:
               </p>
               <CodeBlock>{`cd docker
-docker compose --env-file ../.env.production exec -T app npx prisma db seed --schema packages/core/prisma/schema.prisma`}</CodeBlock>
+docker compose --env-file ../.env.production exec -T \\
+  -e ALLOW_DEMO_SEED=true \\
+  -e DEMO_OWNER_PASSWORD='ganti-dengan-password-kuat' \\
+  app npx prisma db seed --schema packages/core/prisma/schema.prisma`}</CodeBlock>
+              <p>
+                Akun demo wajib mengganti password saat login pertama. Jangan
+                jalankan seed demo di workspace produksi yang berisi data asli.
+              </p>
             </Section>
           </div>
         </div>

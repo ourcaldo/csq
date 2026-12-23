@@ -85,7 +85,11 @@ export default async function handler(
     const channelScope = visible ? { channelId: { in: visible } } : {};
 
     if (req.method === "GET") {
+      if (!requirePermission(session, "inbox.lihat")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses percakapan.");
+      }
       const { skip, take, page, pageSize } = paginate(req.query);
+      const canSeeInternal = requirePermission(session, "inbox.catatan");
       const statusKey = strQuery(req.query, "status");
       const status = statusKey ? STATUS_BY_KEY[statusKey] : undefined;
       const assignedAgentId = strQuery(req.query, "assignedAgentId");
@@ -107,6 +111,11 @@ export default async function handler(
         toDate.setUTCHours(23, 59, 59, 999);
       }
 
+      const channelIdFilter = channelId
+        ? visible
+          ? { in: visible.filter((id) => id === channelId) }
+          : channelId
+        : undefined;
       const where: Prisma.ConversationWhereInput = {
         tenantId,
         ...channelScope,
@@ -122,7 +131,7 @@ export default async function handler(
             }
           : {}),
         ...(tagId ? { tags: { some: { tagId } } } : {}),
-        ...(channelId ? { channelId } : {}),
+        ...(channelIdFilter !== undefined ? { channelId: channelIdFilter } : {}),
         ...(roleId ? { assignee: { is: { roleId } } } : {}),
         ...(stageId ? { deal: { is: { stageId } } } : {}),
         ...(fromDate || toDate
@@ -156,7 +165,12 @@ export default async function handler(
             assignee: { select: { id: true, name: true, email: true, isOwner: true } },
             tags: { include: { tag: true } },
             deal: { include: { stage: true } },
-            messages: { take: 1, orderBy: { createdAt: "desc" }, select: { body: true, senderType: true, kind: true } },
+            messages: {
+              take: 1,
+              orderBy: { createdAt: "desc" },
+              where: canSeeInternal ? undefined : { isInternal: false },
+              select: { body: true, senderType: true, kind: true },
+            },
           },
           orderBy: { lastMessageAt: "desc" },
         }),

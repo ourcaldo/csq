@@ -56,10 +56,15 @@ export default async function handler(
     }
 
     if (req.method === "GET") {
+      if (!requirePermission(session, "inbox.lihat")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses percakapan.");
+      }
       const { pageSize } = paginate(req.query);
+      const canSeeInternal = requirePermission(session, "inbox.catatan");
       const where: Prisma.MessageWhereInput = {
         tenantId,
         conversationId: id,
+        ...(canSeeInternal ? {} : { isInternal: false }),
       };
       const [rows, total] = await Promise.all([
         // The chat panel always wants the LATEST slice of the thread. It used

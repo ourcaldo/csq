@@ -69,13 +69,22 @@ export default async function handler(
     const scope = visible ? { channelId: { in: visible } } : {};
 
     if (req.method === "GET") {
+      if (!requirePermission(session, "inbox.lihat")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses percakapan.");
+      }
       const { skip, take } = paginate(req.query);
+      const canSeeInternal = requirePermission(session, "inbox.catatan");
       const conv = await prisma.conversation.findFirst({
         where: { id, tenantId, ...scope },
         include: {
           ...DETAIL_INCLUDE,
           // Newest last (asc by time) for chat-panel rendering.
-          messages: { orderBy: { createdAt: "asc" }, skip, take },
+          messages: {
+            orderBy: { createdAt: "asc" },
+            skip,
+            take,
+            where: canSeeInternal ? undefined : { isInternal: false },
+          },
         },
       });
       if (!conv) return respondError(res, "NOT_FOUND", "Percakapan tidak ditemukan.");

@@ -10,6 +10,7 @@ import {
   savePlatformEmailProvider,
   clearPlatformEmailProvider,
   maskEmailProvider,
+  assertPublicSmtpHost,
 } from "@attcos/core/lib/email-config";
 
 // Platform email provider (owner request 2026-11-10): the admin console's
@@ -65,6 +66,15 @@ export default async function handler(
       const stored = emailProviderSchema.safeParse({ ...parsed.data, password });
       if (!stored.success) {
         return res.status(400).json(apiError("VALIDATION_ERROR", stored.error.message));
+      }
+      if (stored.data.type === "SMTP") {
+        try {
+          await assertPublicSmtpHost(stored.data.host);
+        } catch (err) {
+          return res.status(400).json(
+            apiError("VALIDATION_ERROR", err instanceof Error ? err.message : "Invalid SMTP host.")
+          );
+        }
       }
       await savePlatformEmailProvider(stored.data);
       await auditAdminAction({

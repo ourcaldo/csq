@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import type { ToolDefinition, ToolResult } from "@attcos/core/types/tools";
 import { resolveScopedPhone } from "@attcos/core/tools/scope";
+import { normalizePhone } from "@attcos/core/lib/contacts";
 
 // customer.* tools. customer.read and customer.update are both allowed by
 // default without approval: capturing identity the customer volunteered
@@ -104,8 +105,8 @@ const customerUpdate: ToolDefinition<CustomerUpdateParams> = {
   defaultPermission: { allowed: true, requiresApproval: false },
   async handler(ctx): Promise<ToolResult> {
     const p = ctx.params;
-    const phone = resolveScopedPhone(ctx, p.phone);
-    if (!phone) {
+    const scopedPhone = resolveScopedPhone(ctx, p.phone);
+    if (!scopedPhone) {
       // D2: a model-supplied phone must never redirect a write to another
       // customer's record. Audited so the attempt is visible to the owner.
       await ctx.audit({
@@ -119,6 +120,20 @@ const customerUpdate: ToolDefinition<CustomerUpdateParams> = {
         error: "Hanya bisa mengubah data pelanggan percakapan ini.",
         errorCode: "PERMISSION_DENIED",
       };
+    }
+    // LID identities stay as-is; phone numbers are normalized so arbitrary
+    // formula-like strings cannot enter the Contact table.
+    let phone = scopedPhone;
+    if (!phone.includes("@")) {
+      try {
+        phone = normalizePhone(phone);
+      } catch {
+        return {
+          success: false,
+          error: "Nomor WhatsApp tidak valid.",
+          errorCode: "VALIDATION_ERROR",
+        };
+      }
     }
     const before = await ctx.prisma.contact.findFirst({
       where: { tenantId: ctx.tenantId, phone },

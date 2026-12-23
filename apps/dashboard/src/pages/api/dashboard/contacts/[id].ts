@@ -23,6 +23,9 @@ export default async function handler(
     }
 
     if (req.method === "GET") {
+      if (!requirePermission(session, "kontak.lihat")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses kontak.");
+      }
       const contact = await prisma.contact.findFirst({ where: { id, tenantId } });
       if (!contact) return respondError(res, "NOT_FOUND", "Kontak tidak ditemukan.");
       return res.status(200).json(apiOk(contact));

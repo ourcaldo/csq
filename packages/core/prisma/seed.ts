@@ -14,6 +14,15 @@ import { AKSES_PENUH_KEYS, ADMIN_CHAT_KEYS } from "../src/lib/permissions-catalo
 // a WhatsApp channel. Exported so prisma/reset-demo.ts can reuse it after
 // wiping the demo tenant.
 export async function seedDemo(): Promise<void> {
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "true") {
+    throw new Error(
+      "Demo seed refused in production. Set ALLOW_DEMO_SEED=true and DEMO_OWNER_PASSWORD for a preview tenant."
+    );
+  }
+  const demoPassword = process.env.DEMO_OWNER_PASSWORD;
+  if (!demoPassword || demoPassword.length < 8) {
+    throw new Error("DEMO_OWNER_PASSWORD (minimum 8 characters) is required to seed the demo tenant.");
+  }
   // COR-7 (PRD 16): the Basic catalog row, seeded/upserted so a fresh
   // database is reproducible (PRD 14's tier table).
   await prisma.plan.upsert({
@@ -40,7 +49,7 @@ export async function seedDemo(): Promise<void> {
     },
   });
 
-  const passwordHash = await hashPassword("demo1234");
+  const passwordHash = await hashPassword(demoPassword);
   // PRD 29: isOwner replaces the old role enum; the two system roles are
   // seeded per tenant (mirrors provision-tenant.ts / migration).
   const aksesPenuh = await prisma.role.upsert({
@@ -75,6 +84,8 @@ export async function seedDemo(): Promise<void> {
       passwordHash,
       isOwner: true,
       tenantId: tenant.id,
+      mustChangePassword: true,
+      passwordChangedAt: new Date(),
     },
   });
   void aksesPenuh;

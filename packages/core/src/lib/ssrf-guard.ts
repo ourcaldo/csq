@@ -15,6 +15,7 @@
 // Agent with a custom lookup/dispatcher; that is the proper future fix.
 import dns from "node:dns/promises";
 import net from "node:net";
+import { isBlockedIp } from "@attcos/core/lib/ip-guard";
 
 // Suffix allowlist: fixed provider infrastructure, HSTS-pinned, attacker
 // never controls its DNS. Entries match the host itself or any subdomain.
@@ -28,30 +29,6 @@ const PROVIDER_HOSTS = [
 export function isProviderHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
   return PROVIDER_HOSTS.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
-}
-
-function isBlockedIp(ip: string): boolean {
-  if (net.isIPv6(ip)) {
-    const lower = ip.toLowerCase();
-    return (
-      lower === "::1" ||
-      lower.startsWith("fe80") || // link-local
-      lower.startsWith("fc") ||
-      lower.startsWith("fd") || // unique local
-      lower.startsWith("ff") // multicast
-    );
-  }
-  if (!net.isIPv4(ip)) return true; // unparseable = blocked
-  const [a, b] = ip.split(".").map(Number);
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 169 && b === 254) || // link-local incl. cloud metadata
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    a >= 224 // multicast/reserved
-  );
 }
 
 // Resolve a hostname to all of its addresses. Literal IPs and allowlisted

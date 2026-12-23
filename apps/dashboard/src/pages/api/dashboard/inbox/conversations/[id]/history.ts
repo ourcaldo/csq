@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getAuthSession } from "@attcos/core/lib/auth";
+import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
 import { visibleChannelIds } from "@attcos/core/lib/channel-access";
 import prisma from "@attcos/core/lib/db";
 import { requireTenant, respondError } from "@attcos/core/lib/queries";
@@ -44,6 +44,9 @@ export default async function handler(
   }
   const session = await getAuthSession(req, res);
   if (!session) return respondError(res, "UNAUTHORIZED", "Masuk diperlukan.");
+  if (!requirePermission(session, "inbox.lihat")) {
+    return respondError(res, "PERMISSION_DENIED", "Tidak punya akses percakapan.");
+  }
   const tenantId = requireTenant(session);
 
   return withTenantContext(tenantId, async () => {

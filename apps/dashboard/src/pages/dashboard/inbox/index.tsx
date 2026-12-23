@@ -76,11 +76,10 @@ type RoleOption = { id: string; name: string };
 type AgentOption = { id: string; name: string; status: string };
 type PipelineStageOption = { id: string; name: string };
 
-type InboxPageProps = {
-  apiMediaBase: string;
-};
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export default function InboxPage({ apiMediaBase }: InboxPageProps) {
+export default function InboxPage() {
   const router = useRouter();
   const { data: session } = useSession();
   const myUserId = session?.user?.id ?? null;
@@ -110,12 +109,12 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
   // once, on mount.
   useEffect(() => {
     const c = router.query.c;
-    if (typeof c === "string" && c) {
+    if (typeof c === "string" && UUID_RE.test(c)) {
       setSelectedId(c);
       // Deep links must mark the conversation read too - the in-list click
       // path does this via onSelect, this path bypassed it and the bell
       // badge stayed lit after opening from a notification.
-      void apiSend(`/api/dashboard/inbox/conversations/${c}`, "POST")
+      void apiSend(`/api/dashboard/inbox/conversations/${encodeURIComponent(c)}`, "POST")
         .then(() => {
           refresh();
           // PRD 30: clear this conversation from the bell feed.
@@ -362,7 +361,6 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
             channels={channels}
             aiActive={!selected.assignee && !!selected.assignedAgent}
             humanTakenOver={!!selected.assignee}
-            mediaBase={apiMediaBase}
             onBack={() => {
               setSelectedId(null);
               setDetailsOpen(false);
@@ -649,13 +647,5 @@ export default function InboxPage({ apiMediaBase }: InboxPageProps) {
 }
 
 export const getServerSideProps: GetServerSideProps = withAuth<Record<string, unknown>>(
-  async (ctx) => {
-    // Outbound campaign images live on the api service; the chat renders
-    // them from its origin (same fallback pattern as the campaigns page).
-    const apiBase = (process.env.API_URL ?? "").replace(/\/$/, "");
-    const fallback = (
-      process.env.NEXTAUTH_URL ?? `https://${ctx.req.headers.host}`
-    ).replace(/\/$/, "");
-    return { props: { apiMediaBase: apiBase || fallback } };
-  }
+  async () => ({ props: {} })
 );

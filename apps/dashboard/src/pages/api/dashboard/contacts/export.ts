@@ -57,7 +57,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const lines = rows.map((c) =>
       [
         esc(c.name),
-        c.phone,
+        esc(c.phone),
         esc(c.email),
         esc(c.notes),
         esc(c.categories.map((x) => x.category.name).join("; ")),
@@ -68,6 +68,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const csv = [header, ...lines].join("\r\n");
 
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
     res.setHeader(
       "Content-Disposition",
       `attachment; filename="kontak-${new Date().toISOString().slice(0, 10)}.csv"`

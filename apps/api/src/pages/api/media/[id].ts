@@ -4,11 +4,10 @@ import { withSystemContext } from "@attcos/core/lib/tenant-context";
 import { checkRateLimit } from "@attcos/core/lib/rate-limit";
 import { clientIp } from "@attcos/core/lib/client-ip";
 
-// Public media serving (plan 3.2.1). UNAUTHENTICATED by design: Meta's Cloud
-// API fetcher must reach the image over HTTPS, so this route carries the same
-// trust level as any hosted marketing image - the unguessable UUID id is the
-// access control, rows are immutable, and the bytes are tenant promo imagery.
-// Long immutable cache because ids never change content.
+// Public media serving (plan 3.2.1). UNAUTHENTICATED by design for assets
+// explicitly marked public (campaign images and Cloud API outbound media) so
+// Meta's fetcher can reach them over HTTPS. Private inbound media, avatars,
+// and logos stay behind the authenticated dashboard media route.
 
 export default async function handler(
   req: NextApiRequest,
@@ -32,7 +31,7 @@ export default async function handler(
   const asset = await withSystemContext(async () =>
     prisma.mediaAsset.findUnique({ where: { id } })
   );
-  if (!asset) {
+  if (!asset || !asset.isPublic) {
     res.status(404).send("Not Found");
     return;
   }

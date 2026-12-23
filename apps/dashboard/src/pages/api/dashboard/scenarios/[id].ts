@@ -50,6 +50,9 @@ export default async function handler(
     }
 
     if (req.method === "GET") {
+      if (!requirePermission(session, "skenario.lihat")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses skenario.");
+      }
       return res.status(200).json(apiOk(existing));
     }
 

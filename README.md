@@ -32,7 +32,8 @@ cp apps/dashboard/.env.production.example .env.production
 
 Edit `.env.production` and fill in:
 
-- **`POSTGRES_PASSWORD`** — a strong password (also update it in `DATABASE_URL` and `DATABASE_URL_UNPOOLED`).
+- **`POSTGRES_PASSWORD`** — a strong password for the owner role (also update it in `DATABASE_URL_UNPOOLED`).
+- **`CSQ_APP_PASSWORD`** — the password for the non-owner `csq_app` runtime role (also update it in `DATABASE_URL`).
 - **`NEXTAUTH_URL`** — your domain, e.g. `https://umkm.example.com`.
 - **`NEXTAUTH_SECRET`** — generate with `openssl rand -base64 32`.
 - **`CERT_DOMAIN`** — the same domain, e.g. `umkm.example.com`.
@@ -45,12 +46,14 @@ Edit `.env.production` and fill in:
 #### Database: self-hosted or managed — choose one
 
 - **Mode A — self-hosted (default).** Keep `POSTGRES_*` and the compose
-  `postgres` service; `DATABASE_URL` points at `postgres:5432` on the compose
-  network. Nothing else to do.
+  `postgres` service; `DATABASE_URL` connects as `csq_app` on `postgres:5432`,
+  and `DATABASE_URL_UNPOOLED` connects as the owner role only for migrations.
+  The first database init creates `csq_app` from `CSQ_APP_PASSWORD`.
 - **Mode B — managed Postgres (Neon, or any provider with pgvector).** Set
-  `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct — used by
-  `prisma migrate deploy`) to the managed endpoints. The compose `postgres`
-  service is unused in this mode and may be removed from the stack
+  `DATABASE_URL` (pooled, `csq_app`) and `DATABASE_URL_UNPOOLED` (direct owner
+  role, used by `prisma migrate deploy`) to the managed endpoints. Create the
+  `csq_app` role and password before starting the services. The compose
+  `postgres` service is unused in this mode and may be removed from the stack
   (`docker compose up app nginx certbot`). Do not run the local `postgres`
   service against the same database.
 
@@ -107,11 +110,14 @@ Schedule it with cron and copy the dumps off the host.
 
 ### 6. Demo tenant (optional)
 
-A clean production install does NOT seed the demo tenant — owners register their own stores at `/register`. To seed the demo tenant (Toko Kopi Nusantara) for a preview:
+A clean production install does NOT seed the demo tenant - owners register their own stores at `/register`. To seed the demo tenant (Toko Kopi Nusantara) for a preview, set a one-time password and explicitly allow the seed:
 
 ```bash
 cd docker
-docker compose --env-file ../.env.production exec -T app npx prisma db seed --schema packages/core/prisma/schema.prisma
+docker compose --env-file ../.env.production exec -T \
+  -e ALLOW_DEMO_SEED=true \
+  -e DEMO_OWNER_PASSWORD='replace-with-a-strong-password' \
+  app npx prisma db seed --schema packages/core/prisma/schema.prisma
 ```
 
-Demo login: `admin@tokokopi.id` / `demo1234` (check `packages/core/prisma/seed.ts` for the current credentials).
+Demo login: `admin@tokokopi.id` with the `DEMO_OWNER_PASSWORD` you supplied. The account is forced to change that password at first login. Do not run the demo seed on a production workspace with real customer data.

@@ -1,5 +1,6 @@
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
+import { assertZipWithinLimits } from "@attcos/core/lib/zip-preflight";
 
 // FEA-1 (PRD 16): server-side text extraction for uploaded knowledge
 // documents. One module for the whole document-parsing integration: PDF via
@@ -27,6 +28,7 @@ export async function extractDocumentText(input: {
       await parser.destroy().catch(() => undefined);
     }
   } else if (input.mime === MIME_DOCX) {
+    assertZipWithinLimits(input.bytes);
     const result = await mammoth.extractRawText({ buffer: input.bytes });
     raw = result.value;
   } else {
@@ -39,6 +41,9 @@ export async function extractDocumentText(input: {
     .trim();
   if (!text) {
     throw new Error("Dokumen tidak berisi teks yang bisa dibaca.");
+  }
+  if (text.length > 2_000_000) {
+    throw new Error("Teks dokumen terlalu panjang untuk diproses.");
   }
   return text;
 }

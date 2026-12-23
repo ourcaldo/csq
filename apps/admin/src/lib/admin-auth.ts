@@ -99,7 +99,12 @@ export const adminAuthOptions: NextAuthOptions = {
             targetId: admin.email,
             afterValue: { ip },
           });
-          return { id: admin.id, email: admin.email, name: admin.name };
+          return {
+            id: admin.id,
+            email: admin.email,
+            name: admin.name,
+            passwordChangedAt: admin.passwordChangedAt?.toISOString() ?? null,
+          };
         });
       },
     }),
@@ -108,12 +113,14 @@ export const adminAuthOptions: NextAuthOptions = {
     async jwt({ token, user }) {
       if (user && user.id) {
         token.adminId = user.id;
+        token.passwordChangedAt = user.passwordChangedAt ?? null;
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.adminId;
+        session.user.passwordChangedAt = token.passwordChangedAt ?? null;
       }
       return session;
     },
@@ -138,7 +145,12 @@ export function withAdminAuth<P extends Record<string, unknown> = Record<string,
 ): GetServerSideProps<P & AdminSessionProp> {
   return async (ctx: GetServerSidePropsContext) => {
     const session = await getServerSession(ctx.req, ctx.res, adminAuthOptions);
-    if (!session) {
+    if (!session || !session.user?.id) {
+      return {
+        redirect: { destination: "/login", permanent: false },
+      };
+    }
+    if (!(await adminPasswordStampValid(session.user.id, session.user.passwordChangedAt))) {
       return {
         redirect: { destination: "/login", permanent: false },
       };
@@ -194,6 +206,20 @@ export async function auditAdminAction(input: {
     });
 }
 
+async function adminPasswordStampValid(
+  adminId: string,
+  tokenStamp: string | null | undefined
+): Promise<boolean> {
+  const admin = await withSystemContext(async () =>
+    prisma.adminUser.findUnique({
+      where: { id: adminId },
+      select: { passwordChangedAt: true },
+    })
+  );
+  if (!admin) return false;
+  return (tokenStamp ?? null) === (admin.passwordChangedAt?.toISOString() ?? null);
+}
+
 // Shared BFF boilerplate: authenticate the operator or reject.
 export type AdminGuarded = { adminId: string; email: string };
 export async function requireAdmin(
@@ -209,15 +235,18 @@ export async function requireAdmin(
   // Re-validate the principal per request (audit run-1,
   // admin-delete-no-session-revocation): the JWT realm is stateless, so a
   // deleted operator's cookie would otherwise stay valid until expiry. One
-  // query per admin request - the same price the tenant realm pays for its
-  // suspended-tenant re-check.
+  // query per admin request also checks the password revocation stamp.
   const admin = await withSystemContext(async () =>
     prisma.adminUser.findUnique({
       where: { id: session.user.id },
-      select: { id: true, email: true },
+      select: { id: true, email: true, passwordChangedAt: true },
     })
   );
-  if (!admin) {
+  if (
+    !admin ||
+    (session.user.passwordChangedAt ?? null) !==
+      (admin.passwordChangedAt?.toISOString() ?? null)
+  ) {
     res.setHeader("WWW-Authenticate", "Bearer");
     res.status(401).json(apiError("UNAUTHORIZED", "Admin login required."));
     return null;

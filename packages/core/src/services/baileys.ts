@@ -527,12 +527,73 @@ export function badSessionIsFatal(strikes: number): boolean {
 // was silently dropped and every inbound was skipped as "empty body". Baileys'
 // utilities handle the proto object and ephemeral/view-once wrapping
 // correctly. No `as` casts - normalizeMessageContent returns any.
+const WHATSAPP_MEDIA_HOST_SUFFIXES = ["whatsapp.net", "fbcdn.net"];
+
+function isAllowedWhatsAppMediaUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:") return false;
+    const host = url.hostname.toLowerCase();
+    return WHATSAPP_MEDIA_HOST_SUFFIXES.some(
+      (suffix) => host === suffix || host.endsWith(`.${suffix}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedDirectPath(raw: string): boolean {
+  return raw.startsWith("/") && !raw.includes("..") && !raw.includes("\\") && !raw.includes("://");
+}
+
+function isAllowedImageSource(image: { url?: string; directPath?: string }): boolean {
+  const hasUrl = typeof image.url === "string" && image.url.length > 0;
+  const hasPath = typeof image.directPath === "string" && image.directPath.length > 0;
+  if (!hasUrl && !hasPath) return false;
+  if (hasUrl && !isAllowedWhatsAppMediaUrl(image.url ?? "")) return false;
+  if (hasPath && !isAllowedDirectPath(image.directPath ?? "")) return false;
+  return true;
+}
+
+async function readStreamCapped(
+  stream: AsyncIterable<Buffer | Uint8Array | string> & {
+    destroy?: (err?: Error) => void;
+  },
+  maxBytes: number,
+  timeoutMs: number
+): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  const timer = setTimeout(() => {
+    stream.destroy?.(new Error("Image download timed out"));
+  }, timeoutMs);
+  try {
+    for await (const chunk of stream) {
+      const buf = typeof chunk === "string" ? Buffer.from(chunk) : Buffer.from(chunk);
+      total += buf.length;
+      if (total > maxBytes) {
+        stream.destroy?.(new Error("Image exceeds size limit"));
+        throw new Error("Image exceeds size limit");
+      }
+      chunks.push(buf);
+    }
+    return Buffer.concat(chunks);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function extractContent(
   message: proto.IMessage | null | undefined
 ): {
   body: string;
   kind: InboundKind;
-  image?: { mimeType: string; fileLength: number };
+  image?: {
+    mimeType: string;
+    fileLength: number;
+    url?: string;
+    directPath?: string;
+  };
 } {
   const content = normalizeMessageContent(message);
   if (!content) return { body: "", kind: "other" };
@@ -547,12 +608,20 @@ function extractContent(
   if (content.imageMessage) {
     const caption = content.imageMessage.caption;
     const fileLength = Number(content.imageMessage.fileLength ?? 0);
+    const url =
+      typeof content.imageMessage.url === "string" ? content.imageMessage.url : undefined;
+    const directPath =
+      typeof content.imageMessage.directPath === "string"
+        ? content.imageMessage.directPath
+        : undefined;
     return {
       body: typeof caption === "string" ? caption : "",
       kind: typeof caption === "string" && caption.length > 0 ? "text" : "media",
       image: {
         mimeType: content.imageMessage.mimetype ?? "image/jpeg",
         fileLength,
+        ...(url ? { url } : {}),
+        ...(directPath ? { directPath } : {}),
       },
     };
   }
@@ -1052,10 +1121,15 @@ async function connectBaileysChannelInner(
               console.log(
                 `[baileys:${channel.id}] inbound image over 10 MB - stored as placeholder`
               );
+            } else if (!isAllowedImageSource(content.image)) {
+              console.log(
+                `[baileys:${channel.id}] inbound image source rejected by media host policy`
+              );
             } else {
               try {
-                const bytes = await downloadMediaMessage(m, "buffer", {});
-                if (bytes && bytes.length > 0 && bytes.length <= maxBytes) {
+                const stream = await downloadMediaMessage(m, "stream", {});
+                const bytes = await readStreamCapped(stream, maxBytes, 30_000);
+                if (bytes.length > 0) {
                   media = { bytes, mimeType: content.image.mimeType };
                 }
               } catch (err) {

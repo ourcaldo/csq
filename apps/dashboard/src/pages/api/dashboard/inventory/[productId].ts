@@ -28,6 +28,9 @@ export default async function handler(
     }
 
     if (req.method === "GET") {
+      if (!requirePermission(session, "inventaris.lihat")) {
+        return respondError(res, "PERMISSION_DENIED", "Tidak punya akses inventaris.");
+      }
       const snapshots = await prisma.inventorySnapshot.findMany({
         where: { tenantId, productId },
         orderBy: { updatedAt: "desc" },

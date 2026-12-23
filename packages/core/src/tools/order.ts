@@ -465,7 +465,13 @@ const orderCancel: ToolDefinition<OrderCancelParams> = {
     const p = ctx.params;
     const result = await withTenantTransaction(ctx.tenantId, async (tx) => {
       const order = await tx.order.findFirst({
-        where: { tenantId: ctx.tenantId, id: p.orderId },
+        where: {
+          tenantId: ctx.tenantId,
+          id: p.orderId,
+          ...(ctx.conversationId && ctx.customerPhone
+            ? { customerPhone: ctx.customerPhone }
+            : {}),
+        },
         include: { items: true },
       });
       if (!order) {
@@ -561,30 +567,65 @@ const orderRefund: ToolDefinition<OrderRefundParams> = {
   defaultPermission: { allowed: false, requiresApproval: true },
   async handler(ctx): Promise<ToolResult> {
     const p = ctx.params;
-    const order = await ctx.prisma.order.findFirst({
-      where: { tenantId: ctx.tenantId, id: p.orderId },
+    const result = await withTenantTransaction(ctx.tenantId, async (tx) => {
+      // Lock the order row so concurrent approvals cannot both pass the
+      // cumulative cap check.
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${p.orderId} AND "tenantId" = ${ctx.tenantId} FOR UPDATE`;
+      const order = await tx.order.findFirst({
+        where: {
+          tenantId: ctx.tenantId,
+          id: p.orderId,
+          ...(ctx.conversationId && ctx.customerPhone
+            ? { customerPhone: ctx.customerPhone }
+            : {}),
+        },
+      });
+      if (!order) {
+        return { ok: false as const, error: "Order not found", errorCode: "NOT_FOUND" as const };
+      }
+      if (order.status === "CANCELLED") {
+        return {
+          ok: false as const,
+          error: "Order is cancelled",
+          errorCode: "VALIDATION_ERROR" as const,
+        };
+      }
+      const requested = p.amount !== undefined
+        ? new Prisma.Decimal(p.amount)
+        : order.totalAmount;
+      const existing = await tx.refund.aggregate({
+        where: {
+          tenantId: ctx.tenantId,
+          orderId: order.id,
+          status: { in: ["PENDING", "APPROVED"] },
+        },
+        _sum: { amount: true },
+      });
+      const already = existing._sum.amount ?? new Prisma.Decimal(0);
+      if (already.plus(requested).greaterThan(order.totalAmount)) {
+        return {
+          ok: false as const,
+          error: "Refund total exceeds the order total",
+          errorCode: "VALIDATION_ERROR" as const,
+        };
+      }
+      const refund = await tx.refund.create({
+        data: {
+          tenantId: ctx.tenantId,
+          orderId: order.id,
+          amount: requested,
+          reason: p.reason ?? null,
+          status: "APPROVED",
+          createdByAgentId: ctx.agentId,
+          resolvedAt: new Date(),
+        },
+      });
+      return { ok: true as const, order, refund };
     });
-    if (!order) {
-      return { success: false, error: "Order not found", errorCode: "NOT_FOUND" };
+    if (!result.ok) {
+      return { success: false, error: result.error, errorCode: result.errorCode };
     }
-    if (p.amount !== undefined && p.amount > order.totalAmount.toNumber()) {
-      return {
-        success: false,
-        error: "Refund amount exceeds the order total",
-        errorCode: "VALIDATION_ERROR",
-      };
-    }
-    const refund = await ctx.prisma.refund.create({
-      data: {
-        tenantId: ctx.tenantId,
-        orderId: order.id,
-        amount: p.amount ?? order.totalAmount,
-        reason: p.reason ?? null,
-        status: "APPROVED",
-        createdByAgentId: ctx.agentId,
-        resolvedAt: new Date(),
-      },
-    });
+    const { order, refund } = result;
     await ctx.audit({
       action: "order.refund",
       entityType: "refund",
@@ -619,11 +660,27 @@ const orderRefund: ToolDefinition<OrderRefundParams> = {
   }> {
     const before = await prisma.order.findFirst({
       where: { tenantId, id: params.orderId },
-      include: { items: { include: { product: true } } },
+      include: {
+        items: { include: { product: true } },
+        refunds: { where: { status: { in: ["PENDING", "APPROVED"] } } },
+      },
     });
+    const existingRefunds = before?.refunds.reduce(
+      (sum, refund) => sum.plus(refund.amount),
+      new Prisma.Decimal(0)
+    );
+    const remaining = before
+      ? before.totalAmount.minus(existingRefunds ?? new Prisma.Decimal(0))
+      : null;
     const amount = params.amount ?? before?.totalAmount.toString() ?? null;
     return {
-      proposedBefore: before ? serializeOrder(before) : {},
+      proposedBefore: before
+        ? {
+            ...serializeOrder(before),
+            existingRefunds: (existingRefunds ?? new Prisma.Decimal(0)).toString(),
+            remainingRefundable: (remaining ?? new Prisma.Decimal(0)).toString(),
+          }
+        : {},
       proposedAfter: {
         orderId: params.orderId,
         amount,

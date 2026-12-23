@@ -4,6 +4,7 @@ import { z } from "zod";
 import prisma from "@attcos/core/lib/db";
 import { requireApiAuth } from "@attcos/core/lib/api-auth";
 import { hasPermission } from "@attcos/core/lib/permissions-catalog";
+import { composeChannelIdsForUser } from "@attcos/core/lib/channel-access";
 import { assignRequestId } from "@attcos/core/lib/request-id";
 import { checkRateLimit } from "@attcos/core/lib/rate-limit";
 import { withTenantContext } from "@attcos/core/lib/tenant-context";
@@ -175,6 +176,14 @@ export default async function handler(
         .status(409)
         .json(apiError("NO_CONNECTED_CHANNEL", "The channel is not connected"));
     }
+    if (auth.kind === "JWT_USER") {
+      const compose = await composeChannelIdsForUser(auth.tenantId, auth.userId);
+      if (compose !== null && !compose.includes(channel.id)) {
+        return res
+          .status(403)
+          .json(apiError("PERMISSION_DENIED", "Channel is outside the caller's compose grants"));
+      }
+    }
 
     // M5: on a duplicate key, return the first attempt's row state - never
     // enqueue (or fetch media) a second time. Polls like the first caller so
@@ -237,6 +246,9 @@ export default async function handler(
             tenantId: auth.tenantId,
             mimeType: fetched.mimeType,
             byteSize: fetched.bytes.length,
+            // Cloud API fetches outbound media by public link; Baileys sends
+            // bytes in-process, so only Cloud API assets need public access.
+            isPublic: channel.provider === "CLOUD_API",
             data: fetched.bytes,
           },
         });

@@ -171,6 +171,21 @@ export default async function handler(
     if (channelId && !existing) {
       return respondError(res, "NOT_FOUND", "Channel tidak ditemukan.");
     }
+    // PRD 34: pairing an existing disconnected Baileys channel returns a live
+    // QR/code secret and is a KELOLA action even when the caller holds the
+    // role-level saluran.ubah permission.
+    if (
+      provider === "BAILEYS" &&
+      existing &&
+      existing.status !== "CONNECTED" &&
+      !(await canManageChannel(session, existing.id))
+    ) {
+      return respondError(
+        res,
+        "PERMISSION_DENIED",
+        "Tidak punya izin KELOLA untuk menautkan ulang saluran ini."
+      );
+    }
 
     // Embedded Signup retry safety: a lost response followed by a retry must
     // return the already-connected same-tenant channel instead of trying to

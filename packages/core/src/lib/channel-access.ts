@@ -90,6 +90,21 @@ export async function visibleChannelIdsForUser(
   tenantId: string,
   userId: string
 ): Promise<string[] | null> {
+  return grantedChannelIdsForUser(tenantId, userId, "canView");
+}
+
+export async function composeChannelIdsForUser(
+  tenantId: string,
+  userId: string
+): Promise<string[] | null> {
+  return grantedChannelIdsForUser(tenantId, userId, "canCompose");
+}
+
+async function grantedChannelIdsForUser(
+  tenantId: string,
+  userId: string,
+  flag: ChannelFlag
+): Promise<string[] | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { isOwner: true, roleId: true, role: { select: { name: true, isSystem: true } } },
@@ -100,7 +115,11 @@ export async function visibleChannelIdsForUser(
   const rows = await prisma.channelAccess.findMany({
     where: {
       tenantId,
-      canView: true,
+      ...(flag === "canView"
+        ? { canView: true }
+        : flag === "canCompose"
+          ? { canCompose: true }
+          : { canManage: true }),
       OR: [
         { principal: "USER", principalId: userId },
         ...(user.roleId ? [{ principal: "ROLE" as const, principalId: user.roleId }] : []),

@@ -40,6 +40,9 @@ import {
 
 const FIRE_CAMPAIGNS_PER_TICK = 5;
 const CLOSE_RUNS_PER_TICK = 20;
+// A SENDING row older than this is treated as abandoned by a crashed worker
+// and recovered; live sends keep their lease.
+const STALE_SENDING_MS = 10 * 60 * 1000;
 // Safety net, never a silent drop: a fire whose audience exceeds this creates
 // a truncated run plus an audit row. UMKM contact lists sit far below it.
 const MAX_RECIPIENTS_PER_FIRE = 5000;
@@ -63,13 +66,17 @@ function gapMs(campaign: { delaySeconds: number; delayMaxSeconds: number | null 
 }
 
 export async function processCampaigns(): Promise<void> {
-  // COR-1 (PRD 16): a SENDING row at tick start is from a crashed tick (the
-  // lock serializes ticks; a live tick never leaves one behind). Reset it so
-  // delivery resumes; the atomic claim below prevents any concurrent claim.
+  // Recover only stale SENDING rows. A live loop in another worker holds a
+  // fresh lease; resetting every SENDING row would let two workers send the
+  // same recipient twice.
+  const staleBefore = new Date(Date.now() - STALE_SENDING_MS);
   await withSystemContext(async () =>
     prisma.campaignMessage.updateMany({
-      where: { status: "SENDING" },
-      data: { status: "PENDING" },
+      where: {
+        status: "SENDING",
+        OR: [{ claimedAt: null }, { claimedAt: { lt: staleBefore } }],
+      },
+      data: { status: "PENDING", claimedAt: null },
     })
   );
   await fireDueCampaigns();
@@ -361,7 +368,7 @@ async function deliverOne(
   // affects zero rows, another tick instance already owns this row.
   const claimed = await prisma.campaignMessage.updateMany({
     where: { id: row.id, status: "PENDING" },
-    data: { status: "SENDING" },
+    data: { status: "SENDING", claimedAt: new Date() },
   });
   if (claimed.count !== 1) return;
 
@@ -386,6 +393,27 @@ async function deliverOne(
   // itself is audited once at fire time (campaign.paused_*), not per row.
   if (campaign.status === "PAUSED") {
     await mark(row.id, "SKIPPED", "campaign_paused");
+    return;
+  }
+
+  // Re-check the plan for every recipient: a downgrade during a long-paced run
+  // must stop the remaining deliveries, not only the next run.
+  const entitlements = await getTenantEntitlements(row.tenantId);
+  if (!entitlements.features.includes("campaigns")) {
+    await prisma.campaign.update({
+      where: { id: campaign.id },
+      data: { status: "PAUSED" },
+    });
+    await logAction({
+      tenantId: row.tenantId,
+      agentId: null,
+      action: "campaign.paused_plan",
+      entityType: "Campaign",
+      entityId: campaign.id,
+      approvalStatus: "NONE",
+      afterValue: { reason: "Fitur kampanye tidak aktif di paket tenant (deliver-time)." },
+    });
+    await mark(row.id, "SKIPPED", "campaign_plan_disabled");
     return;
   }
 
@@ -528,6 +556,7 @@ async function mark(
       status,
       reason: reason ?? null,
       waMessageId: waMessageId ?? null,
+      claimedAt: null,
       ...(status === "SENT" ? { sentAt: new Date() } : {}),
     },
   });

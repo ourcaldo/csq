@@ -71,6 +71,12 @@ export async function requireApiAuth(req: NextApiRequest): Promise<ApiAuth | nul
       if (await tenantSuspended(jwt.tenantId)) return null;
       const realm = await loadUserRealm(jwt.userId);
       if (!realm || realm.tenantId !== jwt.tenantId) return null;
+      if (
+        realm.mustChangePassword ||
+        (jwt.passwordChangedAt ?? null) !== realm.passwordChangedAt
+      ) {
+        return null;
+      }
       return {
         kind: "JWT_USER",
         userId: jwt.userId,

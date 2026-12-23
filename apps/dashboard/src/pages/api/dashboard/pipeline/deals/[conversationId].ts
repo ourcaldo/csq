@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { visibleChannelIds } from "@attcos/core/lib/channel-access";
 import { requireFeatureApi } from "@attcos/core/lib/feature-guard";
 import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import { requireTenant, respondError, strQuery, HttpError } from "@attcos/core/lib/queries";
@@ -49,6 +50,7 @@ export default async function handler(
       return respondError(res, "VALIDATION_ERROR", parsed.error.message);
     }
     const { stage, value, reason } = parsed.data;
+    const visible = await visibleChannelIds(session);
 
     try {
       let result: Result | null = null;
@@ -59,6 +61,7 @@ export default async function handler(
           stageName: stage,
           movedByUserId: session.user.id,
           reason,
+          visibleChannelIds: visible,
         });
         result = { dealId: moved.dealId, stageId: moved.stageId };
       }
@@ -68,6 +71,7 @@ export default async function handler(
           conversationId,
           value,
           movedByUserId: session.user.id,
+          visibleChannelIds: visible,
         });
         result = {
           dealId: valued.dealId,

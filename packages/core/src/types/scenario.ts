@@ -230,8 +230,8 @@ export const scenarioEdgeSchema = z.object({
 export type ScenarioEdge = z.infer<typeof scenarioEdgeSchema>;
 
 export const scenarioGraphSchema = z.object({
-  nodes: z.array(scenarioNodeSchema),
-  edges: z.array(scenarioEdgeSchema),
+  nodes: z.array(scenarioNodeSchema).max(200),
+  edges: z.array(scenarioEdgeSchema).max(400),
 });
 export type ScenarioGraph = z.infer<typeof scenarioGraphSchema>;
 

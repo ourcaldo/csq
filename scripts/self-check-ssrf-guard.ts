@@ -26,6 +26,10 @@ async function main(): Promise<void> {
   results.push(await rejects("link-local metadata", "http://169.254.169.254/latest/meta-data/"));
   results.push(await rejects("multicast", "http://224.0.0.1/x"));
   results.push(await rejects("loopback v6", "http://[::1]/x"));
+  results.push(await rejects("unspecified v6", "http://[::]/x"));
+  results.push(await rejects("ipv4-mapped loopback v6", "http://[::ffff:127.0.0.1]/x"));
+  results.push(await rejects("ipv4-mapped metadata v6", "http://[::ffff:169.254.169.254]/x"));
+  results.push(await rejects("ipv4-mapped hex v6", "http://[::ffff:7f00:1]/x"));
   results.push(await rejects("non-http scheme", "file:///etc/passwd"));
   results.push(await rejects("ftp scheme", "ftp://example.com/x"));
 

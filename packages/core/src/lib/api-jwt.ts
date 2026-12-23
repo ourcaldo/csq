@@ -14,6 +14,7 @@ const claimsSchema = z.object({
   tid: z.string(),
   role: z.string(),
   typ: z.literal("access"),
+  pca: z.string().nullable().optional(),
 });
 
 function key(): Uint8Array {
@@ -26,8 +27,14 @@ export async function signAccessToken(input: {
   userId: string;
   tenantId: string;
   role: string;
+  passwordChangedAt: string | null;
 }): Promise<string> {
-  return new SignJWT({ tid: input.tenantId, role: input.role, typ: "access" })
+  return new SignJWT({
+    tid: input.tenantId,
+    role: input.role,
+    typ: "access",
+    pca: input.passwordChangedAt,
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(input.userId)
     .setIssuedAt()
@@ -37,7 +44,12 @@ export async function signAccessToken(input: {
 
 export async function verifyAccessToken(
   token: string
-): Promise<{ userId: string; tenantId: string; role: string } | null> {
+): Promise<{
+  userId: string;
+  tenantId: string;
+  role: string;
+  passwordChangedAt: string | null;
+} | null> {
   if (!process.env.API_JWT_SECRET) return null;
   try {
     const { payload } = await jwtVerify(token, key(), {
@@ -49,6 +61,7 @@ export async function verifyAccessToken(
           userId: parsed.data.sub,
           tenantId: parsed.data.tid,
           role: parsed.data.role,
+          passwordChangedAt: parsed.data.pca ?? null,
         }
       : null;
   } catch {

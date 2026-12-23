@@ -1,4 +1,5 @@
 import { z } from "zod";
+import net from "node:net";
 import nodemailer from "nodemailer";
 import {
   emailProviderSchema,
@@ -70,16 +71,19 @@ function smtpSignature(config: Extract<EmailProviderConfig, { type: "SMTP" }>): 
 }
 
 function smtpTransporter(
-  config: Extract<EmailProviderConfig, { type: "SMTP" }>
+  config: Extract<EmailProviderConfig, { type: "SMTP" }>,
+  pinnedIp: string
 ): nodemailer.Transporter {
-  const key = smtpSignature(config);
+  const key = `${smtpSignature(config)}|${pinnedIp}`;
   const cached = transporters.get(key);
   if (cached) return cached;
   if (transporters.size >= MAX_TRANSPORTERS) transporters.clear();
+  const servername = net.isIP(config.host) ? undefined : config.host;
   const transporter = nodemailer.createTransport({
-    host: config.host,
+    host: pinnedIp,
     port: config.port,
     secure: config.secure,
+    ...(servername ? { tls: { servername } } : {}),
     auth: config.username ? { user: config.username, pass: config.password } : undefined,
   });
   transporters.set(key, transporter);
@@ -93,8 +97,10 @@ async function sendViaSmtp(
   // Audit run-2 (smtp-ssrf-transport-time): validate at the SINK, not just at
   // the dashboard save route - covers platform (admin-set) configs,
   // pre-remediation stored rows, and the save-vs-dial DNS rebinding window.
-  await assertPublicSmtpHost(config.host);
-  const info = await smtpTransporter(config).sendMail({
+  // Pin the validated IP into the connection so nodemailer cannot re-resolve
+  // the hostname to a different (internal) address.
+  const pinnedIp = await assertPublicSmtpHost(config.host);
+  const info = await smtpTransporter(config, pinnedIp).sendMail({
     from: config.from,
     to: input.to,
     subject: input.subject,

@@ -23,6 +23,8 @@ export function validateScenarioGraph(
   if (nodes.length === 0) {
     return { errors: ["Graph kosong - tambahkan minimal satu node."], warnings };
   }
+  if (nodes.length > 200) errors.push("Graph maksimal 200 node.");
+  if (edges.length > 400) errors.push("Graph maksimal 400 edge.");
 
   const byId = new Map<string, ScenarioNode>();
   for (const n of nodes) {
@@ -58,7 +60,13 @@ export function validateScenarioGraph(
   if (!hasEnd) errors.push("Tidak ada node End - setiap cabang harus berakhir di End.");
 
   // Outgoing edges per node.
-  const outEdges = (id: string) => edges.filter((e) => e.source === id);
+  const outBySource = new Map<string, typeof edges>();
+  for (const edge of edges) {
+    const list = outBySource.get(edge.source);
+    if (list) list.push(edge);
+    else outBySource.set(edge.source, [edge]);
+  }
+  const outEdges = (id: string) => outBySource.get(id) ?? [];
   for (const n of nodes) {
     const outs = outEdges(n.id);
     if (n.type === "end") {
@@ -155,27 +163,54 @@ export function validateScenarioGraph(
   // (window closed). Warn at build time so the owner knows. This is heuristic -
   // the real check is at send time against the customer's last inbound timestamp.
   if (opts.cloudApi && trigger) {
-    const sendWarned = new Set<string>();
-    function walk(id: string, accWaitMs: number): void {
+    const reachable = new Set<string>();
+    const stack = [trigger.id];
+    while (stack.length > 0) {
+      const id = stack.pop();
+      if (!id || reachable.has(id)) continue;
+      reachable.add(id);
+      for (const edge of outEdges(id)) {
+        if (byId.has(edge.target)) stack.push(edge.target);
+      }
+    }
+    const indegree = new Map<string, number>();
+    for (const id of reachable) indegree.set(id, 0);
+    for (const id of reachable) {
+      for (const edge of outEdges(id)) {
+        if (reachable.has(edge.target)) {
+          indegree.set(edge.target, (indegree.get(edge.target) ?? 0) + 1);
+        }
+      }
+    }
+    const maxWait = new Map<string, number>();
+    maxWait.set(trigger.id, 0);
+    const queue: string[] = [];
+    for (const [id, degree] of indegree) {
+      if (degree === 0) queue.push(id);
+    }
+    while (queue.length > 0) {
+      const id = queue.shift();
+      if (!id) continue;
       const node = byId.get(id);
-      if (!node) return;
-      let wait = accWaitMs;
+      if (!node) continue;
+      let wait = maxWait.get(id) ?? 0;
       if (node.type === "wait") wait += node.data.durationMs;
       if (
         (node.type === "send" || node.type === "ai") &&
-        wait >= CLOUD_API_WINDOW_MS &&
-        !sendWarned.has(id)
+        wait >= CLOUD_API_WINDOW_MS
       ) {
-        sendWarned.add(id);
         warnings.push(
           `Node ${node.type === "send" ? "Kirim Pesan" : "Pesan AI"} (${id}) mungkin melewati jendela 24 jam Cloud API dan akan dilewati saat runtime.`
         );
       }
-      for (const e of outEdges(id)) {
-        if (byId.has(e.target)) walk(e.target, wait);
+      for (const edge of outEdges(id)) {
+        if (!reachable.has(edge.target)) continue;
+        maxWait.set(edge.target, Math.max(maxWait.get(edge.target) ?? 0, wait));
+        const next = (indegree.get(edge.target) ?? 1) - 1;
+        indegree.set(edge.target, next);
+        if (next === 0) queue.push(edge.target);
       }
     }
-    walk(trigger.id, 0);
   }
 
   // Scheduled-blast window warning (Cloud API only): an ON_SCHEDULE scenario

@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { Prisma } from "@prisma/client";
 import { getAuthSession, requirePermission } from "@attcos/core/lib/auth";
+import { visibleChannelIds } from "@attcos/core/lib/channel-access";
 import prisma from "@attcos/core/lib/db";
 import { paginate, requireTenant, respondError, strQuery } from "@attcos/core/lib/queries";
 import { withTenantContext } from "@attcos/core/lib/tenant-context";
@@ -63,7 +64,7 @@ export default async function handler(
           ? { createdAt: { ...(gte ? { gte } : {}), ...(lte ? { lte } : {}) } }
           : {}),
       };
-      const [items, total] = await Promise.all([
+      const [rows, total] = await Promise.all([
         prisma.auditLog.findMany({
           where,
           skip,
@@ -73,6 +74,20 @@ export default async function handler(
         }),
         prisma.auditLog.count({ where }),
       ]);
+      // Audit payloads can contain cross-channel customer data and module
+      // content (knowledge, agent instructions, memory). Only unrestricted
+      // owner/Akses Penuh callers get the raw before/after payloads; everyone
+      // else receives metadata only.
+      const visible = await visibleChannelIds(session);
+      const fullPayloadAccess = session.user.isOwner || visible === null;
+      const items: AuditLogItem[] = fullPayloadAccess
+        ? rows
+        : rows.map((row) => ({
+            ...row,
+            beforeValue: null,
+            afterValue: null,
+            customerPhone: null,
+          }));
       return res.status(200).json(apiOk({ items, total, page, pageSize }));
     }
 
