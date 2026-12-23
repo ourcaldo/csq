@@ -476,7 +476,10 @@ connectors, website chat / Telegram / Messenger channels (future only).
      pastel/nude blocks for status tags ("stop using pill color"). Do not
      put status in a box at all (owner correction 2026-12-23: "just use the
      text Terbuka, not fucking use the box again"): render status as plain
-     text, no border, no background, no badge. No generic AI dashboard slop
+     text, no border, no background, no badge. No decorative colored dots
+     or squares next to counts or labels (owner correction 2026-12-23:
+     "stop making anything so random, follow the system"): use plain text
+     with the existing type and slate palette. No generic AI dashboard slop
      (stat-card strips, soft pill badges, repeated loud actions,
      card-inside-card).
 - Windows dev machines; deployment target is Linux VPS via Docker Compose + Nginx +
