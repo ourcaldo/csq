@@ -467,11 +467,11 @@
   }
 
   function rowHtml(t) {
-    return '<tr class="cursor-pointer transition-colors ' + (detailId === t.id ? "bg-green-50/50" : "hover:bg-slate-50/80") + '" data-ticket-id="' + esc(t.id) + '" onclick="openDrawer(\'' + esc(t.id) + '\')">' +
+    return '<tr class="transition-colors ' + (detailId === t.id ? "bg-green-50/50" : "hover:bg-slate-50/80") + '">' +
       '<td class="min-w-[250px] px-5 py-4 align-top">' +
         '<div class="flex flex-wrap items-center gap-2">' +
           '<span class="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-slate-500">#' + esc(t.id.toUpperCase()) + '</span>' +
-          '<button type="button" data-action="detail" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" class="text-left text-[13px] font-semibold leading-5 text-slate-900 transition hover:text-green-700">' + esc(t.subject) + '</button>' +
+          '<span class="text-[13px] font-semibold leading-5 text-slate-900">' + esc(t.subject) + '</span>' +
         '</div>' +
         '<p class="mt-1 font-mono text-[11px] tabular-nums text-slate-500">' + (t.contactPhone ? "+" + esc(t.contactPhone) : "-") + '</p>' +
       '</td>' +
@@ -487,14 +487,14 @@
   }
 
   function mobileCardHtml(t) {
-    return '<article class="cursor-pointer p-4 transition-colors ' + (detailId === t.id ? "bg-green-50/50" : "hover:bg-slate-50/80") + '" data-ticket-id="' + esc(t.id) + '" onclick="openDrawer(\'' + esc(t.id) + '\')">' +
+    return '<article class="p-4 transition-colors ' + (detailId === t.id ? "bg-green-50/50" : "hover:bg-slate-50/80") + '">' +
       '<div class="flex items-start justify-between gap-3">' +
         '<div class="min-w-0">' +
           '<div class="flex flex-wrap items-center gap-2">' +
             '<span class="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-slate-500">#' + esc(t.id.toUpperCase()) + '</span>' +
             '<span class="text-[11px] text-slate-400 tnum">' + esc(formatDate(t.createdAt)) + '</span>' +
           '</div>' +
-          '<button type="button" data-action="detail" data-ticket-id="' + esc(t.id) + '" onclick="event.stopPropagation()" class="mt-1.5 block text-left text-sm font-semibold leading-5 text-slate-900">' + esc(t.subject) + '</button>' +
+          '<span class="mt-1.5 block text-sm font-semibold leading-5 text-slate-900">' + esc(t.subject) + '</span>' +
           '<p class="mt-1 font-mono text-[11px] tabular-nums text-slate-500">' + (t.contactPhone ? "+" + esc(t.contactPhone) : "-") + '</p>' +
         '</div>' +
         statusBadge(t.status) +

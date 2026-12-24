@@ -494,7 +494,11 @@ connectors, website chat / Telegram / Messenger channels (future only).
      border, with aria-label and title. Ticket drawer header: ticket number
      is the big heading, status is small plain text below it (owner
      correction 2026-12-24). The ticket subject in the drawer body is
-     regular weight, never bold (owner correction 2026-12-24).
+     regular weight, never bold (owner correction 2026-12-24). Do not make
+     whole table rows clickable to open a detail drawer (owner correction
+     2026-12-24: "DO NOT implement behaviour click to open, it's hard to
+     copy"): only an explicit Detail action button opens the drawer so row
+     text stays selectable and copyable.
 - Windows dev machines; deployment target is Linux VPS via Docker Compose + Nginx +
   Certbot (TLS required for WhatsApp webhook).
 - MVP demos a single tenant (Toko Kopi Nusantara) even though the schema is multi-tenant.
