@@ -498,7 +498,9 @@ connectors, website chat / Telegram / Messenger channels (future only).
      whole table rows clickable to open a detail drawer (owner correction
      2026-12-24: "DO NOT implement behaviour click to open, it's hard to
      copy"): only an explicit Detail action button opens the drawer so row
-     text stays selectable and copyable.
+     text stays selectable and copyable. Ticket number gets its own mono
+     `No. Tiket` column, separate from subject and phone (owner decision
+     2026-12-24).
 - Windows dev machines; deployment target is Linux VPS via Docker Compose + Nginx +
   Certbot (TLS required for WhatsApp webhook).
 - MVP demos a single tenant (Toko Kopi Nusantara) even though the schema is multi-tenant.
