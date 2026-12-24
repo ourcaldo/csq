@@ -493,7 +493,8 @@ connectors, website chat / Telegram / Messenger channels (future only).
      with box"): secondary actions are icon-only square buttons with a thin
      border, with aria-label and title. Ticket drawer header: ticket number
      is the big heading, status is small plain text below it (owner
-     correction 2026-12-24).
+     correction 2026-12-24). The ticket subject in the drawer body is
+     regular weight, never bold (owner correction 2026-12-24).
 - Windows dev machines; deployment target is Linux VPS via Docker Compose + Nginx +
   Certbot (TLS required for WhatsApp webhook).
 - MVP demos a single tenant (Toko Kopi Nusantara) even though the schema is multi-tenant.
