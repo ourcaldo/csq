@@ -485,9 +485,15 @@ connectors, website chat / Telegram / Messenger channels (future only).
   8. Dashboard list pages follow the existing Produk/Pesanan system
      (owner correction 2026-12-23: "stop making anything so random, follow
      the system"): DashboardShell flush + FlushPage, hairline TelemetryStrip
-     band, underlined status tabs, hairline table with no card, plain text
-     row actions, and Pagination. Use Tailwind slate and green tokens from
-     the app, never invented exploration tokens.
+     band, underlined status tabs, hairline table with no card, and
+     Pagination. Use Tailwind slate and green tokens from the app, never
+     invented exploration tokens. Row actions: only the main action gets a
+     label and filled primary button (owner correction 2026-12-24: "Only
+     the main action button that supposed have label, the rest is just icon
+     with box"): secondary actions are icon-only square buttons with a thin
+     border, with aria-label and title. Ticket drawer header: ticket number
+     is the big heading, status is small plain text below it (owner
+     correction 2026-12-24).
 - Windows dev machines; deployment target is Linux VPS via Docker Compose + Nginx +
   Certbot (TLS required for WhatsApp webhook).
 - MVP demos a single tenant (Toko Kopi Nusantara) even though the schema is multi-tenant.
