@@ -6,15 +6,24 @@ import { requireTenant, respondError } from "@attcos/core/lib/queries";
 import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import { apiOk, type ApiResponse } from "@attcos/core/types/api";
 import type { ListResult } from "@attcos/core/types/dashboard";
-import type { KpiHistoryRow } from "@attcos/core/types/kpi";
+import {
+  kpiMetricSchema,
+  kpiPeriodSchema,
+  kpiScopeSchema,
+  type KpiHistoryRow,
+} from "@attcos/core/types/kpi";
 
 // Closed-period KPI history for the dedicated Riwayat Periode page. OWNER-only,
-// tenant-scoped, paginated. Includes inactive targets because deactivation
-// never deletes history (PRD 17.4).
+// tenant-scoped, paginated, filterable. Includes inactive targets because
+// deactivation never deletes history (PRD 17.4).
 
 const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  metric: kpiMetricSchema.optional(),
+  period: kpiPeriodSchema.optional(),
+  scope: kpiScopeSchema.optional(),
+  userId: z.string().uuid().optional(),
 });
 
 export default async function handler(
@@ -37,12 +46,22 @@ export default async function handler(
     if (!parsed.success) {
       return respondError(res, "VALIDATION_ERROR", "Parameter halaman tidak valid.");
     }
-    const { page, pageSize } = parsed.data;
+    const { page, pageSize, metric, period, scope, userId } = parsed.data;
+    const targetFilter = {
+      ...(metric ? { metric } : {}),
+      ...(period ? { period } : {}),
+      ...(scope ? { scope } : {}),
+      ...(userId ? { userId } : {}),
+    };
+    const where = {
+      tenantId,
+      ...(Object.keys(targetFilter).length > 0 ? { kpiTarget: targetFilter } : {}),
+    };
 
     const [total, snapshots] = await Promise.all([
-      prisma.kpiSnapshot.count({ where: { tenantId } }),
+      prisma.kpiSnapshot.count({ where }),
       prisma.kpiSnapshot.findMany({
-        where: { tenantId },
+        where,
         include: {
           kpiTarget: {
             include: { user: { select: { name: true, email: true } } },

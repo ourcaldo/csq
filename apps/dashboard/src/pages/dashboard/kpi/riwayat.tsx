@@ -4,7 +4,7 @@
 import { useState } from "react";
 import type { GetServerSideProps } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "@phosphor-icons/react";
+import { ArrowLeft, SlidersHorizontal } from "@phosphor-icons/react";
 import { withAuth } from "@attcos/core/lib/auth";
 import { useApi } from "@/hooks/use-api";
 import type { ListResult } from "@attcos/core/types/dashboard";
@@ -35,6 +35,22 @@ const PERIOD_LABELS: Record<KpiPeriodName, string> = {
   MONTH: "per bulan",
 };
 
+const PERIOD_FILTER_LABELS: Record<KpiPeriodName, string> = {
+  DAY: "Harian",
+  WEEK: "Mingguan",
+  TWO_WEEK: "2 mingguan",
+  MONTH: "Bulanan",
+};
+
+const METRIC_FILTER_OPTIONS: KpiMetricName[] = ["ORDERS", "DEALS_WON", "FIRST_RESPONSE", "REPLIES"];
+const PERIOD_FILTER_OPTIONS: KpiPeriodName[] = ["DAY", "WEEK", "TWO_WEEK", "MONTH"];
+
+type TargetFilterOption = {
+  scope: "TENANT" | "USER";
+  userId: string | null;
+  userName: string | null;
+};
+
 function periodKeyLabel(key: string): string {
   if (key.includes("-H")) return key.replace("-H1", " (awal bulan)").replace("-H2", " (akhir bulan)");
   if (key.includes("-W")) return `Pekan ${key.split("-W")[1]} ${key.split("-W")[0]}`;
@@ -48,11 +64,38 @@ function periodKeyLabel(key: string): string {
 
 export default function KpiHistoryPage() {
   const [page, setPage] = useState(1);
+  const [metric, setMetric] = useState("");
+  const [period, setPeriod] = useState("");
+  const [cakupan, setCakupan] = useState("");
+
+  const { data: targetsData } = useApi<{ items: TargetFilterOption[] }>(
+    "/api/dashboard/kpi/targets"
+  );
+  const staffMap = new Map<string, string>();
+  for (const t of targetsData?.items ?? []) {
+    if (t.scope === "USER" && t.userId) staffMap.set(t.userId, t.userName ?? "Staf");
+  }
+  const staffOptions = Array.from(staffMap.entries());
+
+  const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+  if (metric) params.set("metric", metric);
+  if (period) params.set("period", period);
+  if (cakupan === "TENANT") params.set("scope", "TENANT");
+  else if (cakupan.startsWith("USER:")) params.set("userId", cakupan.slice(5));
+
   const { data, loading, error } = useApi<ListResult<KpiHistoryRow>>(
-    `/api/dashboard/kpi/history?page=${page}&pageSize=${PAGE_SIZE}`
+    `/api/dashboard/kpi/history?${params.toString()}`
   );
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
+  const hasFilter = Boolean(metric || period || cakupan);
+
+  function resetFilters() {
+    setMetric("");
+    setPeriod("");
+    setCakupan("");
+    setPage(1);
+  }
 
   return (
     <DashboardShell title="Riwayat Periode KPI" flush>
@@ -77,32 +120,108 @@ export default function KpiHistoryPage() {
         {error && <StateNotice variant="error" message={error} className="mt-5" />}
 
         {!loading && !error && (
-          <>
-            <div className="mt-5 overflow-x-auto">
+          <section className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/60 px-4 py-3.5 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal size={15} className="text-slate-500" />
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">Tabel Riwayat</h2>
+                  <p className="mt-0.5 text-xs text-slate-500">{total} periode ditemukan</p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Filter metrik"
+                  value={metric}
+                  onChange={(e) => {
+                    setMetric(e.target.value);
+                    setPage(1);
+                  }}
+                  className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700 focus:border-green-600 focus:outline-none"
+                >
+                  <option value="">Semua metrik</option>
+                  {METRIC_FILTER_OPTIONS.map((m) => (
+                    <option key={m} value={m}>
+                      {METRIC_LABELS[m]}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filter periode"
+                  value={period}
+                  onChange={(e) => {
+                    setPeriod(e.target.value);
+                    setPage(1);
+                  }}
+                  className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700 focus:border-green-600 focus:outline-none"
+                >
+                  <option value="">Semua periode</option>
+                  {PERIOD_FILTER_OPTIONS.map((p) => (
+                    <option key={p} value={p}>
+                      {PERIOD_FILTER_LABELS[p]}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filter cakupan"
+                  value={cakupan}
+                  onChange={(e) => {
+                    setCakupan(e.target.value);
+                    setPage(1);
+                  }}
+                  className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700 focus:border-green-600 focus:outline-none"
+                >
+                  <option value="">Semua cakupan</option>
+                  <option value="TENANT">Seluruh tenant</option>
+                  {staffOptions.map(([id, name]) => (
+                    <option key={id} value={`USER:${id}`}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+
+                {hasFilter && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    <th className="py-3 pr-4">Periode</th>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <th className="px-4 py-3">Periode</th>
                     <th className="px-4 py-3">Metrik KPI</th>
                     <th className="px-4 py-3">Cakupan</th>
                     <th className="px-4 py-3 text-right">Aktual</th>
                     <th className="hidden px-4 py-3 text-right sm:table-cell">Target / Batas</th>
-                    <th className="py-3 pl-4">Status</th>
+                    <th className="px-4 py-3">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 border-b border-slate-200">
+                <tbody className="divide-y divide-slate-100">
                   {items.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-xs text-slate-400">
-                        Belum ada riwayat periode.
+                      <td colSpan={6} className="px-4 py-10 text-center text-xs text-slate-400">
+                        {hasFilter
+                          ? "Tidak ada riwayat periode yang sesuai filter."
+                          : "Belum ada riwayat periode."}
                       </td>
                     </tr>
                   )}
                   {items.map((h) => {
                     const isResp = h.metric === "FIRST_RESPONSE";
                     return (
-                      <tr key={h.id} className="hover:bg-slate-50/80">
-                        <td className="py-3.5 pr-4 text-xs text-slate-700">
+                      <tr key={h.id} className="transition-colors hover:bg-slate-50/80">
+                        <td className="px-4 py-3.5 text-xs text-slate-700">
                           {periodKeyLabel(h.periodKey)}
                         </td>
                         <td className="px-4 py-3.5">
@@ -124,7 +243,7 @@ export default function KpiHistoryPage() {
                         </td>
                         <td
                           className={cn(
-                            "py-3.5 pl-4 text-xs",
+                            "px-4 py-3.5 text-xs",
                             isResp
                               ? "text-slate-500"
                               : h.achieved
@@ -140,8 +259,11 @@ export default function KpiHistoryPage() {
                 </tbody>
               </table>
             </div>
-            <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
-          </>
+
+            <div className="border-t border-slate-200 px-4">
+              <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+            </div>
+          </section>
         )}
       </FlushPage>
     </DashboardShell>

@@ -135,7 +135,8 @@ A `/dashboard/kpi` page, OWNER-only:
   page by default. A `Riwayat Periode` button opens a separate
   `/dashboard/kpi/riwayat` page with a paginated table of all closed-period
   snapshots for the tenant (newest first, including inactive targets).
-  Columns: period, metric, scope, actual, target/SLA, status.
+  Filterable by metric, period type, and scope/staff. Columns: period,
+  metric, scope, actual, target/SLA, status.
 - KPI management lives on the same page (create, edit target, deactivate).
 
 ## 17.6 Security
