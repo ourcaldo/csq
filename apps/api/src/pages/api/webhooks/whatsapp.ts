@@ -23,6 +23,7 @@ import {
 } from "@attcos/core/lib/webhook-diagnostics";
 import { checkRateLimit } from "@attcos/core/lib/rate-limit";
 import { clientIp } from "@attcos/core/lib/client-ip";
+import { shouldScenarioOwnNewConversation } from "@attcos/core/lib/scenario-interactive";
 
 // WhatsApp Cloud API webhook. UNAUTHENTICATED - Meta calls it directly, so
 // tenantId is resolved from the channel config (looked up by phone_number_id),
@@ -333,8 +334,18 @@ export default async function handler(
               ? { replyToWaMessageId: m.replyToWaMessageId }
               : {}),
             ...(media ? { media } : {}),
+            ...(m.interactive ? { interactive: m.interactive } : {}),
           });
           if (recorded.duplicate) return;
+          // An active ON_NEW_CONVERSATION scenario with a Menu node owns the
+          // first reply (the menu itself). Skipping the parallel AI turn avoids
+          // two opening messages racing on a brand-new conversation.
+          if (
+            recorded.created &&
+            (await shouldScenarioOwnNewConversation(channel.tenantId))
+          ) {
+            return;
+          }
           // D6 + vision (PRD 03 amendment 2026-11-12): real text and stored
           // images drive the LLM (the model reads the photo); all other media
           // gets one debounced courtesy reply. Reactions/system events are

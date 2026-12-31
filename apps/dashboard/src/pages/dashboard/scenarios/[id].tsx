@@ -19,9 +19,11 @@ import {
 } from "@xyflow/react";
 import type { Node, Edge, Connection, NodeChange, EdgeChange } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { z } from "zod";
 import { withFeature } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
+import { menuOptionSchema } from "@attcos/core/types/scenario";
 import type { Scenario, ScenarioStatus, ScenarioTriggerType } from "@attcos/core/types/scenario";
 import type { ListResult } from "@attcos/core/types/dashboard";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
@@ -63,6 +65,7 @@ const STATUS_LABEL: Record<ScenarioStatus, string> = {
 
 const PALETTE: { type: string; label: string }[] = [
   { type: "send", label: "Kirim Pesan" },
+  { type: "menu", label: "Kirim Pilihan" },
   { type: "ai", label: "Pesan AI" },
   { type: "wait", label: "Tunggu" },
   { type: "condition", label: "Kondisi (IF)" },
@@ -296,6 +299,13 @@ function Builder({ id }: { id: string }) {
 
   function defaultDataFor(type: string): Record<string, unknown> {
     if (type === "send") return { body: "", to: "" };
+    if (type === "menu") {
+      return {
+        body: "",
+        buttonLabel: "Pilih",
+        options: [{ id: `opt-${Date.now().toString(36)}-1`, label: "Pilihan 1" }],
+      };
+    }
     if (type === "ai") return { prompt: "" };
     if (type === "wait") return { durationMs: 60 * 60 * 1000 };
     if (type === "condition") return { field: "", operator: "equals", value: "" };
@@ -413,6 +423,19 @@ function Builder({ id }: { id: string }) {
     return null;
   }
 
+  function pickMenuHandle(sourceId: string): string | null {
+    const node = nodes.find((n) => n.id === sourceId);
+    if (!node || node.type !== "menu") return null;
+    const parsed = z.array(menuOptionSchema).safeParse(node.data?.options);
+    if (!parsed.success) return null;
+    for (const option of parsed.data) {
+      if (!edges.some((e) => e.source === sourceId && e.sourceHandle === option.id)) {
+        return option.id;
+      }
+    }
+    return null;
+  }
+
   function onNodeDragStop(_event: MouseEvent | TouchEvent, dragged: Node): void {
     if (!canEdit) return;
     const dW = dragged.measured?.width ?? 224;
@@ -436,7 +459,11 @@ function Builder({ id }: { id: string }) {
         const dist = Math.hypot(dIn.x - oOut.x, dIn.y - oOut.y);
         if (dist < AUTO_CONNECT_PX && (!best || dist < best.dist)) {
           const handle =
-            other.type === "condition" ? pickConditionHandle(other.id) : undefined;
+            other.type === "condition"
+              ? pickConditionHandle(other.id)
+              : other.type === "menu"
+                ? pickMenuHandle(other.id)
+                : undefined;
           if (handle !== null) best = { source: other.id, target: dragged.id, sourceHandle: handle ?? undefined, dist };
         }
       }
@@ -445,7 +472,11 @@ function Builder({ id }: { id: string }) {
         const dist = Math.hypot(dOut.x - oIn.x, dOut.y - oIn.y);
         if (dist < AUTO_CONNECT_PX && (!best || dist < best.dist)) {
           const handle =
-            dragged.type === "condition" ? pickConditionHandle(dragged.id) : undefined;
+            dragged.type === "condition"
+              ? pickConditionHandle(dragged.id)
+              : dragged.type === "menu"
+                ? pickMenuHandle(dragged.id)
+                : undefined;
           if (handle !== null) best = { source: dragged.id, target: other.id, sourceHandle: handle ?? undefined, dist };
         }
       }
@@ -1212,6 +1243,10 @@ function PropertiesPanel({
           <WaitEditor node={node} canEdit={canEdit} onPatch={onPatch} />
         )}
 
+        {type === "menu" && (
+          <MenuEditor node={node} canEdit={canEdit} onPatch={onPatch} />
+        )}
+
         {type === "condition" && (
           <>
             <div>
@@ -1376,6 +1411,99 @@ function WaitEditor({
           Di Cloud API, pesan setelah tunggu &ge; 24 jam mungkin dilewati (jendela 24 jam).
         </p>
       )}
+    </>
+  );
+}
+
+function MenuEditor({
+  node,
+  canEdit,
+  onPatch,
+}: {
+  node: Node;
+  canEdit: boolean;
+  onPatch: (patch: Record<string, unknown>) => void;
+}) {
+  const parsed = z.array(menuOptionSchema).safeParse(node.data?.options);
+  const options = parsed.success ? parsed.data : [];
+
+  function setOptions(next: Array<{ id: string; label: string }>): void {
+    onPatch({ options: next });
+  }
+
+  return (
+    <>
+      <div>
+        <Label className="text-xs">Pesan Pembuka</Label>
+        <Textarea
+          disabled={!canEdit}
+          rows={4}
+          value={str(node.data?.body)}
+          placeholder="Terima kasih sudah menghubungi kami. Bantuan apa yang kamu pilih?"
+          onChange={(e) => onPatch({ body: e.target.value })}
+        />
+      </div>
+      <div>
+        <Label className="text-xs">Label Tombol</Label>
+        <Input
+          disabled={!canEdit}
+          maxLength={20}
+          value={str(node.data?.buttonLabel) || "Pilih"}
+          onChange={(e) => onPatch({ buttonLabel: e.target.value })}
+        />
+      </div>
+      <div>
+        <Label className="text-xs">Pilihan</Label>
+        <div className="space-y-2">
+          {options.map((o, index) => (
+            <div key={o.id} className="flex items-center gap-2">
+              <Input
+                disabled={!canEdit}
+                maxLength={24}
+                value={o.label}
+                placeholder={`Pilihan ${index + 1}`}
+                onChange={(e) =>
+                  setOptions(
+                    options.map((item, i) =>
+                      i === index ? { ...item, label: e.target.value } : item
+                    )
+                  )
+                }
+              />
+              <button
+                type="button"
+                disabled={!canEdit || options.length <= 1}
+                aria-label="Hapus pilihan"
+                title="Hapus pilihan"
+                onClick={() => setOptions(options.filter((_, i) => i !== index))}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+        <button
+          type="button"
+          disabled={!canEdit || options.length >= 10}
+          onClick={() =>
+            setOptions([
+              ...options,
+              {
+                id: `opt-${Date.now().toString(36)}-${options.length + 1}`,
+                label: `Pilihan ${options.length + 1}`,
+              },
+            ])
+          }
+          className="mt-2 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+        >
+          + Tambah pilihan
+        </button>
+        <p className="mt-1 text-[11px] text-slate-400">
+          Maksimal 10 pilihan. Di Cloud API tampil sebagai daftar pilihan; Baileys
+          mengirim teks bernomor. Hubungkan tiap pilihan ke cabang alur.
+        </p>
+      </div>
     </>
   );
 }

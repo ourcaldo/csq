@@ -30,6 +30,7 @@ import { acquireSystemLease, releaseSystemLease } from "@attcos/core/lib/system-
 import { checkMediaQuota } from "@attcos/core/lib/media-quota";
 import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
 import { logAction } from "@attcos/core/lib/audit";
+import { shouldScenarioOwnNewConversation } from "@attcos/core/lib/scenario-interactive";
 import type { Channel } from "@prisma/client";
 import type {
   BaileysConfig,
@@ -38,6 +39,7 @@ import type {
   ReplyContext,
   SendImageInput,
   SendDocumentInput,
+  SendOptionsInput,
   SendTemplateInput,
   SendTextInput,
   SendTextResult,
@@ -629,6 +631,7 @@ function extractContent(
     url?: string;
     directPath?: string;
   };
+  interactive?: { id: string; title: string };
 } {
   const content = normalizeMessageContent(message);
   if (!content) return { body: "", kind: "other" };
@@ -639,6 +642,39 @@ function extractContent(
   }
   if (typeof content.extendedTextMessage?.text === "string") {
     return { body: content.extendedTextMessage.text, kind: "text" };
+  }
+  if (content.listResponseMessage) {
+    const id = content.listResponseMessage.singleSelectReply?.selectedRowId ?? "";
+    const title = content.listResponseMessage.title ?? id;
+    if (id) {
+      return {
+        body: title,
+        kind: "text",
+        interactive: { id, title },
+      };
+    }
+  }
+  if (content.buttonsResponseMessage) {
+    const id = content.buttonsResponseMessage.selectedButtonId ?? "";
+    const title = content.buttonsResponseMessage.selectedDisplayText ?? id;
+    if (id) {
+      return {
+        body: title,
+        kind: "text",
+        interactive: { id, title },
+      };
+    }
+  }
+  if (content.templateButtonReplyMessage) {
+    const id = content.templateButtonReplyMessage.selectedId ?? "";
+    const title = content.templateButtonReplyMessage.selectedDisplayText ?? id;
+    if (id) {
+      return {
+        body: title,
+        kind: "text",
+        interactive: { id, title },
+      };
+    }
   }
   if (content.imageMessage) {
     const caption = content.imageMessage.caption;
@@ -1190,9 +1226,17 @@ async function connectBaileysChannelInner(
             customerName: m.pushName ? m.pushName.slice(0, 200) : undefined,
             ...(replyToWaMessageId ? { replyToWaMessageId } : {}),
             ...(media ? { media } : {}),
+            ...(content.interactive ? { interactive: content.interactive } : {}),
           });
           // Redelivery of a waMessageId we already stored: no second turn.
           if (recorded.duplicate) return;
+          // A Menu scenario owns the first reply on a new conversation.
+          if (
+            recorded.created &&
+            (await shouldScenarioOwnNewConversation(tenantId))
+          ) {
+            return;
+          }
           // PRD 27: backfill the contact's WhatsApp profile photo on their
           // first inbound (fire-and-forget; no-op when already stored).
           void fetchContactAvatar({
@@ -1545,5 +1589,18 @@ export class BaileysProvider implements WhatsAppProvider {
   // without a Cloud-API-specific approved template existing.
   async sendTemplate(input: SendTemplateInput): Promise<SendTextResult> {
     return this.sendText({ to: input.to, body: input.templateName });
+  }
+
+  // Baileys has no interactive list message. Render the same choices as a
+  // numbered text menu; the scenario engine accepts the number or label reply.
+  async sendOptions(input: SendOptionsInput): Promise<SendTextResult> {
+    const body = [
+      input.body,
+      "",
+      ...input.options.map((o, i) => `${i + 1}. ${o.label}`),
+      "",
+      `Balas dengan angka pilihan.`,
+    ].join("\n");
+    return this.sendText({ to: input.to, body });
   }
 }

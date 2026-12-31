@@ -57,10 +57,25 @@ const conversationHandoffSchema = z.object({
   customerName: z.string().optional(),
 });
 
+// Every non-duplicate inbound after it is stored. Scenario menu nodes wait for
+// this event to resume with the selected option; interactive replies also carry
+// the stable payload id returned by Cloud API.
+const conversationInboundSchema = z.object({
+  tenantId: z.string(),
+  conversationId: z.string(),
+  messageId: z.string(),
+  body: z.string(),
+  kind: z.enum(["text", "media", "other"]),
+  interactive: z.object({ id: z.string(), title: z.string() }).optional(),
+  customerPhone: z.string(),
+  customerName: z.string().optional(),
+});
+
 export type ConversationNewEvent = z.infer<typeof conversationNewSchema>;
 export type OrderPurchasedEvent = z.infer<typeof orderPurchasedSchema>;
 export type ConversationTaggedEvent = z.infer<typeof conversationTaggedSchema>;
 export type ConversationHandoffEvent = z.infer<typeof conversationHandoffSchema>;
+export type ConversationInboundEvent = z.infer<typeof conversationInboundSchema>;
 
 // ─────────────────────────── Channel ───────────────────────────
 
@@ -111,4 +126,5 @@ export const events = {
   orderPurchased: new TypedChannel(orderPurchasedSchema),
   conversationTagged: new TypedChannel(conversationTaggedSchema),
   conversationHandoff: new TypedChannel(conversationHandoffSchema),
+  conversationInbound: new TypedChannel(conversationInboundSchema),
 };

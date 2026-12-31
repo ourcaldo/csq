@@ -104,6 +104,21 @@ export const conditionNodeDataSchema = z.object({
   value: z.string(),
 });
 
+// Send an interactive list message (Cloud API) and wait for the customer's
+// choice. Each option maps to an outgoing edge whose sourceHandle equals the
+// option id; Baileys receives the same choices as numbered text.
+export const menuOptionSchema = z.object({
+  id: z.string().min(1).max(64),
+  label: z.string().min(1).max(24),
+});
+export type MenuOption = z.infer<typeof menuOptionSchema>;
+
+export const menuNodeDataSchema = z.object({
+  body: z.string().min(1).max(1024),
+  buttonLabel: z.string().min(1).max(20).default("Pilih"),
+  options: z.array(menuOptionSchema).min(1).max(10),
+});
+
 // Add a tag to the conversation (auto-creates the Tag row for the tenant).
 export const tagNodeDataSchema = z.object({
   tagName: z.string().min(1),
@@ -176,6 +191,12 @@ export const scenarioNodeSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     id: z.string().min(1),
+    type: z.literal("menu"),
+    position: positionSchema,
+    data: menuNodeDataSchema,
+  }),
+  z.object({
+    id: z.string().min(1),
     type: z.literal("condition"),
     position: positionSchema,
     data: conditionNodeDataSchema,
@@ -223,9 +244,9 @@ export const scenarioEdgeSchema = z.object({
   id: z.string().min(1),
   source: z.string().min(1),
   target: z.string().min(1),
-  // Condition nodes branch on sourceHandle "true" / "false". Other nodes have
-  // a single outgoing edge with no sourceHandle.
-  sourceHandle: z.enum(["true", "false"]).optional(),
+  // Condition nodes branch on sourceHandle "true" / "false"; Menu nodes branch
+  // on the option id. Other nodes have a single outgoing edge with no handle.
+  sourceHandle: z.string().min(1).max(64).optional(),
 });
 export type ScenarioEdge = z.infer<typeof scenarioEdgeSchema>;
 

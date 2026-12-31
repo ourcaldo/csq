@@ -5,6 +5,7 @@ import type {
   ParsedStatus,
   SendDocumentInput,
   SendImageInput,
+  SendOptionsInput,
   SendTemplateInput,
   SendTextInput,
   SendTextResult,
@@ -41,9 +42,33 @@ const MEDIA_TYPES = new Set(["image", "video", "document", "audio", "sticker"]);
 // what arrived.
 function classifyMessage(
   msg: zType.infer<typeof messageSchema>
-): { body: string; kind: InboundKind; media?: { externalId: string; mimeType: string } } {
+): {
+  body: string;
+  kind: InboundKind;
+  media?: { externalId: string; mimeType: string };
+  interactive?: { id: string; title: string };
+} {
   if (typeof msg.text?.body === "string") {
     return { body: msg.text.body, kind: "text" };
+  }
+  const interactiveReply =
+    msg.interactive?.list_reply ?? msg.interactive?.button_reply ?? null;
+  if (interactiveReply) {
+    return {
+      body: interactiveReply.title,
+      kind: "text",
+      interactive: { id: interactiveReply.id, title: interactiveReply.title },
+    };
+  }
+  if (msg.type === "button" && msg.button) {
+    return {
+      body: msg.button.text,
+      kind: "text",
+      interactive: {
+        id: msg.button.payload ?? msg.button.text,
+        title: msg.button.text,
+      },
+    };
   }
   const imageCaption = msg.image?.caption;
   if (msg.image?.id || imageCaption) {
@@ -86,7 +111,7 @@ export function parseCloudApiInbound(payload: unknown): ParsedInbound[] {
       const contacts = value.contacts ?? [];
       for (const msg of value.messages) {
         const contact = contacts.find((c) => c.wa_id === msg.from);
-        const { body, kind, media } = classifyMessage(msg);
+        const { body, kind, media, interactive } = classifyMessage(msg);
         // L11: an unparseable timestamp used to become NaN, throw on create,
         // and silently drop the message - fall back to now() and leave a
         // webhook-diag entry instead.
@@ -109,6 +134,7 @@ export function parseCloudApiInbound(payload: unknown): ParsedInbound[] {
           customerName: contact?.profile?.name,
           ...(msg.context?.id ? { replyToWaMessageId: msg.context.id } : {}),
           ...(media ? { media } : {}),
+          ...(interactive ? { interactive } : {}),
         });
       }
     }
@@ -815,6 +841,49 @@ export class CloudApiProvider implements WhatsAppProvider {
       const text = await res.text().catch(() => "");
       throw new Error(
         `WhatsApp Cloud API template send failed (${res.status}): ${text}`
+      );
+    }
+    const json: unknown = await res.json();
+    const data = sendTextResponseSchema.parse(json);
+    return { waMessageId: data.messages[0].id };
+  }
+
+  // Interactive list message: body text + a "Pilih" button that opens up to
+  // 10 rows. Only valid inside the 24h customer-service window; callers enforce
+  // that before invoking. Rows carry stable ids that come back in the webhook
+  // as interactive.list_reply.id.
+  async sendOptions(input: SendOptionsInput): Promise<SendTextResult> {
+    const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/${this.config.phoneNumberId}/messages`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.config.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: input.to,
+        type: "interactive",
+        interactive: {
+          type: "list",
+          body: { text: input.body },
+          action: {
+            button: input.buttonLabel,
+            sections: [
+              {
+                title: "Pilihan",
+                rows: input.options.map((o) => ({ id: o.id, title: o.label })),
+              },
+            ],
+          },
+        },
+      }),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(
+        `WhatsApp Cloud API interactive list send failed (${res.status}): ${text}`
       );
     }
     const json: unknown = await res.json();

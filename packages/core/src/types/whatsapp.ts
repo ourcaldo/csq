@@ -72,6 +72,27 @@ export const messageSchema = z.object({
     .optional(),
   video: z.object({ caption: z.string().optional() }).optional(),
   document: z.object({ caption: z.string().optional() }).optional(),
+  // Replies to interactive list/button messages and approved template
+  // quick-reply buttons. Stored as a normal inbound bubble with the visible
+  // title, while the stable payload id drives scenario menu routing.
+  interactive: z
+    .object({
+      type: z.string().max(32).optional(),
+      button_reply: z
+        .object({ id: z.string().max(200), title: z.string().max(200) })
+        .optional(),
+      list_reply: z
+        .object({
+          id: z.string().max(200),
+          title: z.string().max(200),
+          description: z.string().max(200).optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+  button: z
+    .object({ text: z.string().max(200), payload: z.string().max(200).optional() })
+    .optional(),
 });
 
 const statusErrorSchema = z.object({
@@ -140,6 +161,9 @@ export type ParsedInbound = {
   // downloads the bytes (downloadCloudMedia) and attaches them to the
   // InboundMessage before ingest, so the inbox can render the photo.
   media?: { externalId: string; mimeType: string };
+  // Interactive list/button or template quick-reply selection: stable payload
+  // id plus the visible title shown in the inbox.
+  interactive?: { id: string; title: string };
 };
 
 // Cloud API delivery receipt (value.statuses): Meta only accepts a send
@@ -170,6 +194,7 @@ export type InboundMessage = {
   // renders the photo; without them a caption-less image falls back to the
   // "[image]" placeholder.
   media?: { bytes: Buffer; mimeType: string };
+  interactive?: { id: string; title: string };
 };
 
 // ─────────────────────────── Outbound send ───────────────────────────
@@ -266,6 +291,24 @@ export const sendTemplateSchema = z.object({
 });
 export type SendTemplateInput = z.infer<typeof sendTemplateSchema>;
 
+// Interactive list message (Cloud API). Used by the scenario Menu node inside
+// the 24h customer-service window. Meta list limits: body 1024 chars, button
+// label 20 chars, row title 24 chars, max 10 rows. Baileys has no interactive
+// list API, so its provider renders the same choices as numbered text.
+export const sendOptionSchema = z.object({
+  id: z.string().min(1).max(200),
+  label: z.string().min(1).max(24),
+});
+export type SendOption = z.infer<typeof sendOptionSchema>;
+
+export const sendOptionsSchema = z.object({
+  to: z.string().min(1),
+  body: z.string().min(1).max(1024),
+  buttonLabel: z.string().min(1).max(20),
+  options: z.array(sendOptionSchema).min(1).max(10),
+});
+export type SendOptionsInput = z.infer<typeof sendOptionsSchema>;
+
 // ─────────────────────────── Provider interface ───────────────────────────
 // Both Cloud API and Baileys implement this so the inbox/agent layer is
 // provider-agnostic. The owner picks the provider at onboarding; the factory
@@ -281,4 +324,5 @@ export interface WhatsAppProvider {
   sendImage(input: SendImageInput): Promise<SendTextResult>;
   sendDocument(input: SendDocumentInput): Promise<SendTextResult>;
   sendTemplate(input: SendTemplateInput): Promise<SendTextResult>;
+  sendOptions(input: SendOptionsInput): Promise<SendTextResult>;
 }

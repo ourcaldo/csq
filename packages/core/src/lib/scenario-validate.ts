@@ -83,8 +83,31 @@ export function validateScenarioGraph(
       if (!hasTrue) errors.push(`Node condition (${n.id}) tidak memiliki cabang "true".`);
       if (!hasFalse) errors.push(`Node condition (${n.id}) tidak memiliki cabang "false".`);
     }
-    // Non-condition nodes must have a single plain outgoing edge (no sourceHandle).
-    if (n.type !== "condition" && outs.length > 1) {
+    // Menu must have exactly one outgoing edge per option, keyed by option id.
+    if (n.type === "menu") {
+      const ids = n.data.options.map((o) => o.id);
+      const unique = new Set(ids);
+      if (unique.size !== ids.length) {
+        errors.push(`Node menu (${n.id}) memiliki id pilihan duplikat.`);
+      }
+      for (const id of unique) {
+        const count = outs.filter((e) => e.sourceHandle === id).length;
+        if (count === 0) {
+          errors.push(`Node menu (${n.id}) tidak memiliki cabang untuk pilihan "${id}".`);
+        }
+        if (count > 1) {
+          errors.push(`Node menu (${n.id}) memiliki lebih dari satu edge untuk pilihan "${id}".`);
+        }
+      }
+      const unknown = outs.filter(
+        (e) => !e.sourceHandle || !unique.has(e.sourceHandle)
+      );
+      if (unknown.length > 0) {
+        errors.push(`Node menu (${n.id}) memiliki edge dengan handle pilihan tidak dikenal.`);
+      }
+    }
+    // Non-condition/menu nodes must have a single plain outgoing edge.
+    if (n.type !== "condition" && n.type !== "menu" && outs.length > 1) {
       errors.push(`Node ${n.type} (${n.id}) hanya boleh memiliki satu edge keluar.`);
     }
   }
@@ -196,11 +219,17 @@ export function validateScenarioGraph(
       let wait = maxWait.get(id) ?? 0;
       if (node.type === "wait") wait += node.data.durationMs;
       if (
-        (node.type === "send" || node.type === "ai") &&
+        (node.type === "send" || node.type === "ai" || node.type === "menu") &&
         wait >= CLOUD_API_WINDOW_MS
       ) {
         warnings.push(
-          `Node ${node.type === "send" ? "Kirim Pesan" : "Pesan AI"} (${id}) mungkin melewati jendela 24 jam Cloud API dan akan dilewati saat runtime.`
+          `Node ${
+            node.type === "send"
+              ? "Kirim Pesan"
+              : node.type === "ai"
+                ? "Pesan AI"
+                : "Kirim Pilihan"
+          } (${id}) mungkin melewati jendela 24 jam Cloud API dan akan dilewati saat runtime.`
         );
       }
       for (const edge of outEdges(id)) {
@@ -218,7 +247,9 @@ export function validateScenarioGraph(
   // be skipped by the runtime window. Templates are the compliant path for
   // out-of-window outreach; warn so the owner knows what to expect.
   if (opts.cloudApi && trigger && trigger.data.triggerType === "ON_SCHEDULE") {
-    const hasSend = nodes.some((n) => n.type === "send" || n.type === "ai");
+    const hasSend = nodes.some(
+      (n) => n.type === "send" || n.type === "ai" || n.type === "menu"
+    );
     if (hasSend) {
       warnings.push(
         "Pemicu Jadwal mengirim ke pelanggan yang mungkin sudah melewati jendela 24 jam Cloud API - pesan tersebut akan dilewati saat runtime (dicatat di audit)."

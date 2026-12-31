@@ -1,6 +1,8 @@
 import { memo } from "react";
 import { Handle, Position } from "@xyflow/react";
 import type { NodeProps } from "@xyflow/react";
+import { z } from "zod";
+import { menuOptionSchema } from "@attcos/core/types/scenario";
 import { cn } from "@attcos/ui/lib/utils";
 
 // Custom React Flow node renderers for the scenario builder. Each shows a
@@ -16,6 +18,7 @@ const NODE_TONE: Record<string, string> = {
   trigger: "border-green-500 bg-green-50",
   send: "border-blue-500 bg-blue-50",
   wait: "border-amber-500 bg-amber-50",
+  menu: "border-fuchsia-500 bg-fuchsia-50",
   condition: "border-violet-500 bg-violet-50",
   tag: "border-slate-400 bg-slate-50",
   end: "border-slate-700 bg-slate-100",
@@ -29,6 +32,7 @@ const NODE_TITLE: Record<string, string> = {
   trigger: "Pemicu",
   send: "Kirim Pesan",
   wait: "Tunggu",
+  menu: "Kirim Pilihan",
   condition: "Kondisi (IF)",
   tag: "Tag",
   end: "Selesai",
@@ -128,6 +132,37 @@ export const WaitNode = memo(function WaitNode({ data, selected }: NodeProps) {
   );
 });
 
+export const MenuNode = memo(function MenuNode({ data, selected }: NodeProps) {
+  const body = str(data?.body);
+  const parsedOptions = z.array(menuOptionSchema).safeParse(data?.options);
+  const options = parsedOptions.success ? parsedOptions.data : [];
+  return (
+    <NodeShell type="menu" selected={selected}>
+      <Handle type="target" position={Position.Left} />
+      <p className="line-clamp-2 break-words text-slate-800">{body || "(pesan kosong)"}</p>
+      <div className="mt-1 space-y-1">
+        {options.map((o) => (
+          <div
+            key={o.id}
+            className="truncate rounded bg-white/70 px-1.5 py-0.5 text-[10px] text-slate-700"
+          >
+            {o.label || "(pilihan)"}
+          </div>
+        ))}
+      </div>
+      {options.map((o, i) => (
+        <Handle
+          key={o.id}
+          type="source"
+          position={Position.Right}
+          id={o.id}
+          style={{ top: 58 + i * 20 }}
+        />
+      ))}
+    </NodeShell>
+  );
+});
+
 export const ConditionNode = memo(function ConditionNode({ data, selected }: NodeProps) {
   const field = str(data?.field);
   const op = str(data?.operator);
@@ -220,6 +255,7 @@ export const nodeTypes = {
   trigger: TriggerNode,
   send: SendNode,
   wait: WaitNode,
+  menu: MenuNode,
   condition: ConditionNode,
   tag: TagNode,
   end: EndNode,

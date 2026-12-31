@@ -30,6 +30,7 @@
     "check:embedded-signup-flow": "tsx scripts/self-check-embedded-signup-flow.ts",
     "check:alerts": "tsx scripts/alert-check.ts",
     "check:kpi": "tsx scripts/self-check-kpi.ts",
+    "check:scenario-menu": "tsx scripts/self-check-scenario-menu.ts",
     "check:vision": "tsx scripts/self-check-vision.ts",
     "check:llm": "tsx scripts/self-check-llm-loop.ts",
     "check:guardrail": "tsx scripts/self-check-guardrail.ts",

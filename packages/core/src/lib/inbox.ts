@@ -338,6 +338,8 @@ export type IngestedInbound = {
   conversationId: string;
   // True when this waMessageId was already stored (provider redelivery).
   duplicate: boolean;
+  // True when this inbound created the conversation (first message).
+  created: boolean;
 };
 
 export async function ingestInboundMessage(
@@ -394,7 +396,21 @@ export async function ingestInboundMessage(
       });
     }
 
-    return { message, conversationId: conversation.id, duplicate };
+    // Every stored inbound can resume a scenario menu waiting for a choice.
+    if (!duplicate) {
+      events.conversationInbound.emit({
+        tenantId: msg.tenantId,
+        conversationId: conversation.id,
+        messageId: message.id,
+        body: msg.body,
+        kind: msg.kind,
+        ...(msg.interactive ? { interactive: msg.interactive } : {}),
+        customerPhone: msg.from,
+        customerName: msg.customerName,
+      });
+    }
+
+    return { message, conversationId: conversation.id, duplicate, created };
   });
 }
 

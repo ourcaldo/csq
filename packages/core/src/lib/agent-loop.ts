@@ -21,6 +21,10 @@ import { chargeCredits, getCreditStatus } from "@attcos/core/lib/credits";
 import { getMauStatus } from "@attcos/core/lib/entitlements";
 import { logAction } from "@attcos/core/lib/audit";
 import { events } from "@attcos/core/lib/events";
+import {
+  hasWaitingMenuRun,
+  isMenuSelectionMessage,
+} from "@attcos/core/lib/scenario-interactive";
 import type { ChatMessage, ToolCallRecord } from "@attcos/core/types/chat";
 
 // OPS-2 (PRD 16) superseded 2026-11-30 (owner direction): when no agent is
@@ -93,6 +97,17 @@ export async function runAgentReply(args: {
 
   // Human owns the conversation → AI stands down (FR-AS-003).
   if (conversation.assigneeUserId) {
+    return { reply: "", toolCalls: [], stoodDown: true };
+  }
+
+  // A scenario Menu node is waiting for the customer's choice; the scenario
+  // engine resumes and routes the reply, so the AI must not answer in parallel.
+  if (
+    (await hasWaitingMenuRun(tenantId, conversationId)) ||
+    (triggerMessageId
+      ? await isMenuSelectionMessage(tenantId, conversationId, triggerMessageId)
+      : false)
+  ) {
     return { reply: "", toolCalls: [], stoodDown: true };
   }
 

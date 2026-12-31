@@ -22,7 +22,12 @@ import type {
   OrderPurchasedEvent,
   ConversationTaggedEvent,
   ConversationHandoffEvent,
+  ConversationInboundEvent,
 } from "@attcos/core/lib/events";
+import {
+  formatMenuBody,
+  matchMenuOption,
+} from "@attcos/core/lib/scenario-interactive";
 import {
   scenarioGraphSchema,
   runContextSchema,
@@ -50,6 +55,10 @@ const MAX_NODES_PER_ADVANCE = 200; // defense vs. a malformed cyclic graph
 // A RUNNING row with no update for this long is treated as orphaned by a
 // crashed worker: fail it and release its dedup key so the trigger can retry.
 const STALE_RUNNING_MS = 15 * 60 * 1000;
+// A Menu node waiting for a customer choice is held as WAITING with
+// resumeAt=null. After this long with no matching reply, fail the run so it
+// cannot sit open forever.
+const CHOICE_WAIT_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
 
 let activeAdvances = 0;
 
@@ -115,6 +124,12 @@ export function registerScenarioEngine(): void {
         assignee_user_id: e.assigneeUserId,
       },
     }).catch((err: unknown) => console.error("[scenario] conversation.handoff trigger threw:", err));
+  });
+
+  events.conversationInbound.on((e: ConversationInboundEvent) => {
+    void resumeWaitingMenuRun(e).catch((err: unknown) =>
+      console.error("[scenario] conversation.inbound menu resume threw:", err)
+    );
   });
 }
 
@@ -273,6 +288,7 @@ async function scheduleAdvance(runId: string): Promise<void> {
 type Transition =
   | { kind: "continue"; nextNodeId: string; result?: Prisma.InputJsonValue }
   | { kind: "wait"; nextNodeId: string; durationMs: number; result?: Prisma.InputJsonValue }
+  | { kind: "waitChoice"; nodeId: string; result?: Prisma.InputJsonValue }
   | { kind: "end"; result?: Prisma.InputJsonValue };
 
 async function advanceRun(runId: string): Promise<void> {
@@ -468,7 +484,9 @@ async function advanceRunInner(run: ScenarioRunWithScenario): Promise<void> {
       });
 
       const stepStatus: ScenarioRunStatus =
-        transition.kind === "wait" ? "WAITING" : "COMPLETED";
+        transition.kind === "wait" || transition.kind === "waitChoice"
+          ? "WAITING"
+          : "COMPLETED";
       await prisma.scenarioRunStep.update({
         where: { id: step.id },
         data: {
@@ -498,6 +516,21 @@ async function advanceRunInner(run: ScenarioRunWithScenario): Promise<void> {
           },
         });
         return; // paused; cron resumes
+      }
+
+      if (transition.kind === "waitChoice") {
+        // resumeAt=null marks a choice wait; conversationInbound resumes it
+        // when the customer selects an option.
+        await prisma.scenarioRun.update({
+          where: { id: run.id },
+          data: {
+            status: "WAITING",
+            currentNodeId: transition.nodeId,
+            resumeAt: null,
+            context: toJsonValue(context),
+          },
+        });
+        return;
       }
 
       // continue
@@ -608,6 +641,32 @@ async function executeNode(
     case "wait": {
       const next = nextOf(ctx.graph, node.id);
       return { kind: "wait", nextNodeId: next, durationMs: node.data.durationMs };
+    }
+
+    case "menu": {
+      const body = interpolate(node.data.body, ctx.context);
+      const options = node.data.options.map((o) => ({
+        id: o.id,
+        label: interpolate(o.label, ctx.context),
+      }));
+      const result = await sendScenarioOptions({
+        tenantId: ctx.tenantId,
+        conversationId: ctx.conversationId,
+        body,
+        buttonLabel: node.data.buttonLabel,
+        options,
+      });
+      if (!result.sent) {
+        return {
+          kind: "end",
+          result: { sent: false, skippedWindow: result.skippedWindow },
+        };
+      }
+      return {
+        kind: "waitChoice",
+        nodeId: node.id,
+        result: { sent: true, options: options.map((o) => o.id) },
+      };
     }
 
     case "condition": {
@@ -1026,6 +1085,154 @@ async function sendScenarioMessage(input: {
   return { sent: true, skippedWindow: false };
 }
 
+async function sendScenarioOptions(input: {
+  tenantId: string;
+  conversationId: string;
+  body: string;
+  buttonLabel: string;
+  options: Array<{ id: string; label: string }>;
+}): Promise<{ sent: boolean; skippedWindow: boolean }> {
+  const conv = await prisma.conversation.findFirst({
+    where: { id: input.conversationId, tenantId: input.tenantId },
+    include: { channel: true },
+  });
+  if (!conv || conv.channel.status !== "CONNECTED") {
+    await logAction({
+      tenantId: input.tenantId,
+      agentId: null,
+      action: "scenario.send_skipped_no_channel",
+      entityType: "Message",
+      entityId: input.conversationId,
+      approvalStatus: "NONE",
+      customerPhone: conv?.customerPhone,
+      afterValue: { reason: "Conversation or channel missing/disconnected" },
+    });
+    return { sent: false, skippedWindow: false };
+  }
+
+  if (conv.channel.provider === "CLOUD_API") {
+    const lastInbound = await prisma.message.findFirst({
+      where: { conversationId: input.conversationId, direction: "INBOUND" },
+      orderBy: { createdAt: "desc" },
+    });
+    const withinWindow =
+      !!lastInbound &&
+      Date.now() - lastInbound.createdAt.getTime() <= CLOUD_API_WINDOW_MS;
+    if (!withinWindow) {
+      await logAction({
+        tenantId: input.tenantId,
+        agentId: null,
+        action: "scenario.send_skipped_window",
+        entityType: "Message",
+        entityId: input.conversationId,
+        approvalStatus: "NONE",
+        customerPhone: conv.customerPhone,
+        afterValue: { reason: "24h window closed on Cloud API", body: input.body },
+      });
+      return { sent: false, skippedWindow: true };
+    }
+  }
+
+  const provider = getProvider(conv.channel);
+  const sendResult = await provider.sendOptions({
+    to: conv.customerPhone,
+    body: input.body,
+    buttonLabel: input.buttonLabel,
+    options: input.options,
+  });
+
+  const storedBody = formatMenuBody(input.body, input.options);
+  const message = await prisma.message.create({
+    data: {
+      tenantId: input.tenantId,
+      conversationId: input.conversationId,
+      direction: "OUTBOUND",
+      senderType: "SCENARIO",
+      body: storedBody,
+      waMessageId: sendResult.waMessageId,
+    },
+  });
+  await prisma.conversation.update({
+    where: { id: input.conversationId },
+    data: { lastMessageAt: new Date() },
+  });
+  await logAction({
+    tenantId: input.tenantId,
+    agentId: null,
+    action: "scenario.menu",
+    entityType: "Message",
+    entityId: message.id,
+    approvalStatus: "NONE",
+    customerPhone: conv.customerPhone,
+    afterValue: {
+      body: input.body,
+      buttonLabel: input.buttonLabel,
+      options: input.options,
+      waMessageId: sendResult.waMessageId,
+    },
+  });
+  return { sent: true, skippedWindow: false };
+}
+
+// Resume every waiting Menu run on this conversation whose option matches the
+// inbound reply. Atomic claim (status WAITING, resumeAt null) prevents a
+// duplicate webhook delivery from advancing the same run twice.
+async function resumeWaitingMenuRun(e: ConversationInboundEvent): Promise<void> {
+  await withTenantContext(e.tenantId, async () => {
+    const runs = await prisma.scenarioRun.findMany({
+      where: {
+        tenantId: e.tenantId,
+        conversationId: e.conversationId,
+        status: "WAITING",
+        resumeAt: null,
+      },
+      include: { scenario: true },
+      take: 20,
+    });
+    for (const run of runs) {
+      if (!run.scenario || run.scenario.status !== "ACTIVE" || !run.currentNodeId) {
+        continue;
+      }
+      const graphParsed = scenarioGraphSchema.safeParse(run.scenario.graph);
+      if (!graphParsed.success) continue;
+      const graph = graphParsed.data;
+      const node = graph.nodes.find((n) => n.id === run.currentNodeId);
+      if (!node || node.type !== "menu") continue;
+      const option = matchMenuOption(node.data.options, {
+        body: e.body,
+        ...(e.interactive ? { interactive: e.interactive } : {}),
+      });
+      if (!option) continue;
+      const edge = graph.edges.find(
+        (ed) => ed.source === node.id && ed.sourceHandle === option.id
+      );
+      if (!edge) continue;
+      const contextParsed = runContextSchema.safeParse(run.context);
+      const context = contextParsed.success ? contextParsed.data : {};
+      const nextContext = {
+        ...context,
+        selected_option_id: option.id,
+        selected_option_title: option.label,
+        selected_option_message_id: e.messageId,
+      };
+      const claimed = await prisma.scenarioRun.updateMany({
+        where: { id: run.id, status: "WAITING", resumeAt: null },
+        data: {
+          status: "RUNNING",
+          currentNodeId: edge.target,
+          resumeAt: null,
+          context: toJsonValue(nextContext),
+        },
+      });
+      if (claimed.count === 1) {
+        void scheduleAdvance(run.id).catch((err: unknown) =>
+          console.error(`[scenario] menu resume ${run.id} threw:`, err)
+        );
+      }
+    }
+  });
+}
+
 // ─────────────────────────── Interpolation ───────────────────────────
 // Replace {{variable}} tokens with run-context values. Missing variables are
 // dropped (empty string) so a send never crashes on a missing field. Variable
@@ -1082,6 +1289,36 @@ export async function resumePausedRuns(): Promise<void> {
         entityId: run.id,
         approvalStatus: "NONE",
         afterValue: { reason: "stale_running_recovered" },
+      }).catch(() => undefined);
+    });
+  }
+  const staleChoiceCutoff = new Date(Date.now() - CHOICE_WAIT_TIMEOUT_MS);
+  const staleChoices = await withSystemContext(async () =>
+    prisma.scenarioRun.findMany({
+      where: {
+        status: "WAITING",
+        resumeAt: null,
+        updatedAt: { lt: staleChoiceCutoff },
+      },
+      select: { id: true, tenantId: true },
+      take: 50,
+    })
+  );
+  for (const run of staleChoices) {
+    await withTenantContext(run.tenantId, async () => {
+      const changed = await prisma.scenarioRun.updateMany({
+        where: { id: run.id, status: "WAITING", resumeAt: null },
+        data: { status: "FAILED" },
+      });
+      if (changed.count !== 1) return;
+      await logAction({
+        tenantId: run.tenantId,
+        agentId: null,
+        action: "scenario.run_stale_failed",
+        entityType: "ScenarioRun",
+        entityId: run.id,
+        approvalStatus: "NONE",
+        afterValue: { reason: "menu_choice_timeout" },
       }).catch(() => undefined);
     });
   }
