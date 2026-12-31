@@ -106,7 +106,7 @@ export const kpiTargetUpdateSchema = z.object({
 export type KpiTargetUpdateInput = z.infer<typeof kpiTargetUpdateSchema>;
 
 // One KPI row for the report: the target definition plus the live current
-// period plus the closed-period history (newest first).
+// period.
 export type KpiReportRow = {
   id: string;
   scope: KpiScopeName;
@@ -126,12 +126,22 @@ export type KpiReportRow = {
     progress: number; // 0-100 percent of target
     achieved: boolean;
   };
-  history: Array<{
-    key: string;
-    start: string;
-    end: string;
-    actual: number;
-    target: number;
-    achieved: boolean;
-  }>;
+};
+
+// One closed-period snapshot for the history table, newest first.
+export type KpiHistoryRow = {
+  id: string;
+  kpiTargetId: string;
+  periodKey: string;
+  periodStart: string;
+  periodEnd: string;
+  actual: number;
+  target: number;
+  achieved: boolean;
+  metric: KpiMetricName;
+  period: KpiPeriodName;
+  scope: KpiScopeName;
+  userName: string | null;
+  thresholdMinutes: number | null;
+  active: boolean;
 };

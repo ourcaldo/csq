@@ -131,8 +131,10 @@ A `/dashboard/kpi` page, OWNER-only:
 
 - Per active KPI: current-period actual vs target, progress percent, status
   (achieved / on track / behind), and days left in the period.
-- Per KPI history: one row per closed period (periodKey, actual, target,
-  achieved) - the "KPI for Nov, Oct, ..." timeline.
+- History table (amendment 2026-12-31, owner direction): a separate
+  `Riwayat Periode` table lists all closed-period snapshots for the tenant
+  (newest first, including inactive targets), not per-card lists. Columns:
+  period, metric, scope, actual, target/SLA, status.
 - KPI management lives on the same page (create, edit target, deactivate).
 
 ## 17.6 Security
