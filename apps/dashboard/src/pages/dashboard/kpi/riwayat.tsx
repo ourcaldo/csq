@@ -67,6 +67,8 @@ export default function KpiHistoryPage() {
   const [metric, setMetric] = useState("");
   const [period, setPeriod] = useState("");
   const [cakupan, setCakupan] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
   const { data: targetsData } = useApi<{ items: TargetFilterOption[] }>(
     "/api/dashboard/kpi/targets"
@@ -82,18 +84,22 @@ export default function KpiHistoryPage() {
   if (period) params.set("period", period);
   if (cakupan === "TENANT") params.set("scope", "TENANT");
   else if (cakupan.startsWith("USER:")) params.set("userId", cakupan.slice(5));
+  if (fromDate) params.set("from", fromDate);
+  if (toDate) params.set("to", toDate);
 
   const { data, loading, error } = useApi<ListResult<KpiHistoryRow>>(
     `/api/dashboard/kpi/history?${params.toString()}`
   );
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
-  const hasFilter = Boolean(metric || period || cakupan);
+  const hasFilter = Boolean(metric || period || cakupan || fromDate || toDate);
 
   function resetFilters() {
     setMetric("");
     setPeriod("");
     setCakupan("");
+    setFromDate("");
+    setToDate("");
     setPage(1);
   }
 
@@ -121,7 +127,7 @@ export default function KpiHistoryPage() {
 
         {!loading && !error && (
           <section className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/60 px-4 py-3.5 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex flex-col gap-3 border-b border-slate-200 bg-white px-4 py-3.5 xl:flex-row xl:items-center xl:justify-between">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal size={15} className="text-slate-500" />
                 <div>
@@ -183,6 +189,32 @@ export default function KpiHistoryPage() {
                   ))}
                 </select>
 
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    aria-label="Dari tanggal"
+                    value={fromDate}
+                    max={toDate || undefined}
+                    onChange={(e) => {
+                      setFromDate(e.target.value);
+                      setPage(1);
+                    }}
+                    className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700 focus:border-green-600 focus:outline-none"
+                  />
+                  <span className="text-xs text-slate-400">s/d</span>
+                  <input
+                    type="date"
+                    aria-label="Sampai tanggal"
+                    value={toDate}
+                    min={fromDate || undefined}
+                    onChange={(e) => {
+                      setToDate(e.target.value);
+                      setPage(1);
+                    }}
+                    className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700 focus:border-green-600 focus:outline-none"
+                  />
+                </div>
+
                 {hasFilter && (
                   <button
                     type="button"
@@ -198,7 +230,7 @@ export default function KpiHistoryPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <tr className="divide-x divide-slate-200 border-y border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                     <th className="px-4 py-3">Periode</th>
                     <th className="px-4 py-3">Metrik KPI</th>
                     <th className="px-4 py-3">Cakupan</th>
@@ -220,7 +252,7 @@ export default function KpiHistoryPage() {
                   {items.map((h) => {
                     const isResp = h.metric === "FIRST_RESPONSE";
                     return (
-                      <tr key={h.id} className="transition-colors hover:bg-slate-50/80">
+                      <tr key={h.id} className="divide-x divide-slate-100 transition-colors hover:bg-slate-50/80">
                         <td className="px-4 py-3.5 text-xs text-slate-700">
                           {periodKeyLabel(h.periodKey)}
                         </td>

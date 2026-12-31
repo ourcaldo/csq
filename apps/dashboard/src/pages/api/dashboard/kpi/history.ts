@@ -17,6 +17,11 @@ import {
 // tenant-scoped, paginated, filterable. Includes inactive targets because
 // deactivation never deletes history (PRD 17.4).
 
+const dateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((v) => new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v, "Tanggal tidak valid");
+
 const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -24,7 +29,13 @@ const querySchema = z.object({
   period: kpiPeriodSchema.optional(),
   scope: kpiScopeSchema.optional(),
   userId: z.string().uuid().optional(),
+  from: dateSchema.optional(),
+  to: dateSchema.optional(),
 });
+
+function jakartaDateStart(value: string): Date {
+  return new Date(`${value}T00:00:00+07:00`);
+}
 
 export default async function handler(
   req: NextApiRequest,
@@ -46,7 +57,13 @@ export default async function handler(
     if (!parsed.success) {
       return respondError(res, "VALIDATION_ERROR", "Parameter halaman tidak valid.");
     }
-    const { page, pageSize, metric, period, scope, userId } = parsed.data;
+    const { page, pageSize, metric, period, scope, userId, from, to } = parsed.data;
+    const fromDate = from ? jakartaDateStart(from) : null;
+    const toDate = to ? jakartaDateStart(to) : null;
+    if (fromDate && toDate && fromDate > toDate) {
+      return respondError(res, "VALIDATION_ERROR", "Tanggal awal tidak boleh setelah tanggal akhir.");
+    }
+
     const targetFilter = {
       ...(metric ? { metric } : {}),
       ...(period ? { period } : {}),
@@ -56,6 +73,8 @@ export default async function handler(
     const where = {
       tenantId,
       ...(Object.keys(targetFilter).length > 0 ? { kpiTarget: targetFilter } : {}),
+      ...(fromDate ? { periodEnd: { gt: fromDate } } : {}),
+      ...(toDate ? { periodStart: { lt: new Date(toDate.getTime() + 24 * 60 * 60 * 1000) } } : {}),
     };
 
     const [total, snapshots] = await Promise.all([
