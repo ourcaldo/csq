@@ -6,10 +6,12 @@
 import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import type { GetServerSideProps } from "next";
+import Link from "next/link";
 import {
   Buildings,
   CheckCircle,
   ChatCircleText,
+  ClockCounterClockwise,
   Lightning,
   ShoppingCart,
   SlidersHorizontal,
@@ -21,12 +23,7 @@ import {
 import { withAuth } from "@attcos/core/lib/auth";
 import { apiSend } from "@/lib/api-client";
 import { useApi } from "@/hooks/use-api";
-import type {
-  KpiHistoryRow,
-  KpiReportRow,
-  KpiMetricName,
-  KpiPeriodName,
-} from "@attcos/core/types/kpi";
+import type { KpiReportRow, KpiMetricName, KpiPeriodName } from "@attcos/core/types/kpi";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { cn } from "@attcos/ui/lib/utils";
 
@@ -89,7 +86,6 @@ function daysLeft(endIso: string): number {
 export default function KpiPage() {
   const { data: reportData, refresh: refreshReport } = useApi<{
     items: KpiReportRow[];
-    history: KpiHistoryRow[];
   }>("/api/dashboard/kpi/report");
   const { data: targetsData, refresh: refreshTargets } = useApi<{
     items: KpiTargetRow[];
@@ -100,7 +96,6 @@ export default function KpiPage() {
   const members = teamData?.items ?? [];
   const targets = targetsData?.items ?? [];
   const report = reportData?.items ?? [];
-  const history = reportData?.history ?? [];
 
   // View state
   const [staffFilter, setStaffFilter] = useState("");
@@ -278,13 +273,22 @@ export default function KpiPage() {
       title="KPI & Target Kinerja"
       description="Pantau pencapaian target tim dan tenant yang dihitung otomatis dari aktivitas percakapan, pesanan, dan pipeline."
       actions={
-        <button
-          onClick={() => setCreateOpen(true)}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-green-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 active:scale-[0.99]"
-        >
-          <span className="text-sm font-bold leading-none">+</span>
-          <span>KPI Baru</span>
-        </button>
+        <>
+          <Link
+            href="/dashboard/kpi/riwayat"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            <ClockCounterClockwise size={15} />
+            <span>Riwayat Periode</span>
+          </Link>
+          <button
+            onClick={() => setCreateOpen(true)}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-green-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-green-700 active:scale-[0.99]"
+          >
+            <span className="text-sm font-bold leading-none">+</span>
+            <span>KPI Baru</span>
+          </button>
+        </>
       }
     >
       {/* Summary metrics strip */}
@@ -449,76 +453,6 @@ export default function KpiPage() {
                 </div>
               );
             })}
-          </div>
-        )}
-      </section>
-
-      {/* Riwayat Periode */}
-      <section className="mb-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-200 bg-slate-50/50 px-4 py-3.5">
-          <h2 className="text-sm font-semibold text-slate-900">Riwayat Periode</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Semua periode yang sudah ditutup, terbaru lebih dulu.
-          </p>
-        </div>
-
-        {history.length === 0 ? (
-          <div className="py-12 text-center">
-            <p className="text-sm font-semibold text-slate-900">Belum ada riwayat periode</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Riwayat akan terisi otomatis setelah periode KPI pertama ditutup.
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="px-4 py-3">Periode</th>
-                  <th className="px-4 py-3">Metrik KPI</th>
-                  <th className="px-4 py-3">Cakupan</th>
-                  <th className="px-4 py-3">Aktual</th>
-                  <th className="hidden px-4 py-3 sm:table-cell">Target / Batas</th>
-                  <th className="px-4 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {history.map((h) => {
-                  const isResp = h.metric === "FIRST_RESPONSE";
-                  return (
-                    <tr key={h.id} className="transition-colors hover:bg-slate-50/80">
-                      <td className="px-4 py-3 text-slate-700">{periodKeyLabel(h.periodKey)}</td>
-                      <td className="px-4 py-3 font-medium text-slate-900">{METRIC_LABELS[h.metric]}</td>
-                      <td className="px-4 py-3 text-slate-700">
-                        {h.scope === "TENANT" ? "Seluruh tenant" : (h.userName ?? "Staf")}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs font-medium tabular-nums text-slate-900">
-                        {isResp ? `${h.actual.toFixed(0)}%` : String(Math.round(h.actual))}
-                      </td>
-                      <td className="hidden px-4 py-3 font-mono text-xs tabular-nums text-slate-700 sm:table-cell">
-                        {isResp
-                          ? h.thresholdMinutes !== null
-                            ? `respons < ${h.thresholdMinutes} mnt`
-                            : "-"
-                          : String(h.target)}
-                      </td>
-                      <td
-                        className={cn(
-                          "px-4 py-3 text-xs",
-                          isResp
-                            ? "text-slate-500"
-                            : h.achieved
-                              ? "text-green-700"
-                              : "text-slate-500"
-                        )}
-                      >
-                        {isResp ? "Metrik SLA" : h.achieved ? "Tercapai" : "Tidak tercapai"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
           </div>
         )}
       </section>

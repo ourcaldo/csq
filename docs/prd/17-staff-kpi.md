@@ -131,10 +131,11 @@ A `/dashboard/kpi` page, OWNER-only:
 
 - Per active KPI: current-period actual vs target, progress percent, status
   (achieved / on track / behind), and days left in the period.
-- History table (amendment 2026-12-31, owner direction): a separate
-  `Riwayat Periode` table lists all closed-period snapshots for the tenant
-  (newest first, including inactive targets), not per-card lists. Columns:
-  period, metric, scope, actual, target/SLA, status.
+- History (amendment 2026-12-31, owner direction): not shown on the KPI
+  page by default. A `Riwayat Periode` button opens a separate
+  `/dashboard/kpi/riwayat` page with a paginated table of all closed-period
+  snapshots for the tenant (newest first, including inactive targets).
+  Columns: period, metric, scope, actual, target/SLA, status.
 - KPI management lives on the same page (create, edit target, deactivate).
 
 ## 17.6 Security
