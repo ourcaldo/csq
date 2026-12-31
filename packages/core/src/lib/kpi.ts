@@ -179,67 +179,75 @@ export async function computeActual(
     return { value, meta: null };
   }
 
-  // FIRST_RESPONSE (amended 2026-11-10, owner review): measurement-only.
-  // Incoming chats = conversations that received a customer message in the
-  // window. Answered = at least one human reply in the window whose latency
-  // to the newest customer message before it is within the SLA. Value =
-  // derived share (no configured percentage), meta carries the average
-  // latency and the raw chat counts.
+  // FIRST_RESPONSE (amended 2026-12-31, owner direction): the response
+  // clock starts when a lead is assigned to a human agent, not when the
+  // customer message arrived. Only conversations assigned to a human in the
+  // window count. Staff scope: assignments to that user; tenant scope: all
+  // human assignments. Answered = first human reply after assignment within
+  // the SLA. Value = derived share; meta carries the average latency and the
+  // assigned/answered chat counts.
   const slaSeconds = (input.thresholdMinutes ?? 0) * 60;
-  const userFilter =
+  const assignUserFilter =
     input.scope === "USER" && input.userId
-      ? Prisma.sql` AND r."senderUserId" = ${input.userId}`
+      ? Prisma.sql` AND COALESCE(a."afterValue"->>'assigneeUserId', a."afterValue"->>'escalatedToUserId') = ${input.userId}`
+      : Prisma.empty;
+  const replyUserFilter =
+    input.scope === "USER" && input.userId
+      ? Prisma.sql` AND (r."senderUserId" IS NULL OR r."senderUserId" = ${input.userId})`
       : Prisma.empty;
   const rows = await tenantRaw(
     input.tenantId,
     prisma.$queryRaw<
-      Array<{ incoming: number; answered: number; avgSeconds: number | null }>
+      Array<{ assigned: number; answered: number; avgSeconds: number | null }>
     >`
-      WITH incoming AS (
-        SELECT DISTINCT m."conversationId" AS cid
-        FROM "Message" m
-        WHERE m."tenantId" = ${input.tenantId}
-          AND m."direction" = 'INBOUND'
-          AND m."isInternal" = false
-          AND m."createdAt" >= ${from}
-          AND m."createdAt" < ${to}
+      WITH raw_assignments AS (
+        SELECT a."entityId" AS cid,
+               a."createdAt" AS assigned_at
+        FROM "AuditLog" a
+        WHERE a."tenantId" = ${input.tenantId}
+          AND a."entityType" = 'Conversation'
+          AND a."createdAt" >= ${from}
+          AND a."createdAt" < ${to}
+          AND (
+            (a.action IN ('conversation.assign', 'conversation.handoff')
+              AND NULLIF(a."afterValue"->>'assigneeUserId', '') IS NOT NULL)
+            OR
+            (a.action = 'conversation.agent_error_handoff'
+              AND NULLIF(a."afterValue"->>'escalatedToUserId', '') IS NOT NULL)
+          )${assignUserFilter}
+      ),
+      assignments AS (
+        SELECT cid, MIN(assigned_at) AS assigned_at
+        FROM raw_assignments
+        GROUP BY cid
       ),
       latencies AS (
-        SELECT r."conversationId" AS cid,
-               EXTRACT(EPOCH FROM (r."createdAt" - sub.inbound_at)) AS secs
-        FROM "Message" r
-        JOIN (
-          SELECT m2."conversationId", m2."id", m2."createdAt",
-                 (SELECT MAX(mi."createdAt") FROM "Message" mi
-                  WHERE mi."conversationId" = m2."conversationId"
-                    AND mi."direction" = 'INBOUND'
-                    AND mi."isInternal" = false
-                    AND mi."createdAt" < m2."createdAt") AS inbound_at
-          FROM "Message" m2
-          WHERE m2."tenantId" = ${input.tenantId}
-            AND m2."direction" = 'OUTBOUND'
-            AND m2."senderType" = 'HUMAN'
-            AND m2."isInternal" = false
-            AND m2."createdAt" >= ${from}
-            AND m2."createdAt" < ${to}
-        ) sub ON sub.id = r.id
-        WHERE sub.inbound_at IS NOT NULL${userFilter}
+        SELECT a.cid,
+               EXTRACT(EPOCH FROM (MIN(r."createdAt") - a.assigned_at)) AS secs
+        FROM assignments a
+        JOIN "Message" r ON r."conversationId" = a.cid
+          AND r."tenantId" = ${input.tenantId}
+          AND r.direction = 'OUTBOUND'
+          AND r."senderType" = 'HUMAN'
+          AND r."isInternal" = false
+          AND r."createdAt" >= a.assigned_at${replyUserFilter}
+        GROUP BY a.cid, a.assigned_at
       )
       SELECT
-        (SELECT COUNT(*) FROM incoming)::int AS "incoming",
-        (SELECT COUNT(DISTINCT l.cid) FROM latencies l
+        (SELECT COUNT(*) FROM assignments)::int AS "assigned",
+        (SELECT COUNT(*) FROM latencies l
           WHERE l.secs <= ${slaSeconds})::int AS "answered",
         (SELECT AVG(l.secs) FROM latencies l) AS "avgSeconds"
     `
   );
-  const incoming = rows[0]?.incoming ?? 0;
+  const assigned = rows[0]?.assigned ?? 0;
   const answered = rows[0]?.answered ?? 0;
-  const value = incoming > 0 ? (answered / incoming) * 100 : 0;
+  const value = assigned > 0 ? (answered / assigned) * 100 : 0;
   return {
     value,
     meta: {
       thresholdMinutes: input.thresholdMinutes,
-      incomingChats: incoming,
+      assignedChats: assigned,
       answeredChats: answered,
       avgMinutes:
         rows[0]?.avgSeconds !== null && rows[0]?.avgSeconds !== undefined

@@ -385,15 +385,15 @@ export default function KpiPage() {
                         </div>
                       </div>
                       <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                        {typeof meta.incomingChats === "number" ? (
+                        {typeof meta.assignedChats === "number" && meta.assignedChats > 0 ? (
                           <>
                             <strong className="font-semibold text-slate-800">
-                              {String(meta.answeredChats ?? 0)} dari {String(meta.incomingChats)}
+                              {String(meta.answeredChats ?? 0)} dari {String(meta.assignedChats)}
                             </strong>{" "}
-                            chat direspons &lt; {k.thresholdMinutes} menit
+                            chat ditugaskan ke agen direspons &lt; {k.thresholdMinutes} menit
                           </>
                         ) : (
-                          "Belum ada chat masuk"
+                          "Belum ada chat ditugaskan ke agen"
                         )}
                         {typeof meta.avgMinutes === "number" && (
                           <>

@@ -3,6 +3,7 @@ import prisma from "@attcos/core/lib/db";
 import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import {
   closeDueSnapshots,
+  computeActual,
   periodWindow,
   periodEndingAt,
 } from "@attcos/core/lib/kpi";
@@ -88,6 +89,24 @@ async function main(): Promise<void> {
     console.log(
       `[kpi] snapshot close idempotent (rows=${writtenAgain}, before=${before})`
     );
+
+    const firstResponse = targets.find((t) => t.metric === "FIRST_RESPONSE");
+    if (firstResponse) {
+      const window = periodWindow(firstResponse.period, new Date());
+      const actual = await computeActual(firstResponse, window.start, window.end);
+      const meta = actual.meta;
+      assert.ok(meta, "FIRST_RESPONSE must return meta");
+      assert.strictEqual(typeof meta.assignedChats, "number", "assignedChats meta");
+      assert.strictEqual(typeof meta.answeredChats, "number", "answeredChats meta");
+      assert.ok(
+        Number(meta.answeredChats) <= Number(meta.assignedChats),
+        "answeredChats cannot exceed assignedChats"
+      );
+      assert.ok(actual.value >= 0 && actual.value <= 100, "FIRST_RESPONSE value 0-100");
+      console.log(
+        `[kpi] FIRST_RESPONSE assignment clock ok (assigned=${meta.assignedChats}, answered=${meta.answeredChats})`
+      );
+    }
   });
   console.log("[kpi] all checks passed");
 }

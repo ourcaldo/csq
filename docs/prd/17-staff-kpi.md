@@ -29,7 +29,7 @@ Four metrics:
 |---|---|---|---|
 | `ORDERS` | yes | **not offered** | Count of Order rows created in the period. |
 | `DEALS_WON` | yes | yes | Count of pipeline moves into a WON-kind stage in the period. Staff scope: only moves made by that user (`movedByUserId`). |
-| `FIRST_RESPONSE` | yes | yes | Measurement metric (amendment 2026-11-10, owner review): config is ONLY the period + an SLA threshold in minutes. The value is the DERIVED share of incoming chats answered by a human within the SLA (answered chats / chats that received a customer message), plus the average latency as context. No percentage target is configured - numeric targets exist only for ORDERS and DEALS_WON (owner direction: "target angka hanya untuk pesanan dan deal"). No achieved/progress state. |
+| `FIRST_RESPONSE` | yes | yes | Measurement metric (amendment 2026-12-31, owner direction): config is ONLY the period + an SLA threshold in minutes. The response clock starts when a lead/conversation is assigned to a human agent. The value is the DERIVED share of chats assigned to a human in the period whose first human reply after assignment is within the SLA (answered assigned chats / chats assigned to a human), plus the average latency as context. No percentage target is configured - numeric targets exist only for ORDERS and DEALS_WON (owner direction: "target angka hanya untuk pesanan dan deal"). No achieved/progress state. |
 | `REPLIES` | yes | yes | Count of UNIQUE conversations that received at least one human reply in the period (amendment 2026-11-10: it previously counted every message; "balas 50 chat" means 50 chats, not 50 messages in one chat). Staff scope: chats that user replied in. |
 
 Decisions baked in (veto in review if wrong):
@@ -49,16 +49,19 @@ Decisions baked in (veto in review if wrong):
    AI stage moves never credit a staff member. Tenant-scope totals include
    AI work (a tenant KPI measures the business, a staff KPI measures the
    human).
-4. **Chats the human never answered do not count against `FIRST_RESPONSE`.**
-   AI-handled chats are invisible to the staff responsiveness KPI; only
-   conversations where a human actually replied are measured.
-5. **The response clock is the customer's clock.** FIRST_RESPONSE measures
-   inbound arrival -> first human reply. Only conversations where a human
-   actually replied are measured (point 4), so the latency measured is the
-   human's response time. Note (amendment 2026-11-18): the reply-as-takeover
-   rule this point previously leaned on was removed (PRD 03 15.8) - a reply no
-   longer reassigns, but the measurement is unchanged: it keys on the human
-   reply itself, not on assignment.
+4. **Only chats assigned to a human count for `FIRST_RESPONSE`.** Unassigned
+   and AI-handled chats are invisible. Staff scope counts assignments to that
+   staff member; tenant scope counts all human assignments. Assigned chats
+   with no human reply remain in the denominator as unanswered.
+5. **The response clock starts at human assignment (amendment 2026-12-31,
+   owner direction).** FIRST_RESPONSE measures assignment -> first human reply
+   after assignment, not inbound arrival -> reply. Assignment events come from
+   `AuditLog` (`conversation.assign`, `conversation.handoff`,
+   `conversation.agent_error_handoff`); one earliest assignment per
+   conversation in the period is used. Staff scope accepts phone-sent human
+   replies with no `senderUserId` as the assigned human's response, but does
+   not credit a reply from a different identified staff user. This supersedes
+   the 2026-11-18 note that keyed the metric on the human reply itself.
 
 ## 17.2 KPI targets (configuration)
 
