@@ -75,10 +75,12 @@ export function startScheduler(): void {
   const kpiTick = (): void => {
     void withSystemLock("kpi-snapshots", 300, closeDueSnapshots)
       .then((r) => {
-        if (r && r.written > 0) {
+        if (r) {
           console.log(
             `[scheduler] KPI snapshots: wrote ${r.written} across ${r.tenants} tenant(s)`
           );
+        } else {
+          console.log("[scheduler] KPI snapshots: skipped (lock held)");
         }
       })
       .catch((err: unknown) => {
