@@ -3,7 +3,7 @@ import type { KpiMetric, KpiPeriod, KpiTarget } from "@prisma/client";
 import prisma from "@attcos/core/lib/db";
 import {
   tenantRaw,
-  withSystemContext,
+  withSystemTransaction,
   withTenantContext,
 } from "@attcos/core/lib/tenant-context";
 
@@ -269,8 +269,8 @@ export async function closeDueSnapshots(): Promise<{
   tenants: number;
   written: number;
 }> {
-  const targets = await withSystemContext(() =>
-    prisma.kpiTarget.findMany({ where: { active: true } })
+  const targets = await withSystemTransaction((tx) =>
+    tx.kpiTarget.findMany({ where: { active: true } })
   );
   const tenants = new Set(targets.map((t) => t.tenantId));
   let written = 0;
