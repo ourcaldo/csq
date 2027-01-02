@@ -352,8 +352,8 @@ export default async function handler(
             m.kind === "text" &&
             !m.interactive &&
             (recorded.created
-              ? await shouldScenarioOwnNewConversation(channel.tenantId)
-              : await shouldScenarioOwnMessage(channel.tenantId))
+              ? await shouldScenarioOwnNewConversation(channel.tenantId, channel.id)
+              : await shouldScenarioOwnMessage(channel.tenantId, channel.id))
           ) {
             return;
           }

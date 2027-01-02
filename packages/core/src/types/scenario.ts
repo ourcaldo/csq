@@ -292,6 +292,7 @@ export type RunContext = z.infer<typeof runContextSchema>;
 export type Scenario = {
   id: string;
   tenantId: string;
+  channelId: string | null;
   name: string;
   description: string | null;
   status: ScenarioStatus;

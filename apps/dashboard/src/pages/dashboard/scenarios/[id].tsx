@@ -98,6 +98,14 @@ type TeamMember = { id: string; name: string; role: string };
 // lazy-seeds the default template so the list is never empty in practice).
 type StageOption = { id: string; name: string; order: number; kind: string };
 
+type ChannelOption = {
+  id: string;
+  label: string;
+  phoneNumber: string | null;
+  provider: "CLOUD_API" | "BAILEYS";
+  status: string;
+};
+
 // Right-click context menu state. `flowX/flowY` are canvas coords for placing a
 // new node; `clientX/clientY` are viewport coords for positioning the menu.
 type MenuState =
@@ -163,12 +171,17 @@ function Builder({ id }: { id: string }) {
     "/api/dashboard/pipeline"
   );
   const stages: StageOption[] = pipelineData?.stages ?? [];
+  const { data: channelData } = useApi<{ items: ChannelOption[] }>(
+    "/api/dashboard/scenarios/channels"
+  );
+  const channels: ChannelOption[] = channelData?.items ?? [];
 
   const [nodes, setNodes, onNodesChangeRaw] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChangeRaw] = useEdgesState<Edge>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [channelId, setChannelId] = useState("");
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -185,6 +198,7 @@ function Builder({ id }: { id: string }) {
     setEdges(scenario.graph.edges);
     setName(scenario.name);
     setDescription(scenario.description ?? "");
+    setChannelId(scenario.channelId ?? "");
   }, [scenario, setNodes, setEdges]);
 
   const selectedNode = useMemo(
@@ -578,6 +592,7 @@ function Builder({ id }: { id: string }) {
       await apiSend<Scenario>(`/api/dashboard/scenarios/${id}`, "PUT", {
         name,
         description: description || undefined,
+        channelId: channelId || null,
         triggerType,
         triggerConfig,
         graph,
@@ -784,11 +799,14 @@ function Builder({ id }: { id: string }) {
         <span className="text-xs text-slate-500">
           Pemicu: {TRIGGER_LABEL[scenario.triggerType]}
         </span>
+        <span className="text-xs text-slate-500">
+          Saluran: {channelId ? channels.find((c) => c.id === channelId)?.label ?? "Saluran" : "Semua saluran"}
+        </span>
         {formInfo && <span className="text-xs text-green-700">{formInfo}</span>}
         {formError && <span className="text-xs text-destructive">{formError}</span>}
       </div>
 
-      <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+      <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-4">
         <div className="md:col-span-1">
           <Label htmlFor="scn-name">Nama</Label>
           <Input
@@ -797,6 +815,23 @@ function Builder({ id }: { id: string }) {
             disabled={!canEdit}
             onChange={(e) => setName(e.target.value)}
           />
+        </div>
+        <div className="md:col-span-1">
+          <Label htmlFor="scn-channel">Saluran Aktif</Label>
+          <Select
+            id="scn-channel"
+            disabled={!canEdit}
+            value={channelId}
+            onChange={(e) => setChannelId(e.target.value)}
+          >
+            <option value="">Semua saluran</option>
+            {channels.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+                {c.phoneNumber ? ` (${c.phoneNumber})` : ""}
+              </option>
+            ))}
+          </Select>
         </div>
         <div className="md:col-span-2">
           <Label htmlFor="scn-desc">Deskripsi</Label>

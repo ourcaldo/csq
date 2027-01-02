@@ -41,6 +41,14 @@ const STATUS_TONE: Record<ScenarioStatus, "neutral" | "green" | "amber"> = {
   PAUSED: "amber",
 };
 
+type ChannelOption = {
+  id: string;
+  label: string;
+  phoneNumber: string | null;
+  provider: "CLOUD_API" | "BAILEYS";
+  status: string;
+};
+
 export default function ScenariosPage() {
   const router = useRouter();
   const { data: session } = useSession();
@@ -57,6 +65,14 @@ export default function ScenariosPage() {
 
   const url = `/api/dashboard/scenarios?page=${page}&pageSize=${PAGE_SIZE}`;
   const { data, loading, error, refresh } = useApi<ListResult<Scenario>>(url);
+  const { data: channelData } = useApi<{ items: ChannelOption[] }>(
+    "/api/dashboard/scenarios/channels"
+  );
+  const channelLabel = (id: string | null): string => {
+    if (!id) return "Semua saluran";
+    const ch = (channelData?.items ?? []).find((c) => c.id === id);
+    return ch ? `${ch.label}${ch.phoneNumber ? ` (${ch.phoneNumber})` : ""}` : "Saluran";
+  };
 
   async function onCreate() {
     // Quick-create: name + trigger chosen inline, then open the builder.
@@ -134,6 +150,7 @@ export default function ScenariosPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Nama</TableHead>
+                  <TableHead>Saluran</TableHead>
                   <TableHead>Pemicu</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Aksi</TableHead>
@@ -142,7 +159,7 @@ export default function ScenariosPage() {
               <TableBody>
                 {data && data.items.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={4}>
+                    <TableCell colSpan={5}>
                       <StateNotice
                         variant="empty"
                         message="Belum ada skenario. Klik 'Tambah Skenario' untuk mulai."
@@ -162,6 +179,9 @@ export default function ScenariosPage() {
                       {s.description && (
                         <p className="max-w-md truncate text-xs text-slate-500">{s.description}</p>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-xs text-slate-600">{channelLabel(s.channelId)}</span>
                     </TableCell>
                     <TableCell>
                       <Badge variant="secondary">{TRIGGER_LABEL[s.triggerType]}</Badge>

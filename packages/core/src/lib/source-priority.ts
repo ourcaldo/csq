@@ -70,20 +70,28 @@ export async function resolveInventory(
   productId: string,
   tx?: Prisma.TransactionClient
 ): Promise<ResolvedInventory | null> {
-  const client = tx ?? prisma;
-  const tenant = await client.tenant.findUnique({ where: { id: tenantId } });
+  const tenant = tx
+    ? await tx.tenant.findUnique({ where: { id: tenantId } })
+    : await prisma.tenant.findUnique({ where: { id: tenantId } });
   const priority = tenant ? readSourcePriority(tenant.settings) : [...DEFAULT_PRIORITY];
 
-  const snapshots = await client.inventorySnapshot.findMany({
-    where: { tenantId, productId },
-    orderBy: { updatedAt: "desc" },
-  });
+  const snapshots = tx
+    ? await tx.inventorySnapshot.findMany({
+        where: { tenantId, productId },
+        orderBy: { updatedAt: "desc" },
+      })
+    : await prisma.inventorySnapshot.findMany({
+        where: { tenantId, productId },
+        orderBy: { updatedAt: "desc" },
+      });
   const resolved = resolveInventoryBySnapshots(snapshots, priority);
   if (resolved) return resolved;
 
   // Fall back to the canonical Inventory row. It carries no per-source
   // confidence (it IS the resolved authority), so it reports full confidence.
-  const inv = await client.inventory.findFirst({ where: { tenantId, productId } });
+  const inv = tx
+    ? await tx.inventory.findFirst({ where: { tenantId, productId } })
+    : await prisma.inventory.findFirst({ where: { tenantId, productId } });
   return inv
     ? {
         quantity: inv.quantity,

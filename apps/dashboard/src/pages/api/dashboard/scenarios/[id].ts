@@ -22,6 +22,7 @@ import { validateScenarioGraph } from "@attcos/core/lib/scenario-validate";
 const updateSchema = z.object({
   name: z.string().min(1).max(120).optional(),
   description: z.string().max(2000).optional(),
+  channelId: z.string().uuid().nullable().optional(),
   triggerType: triggerTypeSchema.optional(),
   triggerConfig: triggerConfigSchema.optional(),
   graph: scenarioGraphSchema.optional(),
@@ -77,6 +78,15 @@ export default async function handler(
         return respondError(res, "VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Input tidak valid.");
       }
       const data = parsed.data;
+      if (data.channelId) {
+        const channel = await prisma.channel.findFirst({
+          where: { id: data.channelId, tenantId },
+          select: { id: true },
+        });
+        if (!channel) {
+          return respondError(res, "VALIDATION_ERROR", "Saluran tidak ditemukan dalam tenant ini.");
+        }
+      }
 
       // Semantic graph validation on any graph-bearing edit (audit run-1):
       // the Zod shape parse alone let cycles/dangling nodes into stored graphs.
@@ -129,6 +139,7 @@ export default async function handler(
         data: {
           ...(data.name !== undefined ? { name: data.name } : {}),
           ...(data.description !== undefined ? { description: data.description } : {}),
+          ...(data.channelId !== undefined ? { channelId: data.channelId } : {}),
           ...(data.triggerType !== undefined ? { triggerType: data.triggerType } : {}),
           ...(data.triggerConfig !== undefined ? { triggerConfig: data.triggerConfig } : {}),
           ...(data.graph !== undefined ? { graph: data.graph } : {}),

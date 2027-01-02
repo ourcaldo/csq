@@ -39,6 +39,7 @@ the file contents and names.
 | `33-llm-usage-and-cost-tracking.md` | new | LLM usage and cost: per-call token capture (agent turns, scenario AI, embeddings, guard), operator-entered USD model prices with daily USD/IDR FX snapshots, cost in USD and IDR per call, and admin visibility (LLM Usage page, Overview tiles, Plans column) | Live - implemented and verified 2026-11-27 |
 | `34-baileys-pairing-reliability.md` | new | Baileys pairing: extend the QR window (`qrTimeout` 120s) and add the phone-number pairing code as a second linking method (8-char code, regenerate, same per-channel KELOLA gate) | Live - implemented and accepted 2026-12-03: real pairing via code, 34s code-to-connected (`ea539ed`, `46c6ebb`, `e019bce`) |
 | `35-scenario-interactive-menu.md` | new | Scenario Menu node: WABA Official interactive list/buttons, inbound choice resume, branching to specific human agents; Baileys numbered fallback; 24h window and RLS rules | Live - implemented 2026-12-31 |
+| `36-scenario-channel-scope.md` | new | Scenario channel scope: optional `Scenario.channelId` selector and engine filtering so a scenario can be limited to one WhatsApp channel | Live - implemented 2027-01-02 |
 
 Companion working documents (plans, registers, status) stay in `docs/`
 with date prefixes, e.g. `docs/plans/2026-11-08-enterprise-architecture-plan.md`.

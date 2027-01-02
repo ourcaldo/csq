@@ -65,13 +65,19 @@ export function matchMenuOption(
 
 async function activeMenuScenarioExists(
   tenantId: string,
-  triggers: Array<"ON_NEW_CONVERSATION" | "ON_MESSAGE">
+  triggers: Array<"ON_NEW_CONVERSATION" | "ON_MESSAGE">,
+  channelId: string
 ): Promise<boolean> {
   const entitlements = await getTenantEntitlements(tenantId);
   if (!entitlements.features.includes("scenarios")) return false;
   return withTenantContext(tenantId, async () => {
     const scenarios = await prisma.scenario.findMany({
-      where: { tenantId, triggerType: { in: triggers }, status: "ACTIVE" },
+      where: {
+        tenantId,
+        triggerType: { in: triggers },
+        status: "ACTIVE",
+        OR: [{ channelId: null }, { channelId }],
+      },
       select: { graph: true },
     });
     for (const s of scenarios) {
@@ -87,12 +93,22 @@ async function activeMenuScenarioExists(
 // True when an active new-conversation or per-message scenario sends a Menu
 // node. The webhook/Baileys ingest then lets the scenario own the reply instead
 // of firing a parallel AI auto-reply.
-export async function shouldScenarioOwnNewConversation(tenantId: string): Promise<boolean> {
-  return activeMenuScenarioExists(tenantId, ["ON_NEW_CONVERSATION", "ON_MESSAGE"]);
+export async function shouldScenarioOwnNewConversation(
+  tenantId: string,
+  channelId: string
+): Promise<boolean> {
+  return activeMenuScenarioExists(
+    tenantId,
+    ["ON_NEW_CONVERSATION", "ON_MESSAGE"],
+    channelId
+  );
 }
 
-export async function shouldScenarioOwnMessage(tenantId: string): Promise<boolean> {
-  return activeMenuScenarioExists(tenantId, ["ON_MESSAGE"]);
+export async function shouldScenarioOwnMessage(
+  tenantId: string,
+  channelId: string
+): Promise<boolean> {
+  return activeMenuScenarioExists(tenantId, ["ON_MESSAGE"], channelId);
 }
 
 // WAITING runs with resumeAt=null are paused on a Menu node waiting for the

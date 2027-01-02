@@ -1238,8 +1238,8 @@ async function connectBaileysChannelInner(
             kind === "text" &&
             !content.interactive &&
             (recorded.created
-              ? await shouldScenarioOwnNewConversation(tenantId)
-              : await shouldScenarioOwnMessage(tenantId))
+              ? await shouldScenarioOwnNewConversation(tenantId, channel.id)
+              : await shouldScenarioOwnMessage(tenantId, channel.id))
           ) {
             return;
           }

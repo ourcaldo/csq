@@ -240,20 +240,23 @@ async function startRunsForTrigger(
       continue;
     }
 
+    const conv = await prisma.conversation.findFirst({
+      where: { id: conversationId, tenantId },
+      select: { channelId: true, status: true, settings: true },
+    });
+    if (!conv) continue;
+    if (scenario.channelId && conv.channelId !== scenario.channelId) continue;
+
     if (triggerType === "ON_MESSAGE") {
       const cfg = parseTriggerConfig(scenario.triggerConfig);
       const rearmMinutes = cfg?.rearmAfterMinutes ?? 24 * 60;
-      const conv = await prisma.conversation.findFirst({
-        where: { id: conversationId, tenantId },
-        select: { status: true, settings: true },
-      });
       const lastRun = await prisma.scenarioRun.findFirst({
         where: { scenarioId: scenario.id, conversationId },
         orderBy: { createdAt: "desc" },
         select: { createdAt: true },
       });
       if (lastRun) {
-        const solvedAt = solvedAtFromSettings(conv?.settings);
+        const solvedAt = solvedAtFromSettings(conv.settings);
         const solvedAfterLastRun =
           !!solvedAt && solvedAt.getTime() > lastRun.createdAt.getTime();
         const withinWindow =
@@ -261,7 +264,7 @@ async function startRunsForTrigger(
         if (
           withinWindow &&
           !solvedAfterLastRun &&
-          conv?.status !== "RESOLVED"
+          conv.status !== "RESOLVED"
         ) {
           continue;
         }
@@ -1486,7 +1489,7 @@ export async function runScheduledTriggers(): Promise<void> {
 // optionally narrowed to a tag (e.g. only customers tagged "promo"). Most
 // recent activity first; capped at SCHEDULE_TARGET_CAP per fire.
 async function fireForConversations(
-  scenario: { id: string; tenantId: string },
+  scenario: { id: string; tenantId: string; channelId: string | null },
   opts: { dedupPrefix: string; tagFilter: string | null }
 ): Promise<void> {
   // SEC-4 + RLS (PRD 16): no fire for a suspended tenant; the conversation
@@ -1498,6 +1501,7 @@ async function fireForConversations(
       tenantId: scenario.tenantId,
       status: "OPEN",
       channel: { status: "CONNECTED" },
+      ...(scenario.channelId ? { channelId: scenario.channelId } : {}),
       ...(opts.tagFilter
         ? { tags: { some: { tag: { name: opts.tagFilter } } } }
         : {}),
@@ -1544,7 +1548,7 @@ async function fireForConversations(
 // already nudged today are filtered out BEFORE the per-conversation last-
 // message lookup so the every-minute scan stays cheap after the first pass.
 async function fireForSilentConversations(
-  scenario: { id: string; tenantId: string },
+  scenario: { id: string; tenantId: string; channelId: string | null },
   afterMinutes: number,
   dateKey: string
 ): Promise<void> {
@@ -1553,6 +1557,7 @@ async function fireForSilentConversations(
   await withTenantContext(scenario.tenantId, async () => {
     const cutoff = new Date(Date.now() - afterMinutes * 60 * 1000);
     const prefix = `noreply:${dateKey}:`;
+    const channelId = scenario.channelId ?? null;
     const candidates = await tenantRaw(
       scenario.tenantId,
       prisma.$queryRaw<Array<{ id: string }>>`
@@ -1569,6 +1574,7 @@ async function fireForSilentConversations(
         WHERE c."tenantId" = ${scenario.tenantId}
           AND c.status = 'OPEN'
           AND c."lastMessageAt" <= ${cutoff}
+          AND (${channelId}::text IS NULL OR c."channelId" = ${channelId})
           AND c."channelId" IN (
             SELECT ch.id FROM "Channel" ch
             WHERE ch."tenantId" = ${scenario.tenantId} AND ch.status = 'CONNECTED'

@@ -581,6 +581,7 @@ model Channel {
   outbox        OutboundMessage[]
   commands      ChannelCommand[]
   channelAccess ChannelAccess[]
+  scenarios     Scenario[]
 
   @@index([tenantId])
   // One provider identity per tenant (PRD 15). Postgres allows multiple
@@ -1620,6 +1621,9 @@ model CampaignMessage {
 model Scenario {
   id            String              @id @default(uuid())
   tenantId      String
+  // NULL = applies to every channel in the tenant; set = only conversations
+  // on that channel start this scenario.
+  channelId     String?
   name          String
   description   String?
   status        ScenarioStatus      @default(DRAFT)
@@ -1633,12 +1637,14 @@ model Scenario {
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
 
-  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  runs   ScenarioRun[]
+  tenant  Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  channel Channel?      @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  runs    ScenarioRun[]
 
   @@index([tenantId])
   @@index([tenantId, status])
   @@index([tenantId, triggerType, status])
+  @@index([tenantId, channelId, status])
 }
 
 // A live execution of a Scenario bound to one conversation. `context` is the

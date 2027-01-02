@@ -30,6 +30,7 @@ type ListResult = {
 const createSchema = z.object({
   name: z.string().min(1).max(120),
   description: z.string().max(2000).optional(),
+  channelId: z.string().uuid().nullable().optional(),
   triggerType: triggerTypeSchema,
   triggerConfig: triggerConfigSchema.optional(),
   graph: scenarioGraphSchema.optional(),
@@ -111,6 +112,15 @@ export default async function handler(
         return respondError(res, "VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Input tidak valid.");
       }
       const data = parsed.data;
+      if (data.channelId) {
+        const channel = await prisma.channel.findFirst({
+          where: { id: data.channelId, tenantId },
+          select: { id: true },
+        });
+        if (!channel) {
+          return respondError(res, "VALIDATION_ERROR", "Saluran tidak ditemukan dalam tenant ini.");
+        }
+      }
       // Per-trigger-type required fields at creation.
       if (data.triggerType === "ON_TAG_ADDED" && !data.triggerConfig?.tagName) {
         return respondError(
@@ -137,6 +147,7 @@ export default async function handler(
       const scenario = await prisma.scenario.create({
         data: {
           tenantId,
+          channelId: data.channelId ?? null,
           name: data.name,
           description: data.description,
           status: "DRAFT",
