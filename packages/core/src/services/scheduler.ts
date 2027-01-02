@@ -698,6 +698,7 @@ async function closeIdleSessions(): Promise<void> {
                 settings: {
                   ...freshSettings,
                   sessionClosedAt: new Date().toISOString(),
+                  solvedAt: new Date().toISOString(),
                   lastAutoClosedMessageId: last.id,
                 },
               },

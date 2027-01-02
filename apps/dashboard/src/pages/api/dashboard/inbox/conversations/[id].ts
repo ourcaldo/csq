@@ -183,9 +183,22 @@ export default async function handler(
           });
         }
         if (status) {
+          const existingSettings = z
+            .record(z.unknown())
+            .safeParse(existing.settings ?? {});
           await prisma.conversation.update({
             where: { id },
-            data: { status },
+            data: {
+              status,
+              ...(status === "RESOLVED"
+                ? {
+                    settings: {
+                      ...(existingSettings.success ? existingSettings.data : {}),
+                      solvedAt: new Date().toISOString(),
+                    },
+                  }
+                : {}),
+            },
           });
         }
         // PRD 28 Part A + PRD 29: persist / clear the reply-channel override.

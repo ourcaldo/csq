@@ -557,6 +557,9 @@ function Builder({ id }: { id: string }) {
       const noReplyAfterMinutes = num(trigger?.data?.noReplyAfterMinutes);
       if (noReplyAfterMinutes > 0) triggerConfig.noReplyAfterMinutes = noReplyAfterMinutes;
     }
+    if (triggerType === "ON_MESSAGE") {
+      triggerConfig.rearmAfterMinutes = num(trigger?.data?.rearmAfterMinutes) || 24 * 60;
+    }
     const graph = {
       nodes: nodes.map((n) => ({
         id: n.id,
@@ -1183,6 +1186,30 @@ function PropertiesPanel({
                   </p>
                 </div>
               </>
+            )}
+            {str(node.data?.triggerType) === "ON_MESSAGE" && (
+              <div>
+                <Label className="text-xs">Batas Ulang Pemicu (menit)</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={30 * 24 * 60}
+                  disabled={!canEdit}
+                  value={num(node.data?.rearmAfterMinutes) || 24 * 60}
+                  placeholder="1440"
+                  onChange={(e) => {
+                    const n = Number.parseInt(e.target.value, 10);
+                    onPatch({
+                      rearmAfterMinutes: Number.isFinite(n) && n > 0 ? n : 0,
+                    });
+                  }}
+                />
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Setelah terpicu, skenario tidak berjalan lagi untuk percakapan
+                  yang sama sampai waktu ini lewat atau percakapan selesai
+                  (default 1440 = 24 jam).
+                </p>
+              </div>
             )}
             {str(node.data?.triggerType) === "ON_NO_REPLY" && (
               <div>

@@ -64,6 +64,9 @@ export type ScheduleDays = z.infer<typeof scheduleDaysSchema>;
 // Minutes of customer silence (after our last outbound message) before an
 // ON_NO_REPLY run starts. 1 minute … 30 days.
 export const noReplyAfterMinutesSchema = z.number().int().min(1).max(30 * 24 * 60);
+// ON_MESSAGE re-arm window: after a run, the same scenario stays quiet for this
+// conversation until the window passes or the conversation is solved.
+export const rearmAfterMinutesSchema = z.number().int().min(1).max(30 * 24 * 60);
 
 // Trigger node (exactly one per graph, the start). triggerType drives which
 // event starts a run; per-type extra fields are enforced in
@@ -76,6 +79,7 @@ export const triggerNodeDataSchema = z.object({
   scheduleTime: scheduleTimeSchema.optional(),
   scheduleDays: scheduleDaysSchema,
   noReplyAfterMinutes: noReplyAfterMinutesSchema.optional(),
+  rearmAfterMinutes: rearmAfterMinutesSchema.optional(),
 });
 
 // Send a WhatsApp message (free text + {{variable}} interpolation). On Cloud
@@ -268,6 +272,7 @@ export const triggerConfigSchema = z.object({
   scheduleTime: scheduleTimeSchema.optional(),
   scheduleDays: scheduleDaysSchema,
   noReplyAfterMinutes: noReplyAfterMinutesSchema.optional(),
+  rearmAfterMinutes: rearmAfterMinutesSchema.optional(),
 });
 export type TriggerConfig = z.infer<typeof triggerConfigSchema>;
 

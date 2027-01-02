@@ -54,6 +54,7 @@ function defaultGraph(
           scheduleTime: triggerConfig?.scheduleTime,
           scheduleDays: triggerConfig?.scheduleDays,
           noReplyAfterMinutes: triggerConfig?.noReplyAfterMinutes,
+          rearmAfterMinutes: triggerConfig?.rearmAfterMinutes,
         },
       },
       {

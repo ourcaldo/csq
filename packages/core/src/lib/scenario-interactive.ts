@@ -1,3 +1,4 @@
+import { z } from "zod";
 import prisma from "@attcos/core/lib/db";
 import { withTenantContext } from "@attcos/core/lib/tenant-context";
 import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
@@ -9,6 +10,26 @@ import { scenarioGraphSchema } from "@attcos/core/types/scenario";
 // creating a provider/agent-loop import cycle.
 
 export const MENU_MAX_OPTIONS = 10;
+
+const solvedSettingsSchema = z
+  .object({
+    solvedAt: z.string().optional(),
+    sessionClosedAt: z.string().optional(),
+  })
+  .passthrough();
+
+// Latest solve timestamp stored in Conversation.settings (manual status change
+// or auto-close sessionClosedAt). Used by ON_MESSAGE re-arm to let a solved
+// conversation trigger again even before the time window elapses.
+export function solvedAtFromSettings(settings: unknown): Date | null {
+  const parsed = solvedSettingsSchema.safeParse(settings ?? {});
+  if (!parsed.success) return null;
+  const times = [parsed.data.solvedAt, parsed.data.sessionClosedAt]
+    .map((v) => (v ? new Date(v) : null))
+    .filter((d): d is Date => !!d && Number.isFinite(d.getTime()));
+  if (times.length === 0) return null;
+  return new Date(Math.max(...times.map((d) => d.getTime())));
+}
 
 export type MenuOptionLike = { id: string; label: string };
 

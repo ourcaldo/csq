@@ -1,11 +1,15 @@
 import assert from "assert";
 import { parseCloudApiInbound } from "../packages/core/src/services/whatsapp";
-import { scenarioGraphSchema } from "../packages/core/src/types/scenario";
+import {
+  scenarioGraphSchema,
+  triggerConfigSchema,
+} from "../packages/core/src/types/scenario";
 import { sendOptionsSchema } from "../packages/core/src/types/whatsapp";
 import { validateScenarioGraph } from "../packages/core/src/lib/scenario-validate";
 import {
   formatMenuBody,
   matchMenuOption,
+  solvedAtFromSettings,
 } from "../packages/core/src/lib/scenario-interactive";
 
 // Scenario Menu node self-check. No DB or network:
@@ -144,6 +148,15 @@ const messageTriggerGraph = scenarioGraphSchema.safeParse({
   ),
 });
 assert.ok(messageTriggerGraph.success, "ON_MESSAGE trigger schema parses");
+assert.ok(
+  triggerConfigSchema.safeParse({ rearmAfterMinutes: 1440 }).success,
+  "rearmAfterMinutes trigger config parses"
+);
+assert.strictEqual(
+  solvedAtFromSettings({ solvedAt: "2027-01-02T00:00:00.000Z" })?.toISOString(),
+  "2027-01-02T00:00:00.000Z"
+);
+assert.strictEqual(solvedAtFromSettings({}), null);
 
 assert.ok(
   sendOptionsSchema.safeParse({

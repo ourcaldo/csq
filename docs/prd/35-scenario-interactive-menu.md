@@ -53,6 +53,13 @@ consumed by a waiting Menu, and conversations already assigned to a human.
 An active Menu scenario on `ON_MESSAGE` also suppresses the parallel AI reply
 for that inbound.
 
+`ON_MESSAGE` has a per-trigger `rearmAfterMinutes` setting (default 1440 = 24
+hours). After a run, the same scenario does not start again for that
+conversation while the window is active, unless the conversation was solved
+after the last run (manual RESOLVED status or auto-close). A run older than the
+window also re-arms. The setting lives in `triggerConfig.rearmAfterMinutes` and
+in the trigger node data; no new table is needed.
+
 ## 35.3 Routing
 
 The existing `assign` node is reused for routing. Each menu branch can point

@@ -29,6 +29,7 @@ import {
   hasWaitingMenuRun,
   isMenuSelectionMessage,
   matchMenuOption,
+  solvedAtFromSettings,
 } from "@attcos/core/lib/scenario-interactive";
 import {
   scenarioGraphSchema,
@@ -237,6 +238,34 @@ async function startRunsForTrigger(
         afterValue: { triggerType, dedupKey: input.dedupKey },
       });
       continue;
+    }
+
+    if (triggerType === "ON_MESSAGE") {
+      const cfg = parseTriggerConfig(scenario.triggerConfig);
+      const rearmMinutes = cfg?.rearmAfterMinutes ?? 24 * 60;
+      const conv = await prisma.conversation.findFirst({
+        where: { id: conversationId, tenantId },
+        select: { status: true, settings: true },
+      });
+      const lastRun = await prisma.scenarioRun.findFirst({
+        where: { scenarioId: scenario.id, conversationId },
+        orderBy: { createdAt: "desc" },
+        select: { createdAt: true },
+      });
+      if (lastRun) {
+        const solvedAt = solvedAtFromSettings(conv?.settings);
+        const solvedAfterLastRun =
+          !!solvedAt && solvedAt.getTime() > lastRun.createdAt.getTime();
+        const withinWindow =
+          Date.now() - lastRun.createdAt.getTime() < rearmMinutes * 60 * 1000;
+        if (
+          withinWindow &&
+          !solvedAfterLastRun &&
+          conv?.status !== "RESOLVED"
+        ) {
+          continue;
+        }
+      }
     }
 
     // Idempotent create: @@unique([scenarioId, dedupKey]) means a redelivered

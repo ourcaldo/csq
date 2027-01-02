@@ -70,3 +70,7 @@ agent loop, events, RLS, plan/credit gates, and existing self-checks.
   fire on an existing customer thread. Added `ON_MESSAGE` trigger for every
   normal customer text message (skips interactive replies, waiting-menu
   selections, and human-assigned conversations) and a matching enum migration.
+- 2027-01-02 follow-up 2: added `rearmAfterMinutes` (default 1440) for
+  `ON_MESSAGE`, manual/auto-close solved timestamps, and the trigger editor
+  field. A scenario now waits for the re-arm window per conversation unless the
+  conversation was solved after the last run.
