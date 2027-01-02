@@ -27,6 +27,12 @@ import {
   shouldScenarioOwnMessage,
   shouldScenarioOwnNewConversation,
 } from "@attcos/core/lib/scenario-interactive";
+import { registerScenarioEngine } from "@attcos/core/lib/scenario-engine";
+
+// Register the scenario event bus in THIS route's bundle at module load. The
+// health route's registration is not guaranteed to share the same webpack
+// module instance as the webhook route in production builds.
+registerScenarioEngine();
 
 // WhatsApp Cloud API webhook. UNAUTHENTICATED - Meta calls it directly, so
 // tenantId is resolved from the channel config (looked up by phone_number_id),
