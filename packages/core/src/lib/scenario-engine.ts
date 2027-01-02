@@ -26,6 +26,8 @@ import type {
 } from "@attcos/core/lib/events";
 import {
   formatMenuBody,
+  hasWaitingMenuRun,
+  isMenuSelectionMessage,
   matchMenuOption,
 } from "@attcos/core/lib/scenario-interactive";
 import {
@@ -130,6 +132,38 @@ export function registerScenarioEngine(): void {
     void resumeWaitingMenuRun(e).catch((err: unknown) =>
       console.error("[scenario] conversation.inbound menu resume threw:", err)
     );
+    void startMessageTrigger(e).catch((err: unknown) =>
+      console.error("[scenario] conversation.inbound message trigger threw:", err)
+    );
+  });
+}
+
+// ON_MESSAGE fires for each normal customer text message (including existing
+// conversations). Interactive replies are consumed by Menu resume, and text
+// replies matching a waiting Menu are skipped so a menu scenario cannot loop.
+async function startMessageTrigger(e: ConversationInboundEvent): Promise<void> {
+  if (e.kind !== "text" || e.interactive) return;
+  if (await hasWaitingMenuRun(e.tenantId, e.conversationId)) return;
+  if (await isMenuSelectionMessage(e.tenantId, e.conversationId, e.messageId)) return;
+  const assigned = await withTenantContext(e.tenantId, async () => {
+    const conv = await prisma.conversation.findFirst({
+      where: { id: e.conversationId, tenantId: e.tenantId },
+      select: { assigneeUserId: true },
+    });
+    return !!conv?.assigneeUserId;
+  });
+  if (assigned) return;
+  await startRunsForTrigger("ON_MESSAGE", e.tenantId, {
+    dedupKey: e.messageId,
+    conversationId: e.conversationId,
+    customerPhone: e.customerPhone,
+    context: {
+      customer_name: e.customerName ?? "",
+      customer_phone: e.customerPhone,
+      conversation_id: e.conversationId,
+      message_id: e.messageId,
+      message_body: e.body,
+    },
   });
 }
 

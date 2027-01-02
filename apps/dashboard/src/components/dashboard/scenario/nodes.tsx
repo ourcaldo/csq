@@ -76,7 +76,9 @@ export const TriggerNode = memo(function TriggerNode({ data, selected }: NodePro
   const label =
     triggerType === "ON_NEW_CONVERSATION"
       ? "Percakapan baru"
-      : triggerType === "ON_PURCHASE"
+      : triggerType === "ON_MESSAGE"
+        ? "Pesan masuk"
+        : triggerType === "ON_PURCHASE"
         ? "Pesanan dibuat"
         : triggerType === "ON_TAG_ADDED"
           ? `Tag: ${str(data?.tagName) || "?"}`

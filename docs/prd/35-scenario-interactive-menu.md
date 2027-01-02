@@ -43,6 +43,16 @@ New scenario node type `menu` ("Kirim Pilihan"):
   skipped.
 - Choice waits older than 7 days are failed by the scheduler cleanup.
 
+## 35.2a Trigger Pesan masuk (`ON_MESSAGE`)
+
+`ON_NEW_CONVERSATION` only fires on the first inbound of a brand-new
+conversation, so an existing customer thread never starts a menu scenario.
+`ON_MESSAGE` ("Pesan masuk") fires on every normal customer text message,
+including existing conversations. It skips interactive replies, messages
+consumed by a waiting Menu, and conversations already assigned to a human.
+An active Menu scenario on `ON_MESSAGE` also suppresses the parallel AI reply
+for that inbound.
+
 ## 35.3 Routing
 
 The existing `assign` node is reused for routing. Each menu branch can point

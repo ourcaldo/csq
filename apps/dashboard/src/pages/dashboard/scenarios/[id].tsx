@@ -45,6 +45,7 @@ import { edgeTypes } from "@/components/dashboard/scenario/edge";
 
 const TRIGGER_LABEL: Record<ScenarioTriggerType, string> = {
   ON_NEW_CONVERSATION: "Percakapan baru",
+  ON_MESSAGE: "Pesan masuk",
   ON_PURCHASE: "Pesanan dibuat",
   ON_TAG_ADDED: "Tag ditambahkan",
   ON_SCHEDULE: "Jadwal",
@@ -1098,6 +1099,7 @@ function PropertiesPanel({
                 onChange={(e) => onPatch({ triggerType: e.target.value })}
               >
                 <option value="ON_NEW_CONVERSATION">Percakapan baru</option>
+                <option value="ON_MESSAGE">Pesan masuk (setiap pesan pelanggan)</option>
                 <option value="ON_PURCHASE">Pesanan dibuat</option>
                 <option value="ON_TAG_ADDED">Tag ditambahkan</option>
                 <option value="ON_SCHEDULE">Jadwal (waktu tertentu)</option>

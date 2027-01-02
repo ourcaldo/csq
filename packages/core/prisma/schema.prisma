@@ -392,6 +392,7 @@ enum ScenarioRunStatus {
 
 enum ScenarioTriggerType {
   ON_NEW_CONVERSATION
+  ON_MESSAGE
   ON_PURCHASE
   ON_TAG_ADDED
   ON_SCHEDULE

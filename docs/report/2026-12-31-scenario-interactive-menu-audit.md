@@ -66,3 +66,7 @@ agent loop, events, RLS, plan/credit gates, and existing self-checks.
 - Menu nodes are billed as one scenario module under existing PRD 14 rules.
 - No live authenticated UI click-through was performed in this audit; build,
   typecheck, lint, self-check, and live health checks are the verification.
+- 2027-01-02 follow-up: live test found that `ON_NEW_CONVERSATION` does not
+  fire on an existing customer thread. Added `ON_MESSAGE` trigger for every
+  normal customer text message (skips interactive replies, waiting-menu
+  selections, and human-assigned conversations) and a matching enum migration.

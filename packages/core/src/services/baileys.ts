@@ -30,7 +30,10 @@ import { acquireSystemLease, releaseSystemLease } from "@attcos/core/lib/system-
 import { checkMediaQuota } from "@attcos/core/lib/media-quota";
 import { getTenantEntitlements } from "@attcos/core/lib/entitlements";
 import { logAction } from "@attcos/core/lib/audit";
-import { shouldScenarioOwnNewConversation } from "@attcos/core/lib/scenario-interactive";
+import {
+  shouldScenarioOwnMessage,
+  shouldScenarioOwnNewConversation,
+} from "@attcos/core/lib/scenario-interactive";
 import type { Channel } from "@prisma/client";
 import type {
   BaileysConfig,
@@ -1230,10 +1233,13 @@ async function connectBaileysChannelInner(
           });
           // Redelivery of a waMessageId we already stored: no second turn.
           if (recorded.duplicate) return;
-          // A Menu scenario owns the first reply on a new conversation.
+          // A Menu scenario owns the reply (new conversation or per-message).
           if (
-            recorded.created &&
-            (await shouldScenarioOwnNewConversation(tenantId))
+            kind === "text" &&
+            !content.interactive &&
+            (recorded.created
+              ? await shouldScenarioOwnNewConversation(tenantId)
+              : await shouldScenarioOwnMessage(tenantId))
           ) {
             return;
           }

@@ -23,7 +23,10 @@ import {
 } from "@attcos/core/lib/webhook-diagnostics";
 import { checkRateLimit } from "@attcos/core/lib/rate-limit";
 import { clientIp } from "@attcos/core/lib/client-ip";
-import { shouldScenarioOwnNewConversation } from "@attcos/core/lib/scenario-interactive";
+import {
+  shouldScenarioOwnMessage,
+  shouldScenarioOwnNewConversation,
+} from "@attcos/core/lib/scenario-interactive";
 
 // WhatsApp Cloud API webhook. UNAUTHENTICATED - Meta calls it directly, so
 // tenantId is resolved from the channel config (looked up by phone_number_id),
@@ -337,12 +340,14 @@ export default async function handler(
             ...(m.interactive ? { interactive: m.interactive } : {}),
           });
           if (recorded.duplicate) return;
-          // An active ON_NEW_CONVERSATION scenario with a Menu node owns the
-          // first reply (the menu itself). Skipping the parallel AI turn avoids
-          // two opening messages racing on a brand-new conversation.
+          // An active Menu scenario owns the reply (the menu itself). Skipping
+          // the parallel AI turn avoids two messages racing on the conversation.
           if (
-            recorded.created &&
-            (await shouldScenarioOwnNewConversation(channel.tenantId))
+            m.kind === "text" &&
+            !m.interactive &&
+            (recorded.created
+              ? await shouldScenarioOwnNewConversation(channel.tenantId)
+              : await shouldScenarioOwnMessage(channel.tenantId))
           ) {
             return;
           }

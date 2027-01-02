@@ -135,6 +135,16 @@ assert.ok(
   "missing option branch is rejected"
 );
 
+const messageTriggerGraph = scenarioGraphSchema.safeParse({
+  ...graph,
+  nodes: graph.nodes.map((n) =>
+    n.id === "trigger-1"
+      ? { ...n, data: { triggerType: "ON_MESSAGE" } }
+      : n
+  ),
+});
+assert.ok(messageTriggerGraph.success, "ON_MESSAGE trigger schema parses");
+
 assert.ok(
   sendOptionsSchema.safeParse({
     to: "628111",

@@ -14,6 +14,7 @@ import { z } from "zod";
 
 export const triggerTypeSchema = z.enum([
   "ON_NEW_CONVERSATION",
+  "ON_MESSAGE",
   "ON_PURCHASE",
   "ON_TAG_ADDED",
   "ON_SCHEDULE",
